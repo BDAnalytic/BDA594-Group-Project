@@ -32,14 +32,16 @@ The page opens in dark mode. The fonts are set once, as `--font-*` variables at 
 
 ## Running it locally
 
-Browsers block `fetch` from pages opened as files, so serve the folder:
+Browsers block `fetch` from pages opened as files, so serve the folder. The easiest way starts a server and opens the page in your default browser:
 
 ```bash
 cd frontend
-python -m http.server 8000      # python3 on macOS if `python` isn't found
+python3 serve.py        # macOS/Linux
+python serve.py         # Windows
+python3 serve.py 8080   # a different port
 ```
 
-Then open <http://localhost:8000>.
+`serve.py` sends `Cache-Control: no-cache`, so a plain reload after `git pull` never mixes old and new files. Plain `python -m http.server 8000` also works, but after pulling you must hard refresh (Cmd+Shift+R on macOS, Ctrl+F5 on Windows) or the page can fail with "Error loading data: Cannot read properties of null".
 
 ## Running the tests
 

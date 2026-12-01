@@ -18,7 +18,17 @@ Open this folder (`BDA594-Group-Project/`) in VS Code. The shared `.vscode/setti
 
 ## Quick start
 
-1. **Build the database.** Follow [backend/README.md](backend/README.md):
+1. **View the site.** The website's data is already in `frontend/data/`, so this needs only Python 3 and an internet connection (the page loads Leaflet, Plotly, Google Fonts and map tiles from CDNs):
+
+   ```bash
+   git clone https://github.com/ChristianByars/BDA594-Group-Project.git
+   cd BDA594-Group-Project/frontend
+   python3 serve.py        # Windows: python serve.py
+   ```
+
+   This serves the page at <http://localhost:8000> and opens it in your browser. Press Ctrl+C to stop. Browsers block the page's data requests when `index.html` is opened as a file, so always use the server. See [frontend/README.md](frontend/README.md).
+
+2. **Rebuild the database (optional).** Only needed to refresh `frontend/data/` from new raw exports. Follow [backend/README.md](backend/README.md):
 
    ```bash
    cd backend
@@ -27,7 +37,7 @@ Open this folder (`BDA594-Group-Project/`) in VS Code. The shared `.vscode/setti
    crime-pipeline all
    ```
 
-2. **View the site.** `crime-pipeline all` ends by exporting the website's data to `frontend/data/`. Serve the page with `cd frontend && python -m http.server 8000`. See [frontend/README.md](frontend/README.md).
+   `crime-pipeline all` ends by exporting the website's data to `frontend/data/`.
 
 ## Data at a glance
 
