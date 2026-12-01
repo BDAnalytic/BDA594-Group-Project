@@ -1,6 +1,6 @@
 // Page entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab.
 
-import { renderCompare } from './compare.js';
+import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { loadData } from './data.js';
 import { currentTheme, formatNumber } from './display.js';
 import { categoryMatches, describeSelection, filters, paintCityToggles, setUpFilterBar } from './filters.js';
@@ -61,6 +61,7 @@ function showTab(name) {
     // Charts drawn while their panel was hidden need resizing once it's visible.
     for (const chart of document.querySelectorAll(`#${name}Panel .js-plotly-plot`)) Plotly.Plots.resize(chart);
     if (name === 'map') resizeMap();
+    if (name === 'compare') resizeCompare();
   }
 }
 
@@ -88,6 +89,7 @@ async function init() {
     data = await loadData();
     setUpFilterBar(data, render);
     setUpTrends(data);
+    setUpCompare(data);
     setUpMap(data);
     setUpStatistics(data);
     render();

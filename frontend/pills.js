@@ -1,4 +1,4 @@
-// Single-choice pill buttons, used by the filter bar and each tab's controls.
+// Pill buttons, used by the filter bar and each tab's controls: one pressed at a time, or multi-select.
 
 function makePill({ value, label }) {
   const button = document.createElement('button');
@@ -10,15 +10,31 @@ function makePill({ value, label }) {
 }
 
 /**
- * Turns `container` into a row of pills with one pressed.
- * onChange(value) runs when a different pill is clicked.
+ * Turns `container` into a row of pills. Options are { value, label, divider }; a divider
+ * pill gets a visible gap before it, to group a long row.
+ *
+ * Single choice (default): `value` is the pressed pill's value. onChange(value) runs when a
+ * different pill is clicked, and the component presses it itself.
+ *
+ * With { multiple: true }: `value` is { pressed, mixed }, lists of pill values painted
+ * aria-pressed "true" and "mixed". `pressed` is required; `mixed` is optional and, when left
+ * out, no pill is half-pressed. The same shape goes to select(). Clicking any pill reports its
+ * value through onChange without changing the paint; the caller works out the new state and
+ * passes it to select().
+ *
  * Returns { value, setOptions(options, selected), select(value), setDisabled(disabled) }.
  */
-export function createPills(container, options, value, onChange = () => {}) {
+export function createPills(container, options, value, onChange = () => {}, { multiple = false } = {}) {
   let current = value;
 
+  const stateOf = (pillValue) => {
+    if (!multiple) return String(pillValue === current);
+    if (current.pressed.includes(pillValue)) return 'true';
+    return current.mixed?.includes(pillValue) ? 'mixed' : 'false';
+  };
+
   const paint = () => {
-    for (const pill of container.children) pill.setAttribute('aria-pressed', String(pill.dataset.value === current));
+    for (const pill of container.children) pill.setAttribute('aria-pressed', stateOf(pill.dataset.value));
   };
 
   // Reuses existing pills so keyboard focus survives a re-render.
@@ -30,6 +46,7 @@ export function createPills(container, options, value, onChange = () => {}) {
     next.forEach((option, i) => {
       const pill = existing.get(option.value) ?? makePill(option);
       pill.textContent = option.label;
+      pill.classList.toggle('divider', Boolean(option.divider));
       if (container.children[i] !== pill) container.insertBefore(pill, container.children[i] ?? null);
     });
     paint();
@@ -37,7 +54,12 @@ export function createPills(container, options, value, onChange = () => {}) {
 
   container.addEventListener('click', (event) => {
     const pill = event.target.closest('button.pill');
-    if (!pill || pill.disabled || pill.dataset.value === current) return;
+    if (!pill || pill.disabled) return;
+    if (multiple) {
+      onChange(pill.dataset.value);
+      return;
+    }
+    if (pill.dataset.value === current) return;
     current = pill.dataset.value;
     paint();
     onChange(current);

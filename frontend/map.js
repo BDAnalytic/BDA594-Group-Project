@@ -1,22 +1,34 @@
 // Map tab: one panel per toggled city, in order LA, SD, SF. SD and SF are shaded by ZIP; LA by LAPD area.
+// Optional per-crime rows repeat the panels for each picked crime, each row in its own hue and scale.
 
 import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 
 import { PER_RESIDENTS } from './data.js';
-import { THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate, themeColors } from './display.js';
-import { categoryMatches, filters } from './filters.js';
+import {
+  THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate, mapRowRamp, themeColors,
+} from './display.js';
+import { categoryMatches, filters, selectionItems } from './filters.js';
 
-// Sequential blue ramp, light (few offenses) to dark (many).
+// The combined row's sequential blue ramp, light (few offenses) to dark (many).
 const SEQUENTIAL = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'];
 const NO_DATA_COLOR = '#d1d5db';
+/** Past this many selection items there is no room for a map row per crime. */
+export const MAX_MAP_ROWS = 3;
 
 const elements = Object.fromEntries([
-  'mapNote', 'mapLegend', 'mapGrid',
+  'mapNote', 'mapLegend', 'mapGrid', 'mapRows', 'mapRowsToggle',
 ].map((id) => [id, document.getElementById(id)]));
 
-// city code -> { section, map, tileLayer, areaLayer, districtLayer, note, fitted }
-const panels = {};
-let lastVisibleCount = null;
+/**
+ * A row of city panels: { section, grid, panels, lastVisibleCount, shortTitles }, where panels maps a
+ * city code to { section, map, tileLayer, areaLayer, districtLayer, note, fitted }. The combined row
+ * is the page's own grid; per-crime rows add a title and a legend of their own, and are kept, hidden,
+ * when the toggle is off or the selection drops them.
+ */
+const combined = { section: elements.mapGrid, grid: elements.mapGrid, panels: {}, lastVisibleCount: null, shortTitles: false };
+const rows = new Map();
+// Whether the user wants per-crime rows; they show only while the selection has at most MAX_MAP_ROWS items.
+let rowsOn = false;
 
 /** The map works in whole months: every month the date range touches. */
 function selectedMonths() {
@@ -62,28 +74,32 @@ export function quantileBreaks(values, classes) {
   return [...new Set(breaks)].filter((value) => value > sorted[0]);
 }
 
-function classColor(classIndex, classCount) {
-  const step = classCount > 1 ? (classIndex * (SEQUENTIAL.length - 1)) / (classCount - 1) : SEQUENTIAL.length - 1;
-  return SEQUENTIAL[Math.round(step)];
+function classColor(classIndex, classCount, ramp) {
+  const step = classCount > 1 ? (classIndex * (ramp.length - 1)) / (classCount - 1) : ramp.length - 1;
+  return ramp[Math.round(step)];
 }
 
-function colorFor(value, breaks) {
+function colorFor(value, breaks, ramp) {
   if (value === null) return NO_DATA_COLOR;
   const classIndex = breaks.filter((lowerBound) => value >= lowerBound).length;
-  return classColor(classIndex, breaks.length + 1);
+  return classColor(classIndex, breaks.length + 1, ramp);
 }
 
-/** The shared legend, as HTML: one row per quantile class, plus a no-data row if any value is null. */
-export function legendHtml({ breaks, values, measure }) {
+/**
+ * A row's legend, as HTML: one row per quantile class in the ramp's shades, plus a no-data row when
+ * some values are null and others aren't. Empty markup when every value is null, since there is
+ * then nothing to classify. The ramp is the combined row's blue unless given.
+ */
+export function legendHtml({ breaks, values, measure, ramp = SEQUENTIAL }) {
   const format = measure === 'rate' ? formatRate : formatNumber;
   const known = values.filter((value) => value !== null);
   if (!known.length) return '';
   const bounds = [Math.min(...known), ...breaks, Math.max(...known)];
-  const rows = breaks.length + 1;
+  const classCount = breaks.length + 1;
   const items = [];
-  for (let i = 0; i < rows; i += 1) {
+  for (let i = 0; i < classCount; i += 1) {
     const range = `${format(bounds[i])} – ${format(bounds[i + 1])}`;
-    items.push(`<div><span class="legend-swatch" style="--swatch:${classColor(i, rows)}"></span>${range}</div>`);
+    items.push(`<div><span class="legend-swatch" style="--swatch:${classColor(i, classCount, ramp)}"></span>${range}</div>`);
   }
   if (known.length < values.length) {
     items.push('<div><span class="legend-swatch no-data"></span>No residents or no population data</div>');
@@ -174,16 +190,16 @@ function lapdCityData(data, months, matches) {
   return { features, valueOf, tooltipOf, values: features.map(valueOf), notes };
 }
 
-/** Creates a city's panel once: heading, note and its own Leaflet map. Returns the cached panel on later calls. */
-function ensurePanel(data, code) {
-  if (panels[code]) return panels[code];
+/** Creates a city's panel in `grid`: heading, note and its own Leaflet map. */
+function createPanel(data, code, grid, shortTitle) {
   const section = document.createElement('section');
   section.className = 'map-city';
   section.dataset.city = code;
 
   const title = document.createElement('h3');
   title.className = 'map-city-title';
-  title.textContent = `${data.cities[code].name} · ${code === 'LA' ? 'LAPD areas' : 'ZIP codes'}`;
+  const unit = code === 'LA' ? 'LAPD areas' : 'ZIP codes';
+  title.textContent = shortTitle ? data.cities[code].name : `${data.cities[code].name} · ${unit}`;
 
   const note = document.createElement('p');
   note.className = 'map-city-note';
@@ -192,37 +208,36 @@ function ensurePanel(data, code) {
   chart.className = 'map-chart chart';
 
   section.append(title, note, chart);
-  elements.mapGrid.append(section);
+  grid.append(section);
 
   const map = L.map(chart);
   const tileLayer = L.tileLayer(THEMES[currentTheme()].tiles, { attribution: 'Tiles &copy; Esri', maxZoom: 16 }).addTo(map);
 
-  panels[code] = { section, map, tileLayer, areaLayer: null, districtLayer: null, note, fitted: false };
-  return panels[code];
+  return { section, map, tileLayer, areaLayer: null, districtLayer: null, note, fitted: false };
 }
 
-function paintPanel(panel, { features, valueOf, tooltipOf }, breaks) {
+function paintPanel(panel, { features, valueOf, tooltipOf }, breaks, ramp) {
   if (panel.areaLayer) panel.map.removeLayer(panel.areaLayer);
   panel.areaLayer = L.geoJSON(features, {
-    style: (feature) => ({ fillColor: colorFor(valueOf(feature), breaks), fillOpacity: 0.75, color: '#ffffff', weight: 1 }),
+    style: (feature) => ({ fillColor: colorFor(valueOf(feature), breaks, ramp), fillOpacity: 0.75, color: '#ffffff', weight: 1 }),
     onEachFeature: (feature, layer) => layer.bindTooltip(tooltipOf(feature), { sticky: true }),
   }).addTo(panel.map);
 }
 
-/** Draws every visible city's panel from the shared filters, with one pooled color scale and legend. */
-export function renderMap(data) {
-  const order = Object.keys(data.cities);
-  const visible = order.filter((code) => filters.cities.includes(code));
-  elements.mapGrid.style.setProperty('--cities', String(visible.length));
-  const countChanged = visible.length !== lastVisibleCount;
-  lastVisibleCount = visible.length;
-
-  const months = selectedMonths();
-  const matches = (category) => categoryMatches(data, category);
+/**
+ * Draws one row's panels for the categories `matches` accepts: the toggled cities in city order,
+ * each fitted to its city the first time it shows and whenever the number of panels changes, and
+ * all shaded on one quantile scale pooled across the row. Returns { breaks, pooled, cityData }.
+ */
+function paintRow(row, data, visible, months, matches, ramp) {
+  row.grid.style.setProperty('--cities', String(visible.length));
+  const countChanged = visible.length !== row.lastVisibleCount;
+  row.lastVisibleCount = visible.length;
   const cityData = {};
 
-  for (const code of order) {
-    const panel = ensurePanel(data, code);
+  for (const code of Object.keys(data.cities)) {
+    row.panels[code] ??= createPanel(data, code, row.grid, row.shortTitles);
+    const panel = row.panels[code];
     const show = visible.includes(code);
     panel.section.hidden = !show;
     if (!show) continue;
@@ -235,11 +250,10 @@ export function renderMap(data) {
   }
 
   const pooled = visible.flatMap((code) => cityData[code].values);
-  const breaks = quantileBreaks(pooled, SEQUENTIAL.length);
-
+  const breaks = quantileBreaks(pooled, ramp.length);
   for (const code of visible) {
-    const panel = panels[code];
-    paintPanel(panel, cityData[code], breaks);
+    const panel = row.panels[code];
+    paintPanel(panel, cityData[code], breaks, ramp);
     if (code === 'SF') {
       if (panel.districtLayer) panel.map.removeLayer(panel.districtLayer);
       panel.districtLayer = L.geoJSON(data.sfDistricts, {
@@ -247,27 +261,102 @@ export function renderMap(data) {
         style: { color: themeColors().outline, weight: 2, dashArray: '5 4', fill: false },
       }).addTo(panel.map);
     }
-    panel.note.textContent = cityData[code].notes.join(' ');
   }
+  return { breaks, pooled, cityData };
+}
 
-  elements.mapLegend.innerHTML = legendHtml({ breaks, values: pooled, measure: filters.measure });
+/** The per-crime row for a selection item, created once: a title, its own legend and a grid of panels. */
+function ensureRow(item) {
+  const key = `${item.kind}:${item.name}`;
+  if (rows.has(key)) return rows.get(key);
+  const section = document.createElement('section');
+  section.className = 'map-row';
+  section.dataset.item = item.name;
+
+  const title = document.createElement('h3');
+  title.className = 'map-row-title';
+  title.textContent = item.name;
+
+  const legend = document.createElement('div');
+  legend.className = 'map-legend';
+
+  const grid = document.createElement('div');
+  grid.className = 'map-grid';
+
+  section.append(title, legend, grid);
+  const row = { section, legend, grid, panels: {}, lastVisibleCount: null, shortTitles: true };
+  rows.set(key, row);
+  return row;
+}
+
+/**
+ * Draws the combined row from the shared filters, with one pooled color scale and legend, then a row
+ * per selection item below it when the Per-crime rows toggle is on and there are at most MAX_MAP_ROWS
+ * items. Each per-crime row has its own hue, legend and scale pooled across its panels.
+ */
+export function renderMap(data) {
+  const visible = Object.keys(data.cities).filter((code) => filters.cities.includes(code));
+  const months = selectedMonths();
+
+  const all = paintRow(combined, data, visible, months, (category) => categoryMatches(data, category), SEQUENTIAL);
+  for (const code of visible) combined.panels[code].note.textContent = all.cityData[code].notes.join(' ');
+  elements.mapLegend.innerHTML = legendHtml({ breaks: all.breaks, values: all.pooled, measure: filters.measure });
+
+  const items = selectionItems(data);
+  const rowsAllowed = items.length <= MAX_MAP_ROWS;
+  // The toggle shows what is drawn; the user's choice returns once the selection fits again.
+  elements.mapRowsToggle.disabled = !rowsAllowed;
+  elements.mapRowsToggle.setAttribute('aria-pressed', String(rowsAllowed && rowsOn));
+  const shown = rowsAllowed && rowsOn ? items : [];
+  for (const row of rows.values()) row.section.hidden = true;
+  shown.forEach((item, i) => {
+    const row = ensureRow(item);
+    row.section.hidden = false;
+    elements.mapRows.append(row.section); // appending in item order keeps the rows in that order
+    const ramp = mapRowRamp(i);
+    const picked = new Set(item.categories);
+    const own = paintRow(row, data, visible, months, (category) => picked.has(category), ramp);
+    row.legend.innerHTML = legendHtml({ breaks: own.breaks, values: own.pooled, measure: filters.measure, ramp });
+  });
 
   const sharedNotes = [`Map counts use whole months: ${formatMonth(months.start)} – ${formatMonth(months.end)}.`];
   if (filters.measure === 'count' && visible.length >= 2) {
     sharedNotes.push('Counts are not comparable across cities: an LAPD area is a much larger unit than a ZIP. Choose "Per 100,000 residents" to compare.');
   }
+  if (!rowsAllowed) {
+    sharedNotes.push(`Per-crime rows need ${MAX_MAP_ROWS} or fewer crimes, counting a whole group as one.`);
+  } else if (shown.length) {
+    sharedNotes.push('Each per-crime row has its own color and scale, pooled across its panels: a shade means the same value across a row, but not across rows or the top row.');
+  }
   elements.mapNote.textContent = sharedNotes.join(' ');
 }
 
-/** Refits every visible panel to its container, which has no size while the tab is hidden. */
+function allRows() {
+  return [combined, ...rows.values()];
+}
+
+/**
+ * Tells Leaflet to re-read the size of every showing panel's container, which has no size while
+ * the tab is hidden. It doesn't move the view: panels are fitted to their city in paintRow.
+ */
 export function resizeMap() {
-  for (const panel of Object.values(panels)) if (!panel.section.hidden) panel.map.invalidateSize();
+  for (const row of allRows()) {
+    if (row.section.hidden) continue;
+    for (const panel of Object.values(row.panels)) if (!panel.section.hidden) panel.map.invalidateSize();
+  }
 }
 
-/** Swaps the base map tiles for the theme, on every panel. */
+/** Swaps the base map tiles for the theme, on every panel of every row. */
 export function setMapTheme(theme) {
-  for (const panel of Object.values(panels)) panel.tileLayer.setUrl(THEMES[theme].tiles);
+  for (const row of allRows()) {
+    for (const panel of Object.values(row.panels)) panel.tileLayer.setUrl(THEMES[theme].tiles);
+  }
 }
 
-/** No controls to wire; panels are created lazily by renderMap. */
-export function setUpMap() {}
+/** Wires the Per-crime rows toggle; panels are created lazily by renderMap. */
+export function setUpMap(data) {
+  elements.mapRowsToggle.addEventListener('click', () => {
+    rowsOn = !rowsOn;
+    renderMap(data);
+  });
+}

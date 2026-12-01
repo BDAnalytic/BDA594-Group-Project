@@ -142,7 +142,7 @@ describe('Statistics tab', () => {
     globalThis.Plotly = { react() {} };
     ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
     Object.assign(filters, {
-      cities: ['LA', 'SD'], group: '', category: '', start: '2025-01-01', end: '2025-01-04', measure: 'count',
+      cities: ['LA', 'SD'], categories: ['Homicide', 'Burglary'], start: '2025-01-01', end: '2025-01-04', measure: 'count',
     }, overrides);
     const page = await importFrontend('statistics.js');
     page.setUpStatistics(DATA);
@@ -151,7 +151,7 @@ describe('Statistics tab', () => {
   }
 
   it('counts days with no matching offenses, so the mean is over every day', async () => {
-    const [la] = await render({ category: 'Homicide' });
+    const [la] = await render({ categories: ['Homicide'] });
     assert.match(la.textContent, /4 days/);
     assert.match(la.textContent, /Daily Mean:\s*1\.0 offenses\/day/);
   });
@@ -163,7 +163,7 @@ describe('Statistics tab', () => {
   });
 
   it('keeps a city that has no matching offenses and shows its zeros', async () => {
-    const [, sd] = await render({ category: 'Homicide' });
+    const [, sd] = await render({ categories: ['Homicide'] });
     assert.match(sd.textContent, /2 days/);
     assert.match(sd.textContent, /Daily Mean:\s*0\.0/);
     assert.match(sd.textContent, /Peak Day:\s*—/);
@@ -176,14 +176,15 @@ describe('Statistics tab', () => {
   });
 
   it('shows category text as text, not markup', async () => {
+    const injected = '<b id="injected">x</b>';
     const data = {
       ...DATA,
-      dailyCounts: [{ city: 'LA', date: '2025-01-01', category: '<b id="injected">x</b>', count: 1 }],
+      dailyCounts: [{ city: 'LA', date: '2025-01-01', category: injected, count: 1 }],
     };
     ({ document } = loadPage());
     globalThis.Plotly = { react() {} };
     ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
-    Object.assign(filters, { cities: ['LA'], group: '', category: '', start: '2025-01-01', end: '2025-01-01', measure: 'count' });
+    Object.assign(filters, { cities: ['LA'], categories: [injected], start: '2025-01-01', end: '2025-01-01', measure: 'count' });
     const page = await importFrontend('statistics.js');
     page.setUpStatistics(data);
     page.renderStatistics(data);
@@ -192,7 +193,7 @@ describe('Statistics tab', () => {
   });
 
   it('still fills the records table when a city has no matching offenses', async () => {
-    await render({ category: 'Homicide' });
+    await render({ categories: ['Homicide'] });
     assert.equal(document.querySelectorAll('#statsTableBody tr').length, 1);
   });
 
@@ -207,7 +208,7 @@ describe('Statistics tab', () => {
       ({ document } = loadPage());
       globalThis.Plotly = { react() {} };
       ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
-      Object.assign(filters, { cities: ['LA'], group: '', category: '', start: '2025-01-01', end: '2025-01-04', measure: 'rate' });
+      Object.assign(filters, { cities: ['LA'], categories: ['Homicide', 'Burglary'], start: '2025-01-01', end: '2025-01-04', measure: 'rate' });
       const page = await importFrontend('statistics.js');
       page.setUpStatistics(RARE);
       page.renderStatistics(RARE);
@@ -241,7 +242,7 @@ describe('Statistics tab', () => {
     }
 
     it('counts days that meet the threshold, zero days included', async () => {
-      await render({ category: 'Homicide' });
+      await render({ categories: ['Homicide'] });
       const text = setThreshold('4');
       assert.match(text, /Los Angeles: 1 of 4 days \(25\.0%\) met or exceeded 4, holding 100\.0% of total offenses/);
       assert.match(text, /San Diego: 0 of 2 days \(0\.0%\) met or exceeded 4, holding 0\.0%/);

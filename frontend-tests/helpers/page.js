@@ -34,6 +34,11 @@ export function pressedIn(document, id) {
   return pillsIn(document, id).filter((pill) => pill.getAttribute('aria-pressed') === 'true').map((pill) => pill.textContent);
 }
 
+/** Labels of the half-pressed pills: multi-select groups with only some categories picked. */
+export function mixedIn(document, id) {
+  return pillsIn(document, id).filter((pill) => pill.getAttribute('aria-pressed') === 'mixed').map((pill) => pill.textContent);
+}
+
 export function clickPill(document, id, label) {
   const pill = pillsIn(document, id).find((candidate) => candidate.textContent === label);
   if (!pill) throw new Error(`No "${label}" pill in #${id}`);
