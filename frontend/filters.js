@@ -1,16 +1,16 @@
 // The shared filter bar. Every tab reads `filters` when it renders.
 
 import { addDays } from './data.js';
-import { formatDate, themeColors } from './display.js';
+import { formatDate, joinNames, themeColors } from './display.js';
 import { createPills } from './pills.js';
 
 /**
  * cities: selected city codes, in metadata order
- * group / category: '' for all; a category always sits inside the selected group
+ * categories: picked crime categories, in display order; never empty, and never Non-Crime
  * start / end: ISO dates, inclusive
  * measure: 'count' or 'rate' (offenses per 100,000 residents)
  */
-export const filters = { cities: [], group: '', category: '', start: '', end: '', measure: 'count' };
+export const filters = { cities: [], categories: [], start: '', end: '', measure: 'count' };
 
 // LA's data only includes offenses with a victim, so these groups undercount for LA.
 export const UNRELIABLE_LA_GROUPS = ['Society', 'Other'];
@@ -20,21 +20,73 @@ const elements = Object.fromEntries([
   'measurePills', 'filterNote',
 ].map((id) => [id, document.getElementById(id)]));
 
-/** The crime group the selection covers, or '' for all groups. */
-export function selectedGroup(data) {
-  return filters.category ? data.groupOf[filters.category] : filters.group;
+/** The categories a user can pick, in display order: every category except Non-Crime. */
+function crimeCategories(data) {
+  return data.categories.filter((category) => category.group !== 'Non-Crime');
 }
 
-/** True when a row with this shared category matches the group and category filters. */
+/** The crime groups in display order, without Non-Crime. */
+function crimeGroups(data) {
+  return [...new Set(crimeCategories(data).map((category) => category.group))];
+}
+
+function categoriesOf(data, group) {
+  return crimeCategories(data).filter((category) => category.group === group).map((category) => category.category);
+}
+
+/** True when a row with this shared category is picked. */
 export function categoryMatches(data, category) {
-  if (filters.category) return category === filters.category;
-  return !filters.group || data.groupOf[category] === filters.group;
+  return filters.categories.includes(category);
 }
 
-/** True when a row with this crime group matches. Group-level rows can't narrow to one category. */
+/** True when any category of this crime group is picked. Group-level rows can't narrow to one category. */
 export function groupMatches(data, group) {
-  const wanted = selectedGroup(data);
-  return !wanted || group === wanted;
+  return filters.categories.some((category) => data.groupOf[category] === group);
+}
+
+/** True when every pickable category is picked, which the All pill shows. */
+export function allPicked(data) {
+  return filters.categories.length === crimeCategories(data).length;
+}
+
+/**
+ * The selection as items: one item per fully picked group, then one per category picked from
+ * a partly picked group. Each item is { kind: 'group' | 'category', name, group, categories }.
+ * With everything picked there is one item per group.
+ */
+export function selectionItems(data) {
+  const groupItems = [];
+  const categoryItems = [];
+  for (const group of crimeGroups(data)) {
+    const categories = categoriesOf(data, group);
+    const picked = categories.filter((category) => filters.categories.includes(category));
+    if (picked.length === categories.length) {
+      groupItems.push({ kind: 'group', name: group, group, categories });
+    } else {
+      categoryItems.push(...picked.map((category) => ({ kind: 'category', name: category, group, categories: [category] })));
+    }
+  }
+  return [...groupItems, ...categoryItems];
+}
+
+/** The groups LA undercounts that have a picked category, for the LA warnings. */
+export function unreliableGroupsPicked(data) {
+  return UNRELIABLE_LA_GROUPS.filter((group) => groupMatches(data, group));
+}
+
+/**
+ * The picked crimes as a short phrase: whole groups first, then categories from partly picked
+ * groups, joined with " + ". Past three items the categories collapse to a count, for example
+ * "Violent + 4 categories". Everything picked reads "All crime groups".
+ */
+export function describeCrimes(data) {
+  if (allPicked(data)) return 'All crime groups';
+  const items = selectionItems(data);
+  const groups = items.filter((item) => item.kind === 'group').map((item) => item.name);
+  const categories = items.filter((item) => item.kind === 'category').map((item) => item.name);
+  if (items.length <= 3) return [...groups, ...categories].join(' + ');
+  const summary = `${categories.length} ${categories.length === 1 ? 'category' : 'categories'}`;
+  return [...groups, ...(categories.length ? [summary] : [])].join(' + ');
 }
 
 /** Date presets: all data, the last 365 and 90 days, and each calendar year in the data. */
@@ -55,11 +107,39 @@ let groupPills = null;
 let categoryPills = null;
 let rangePills = null;
 
-function fillCategories(data) {
-  const shown = data.categories.filter((category) => category.group !== 'Non-Crime'
-    && (!filters.group || category.group === filters.group));
-  categoryPills.setOptions([{ value: '', label: 'All' },
-    ...shown.map((category) => ({ value: category.category, label: category.category }))], filters.category);
+/** Stores the picked categories in display order and repaints the group and category pills. */
+function setCategories(data, picked) {
+  const wanted = new Set(picked);
+  filters.categories = crimeCategories(data).map((category) => category.category).filter((name) => wanted.has(name));
+  const whole = crimeGroups(data).filter((group) => categoriesOf(data, group).every((name) => wanted.has(name)));
+  const partial = crimeGroups(data).filter((group) => !whole.includes(group) && groupMatches(data, group));
+  groupPills.select({ pressed: allPicked(data) ? ['', ...whole] : whole, mixed: partial });
+  categoryPills.select({ pressed: filters.categories });
+}
+
+/**
+ * The selection after a group pill is clicked. From All, the click narrows to that group;
+ * otherwise it turns the whole group on, or off when all of it is already on.
+ * Returns null when the click would leave nothing picked.
+ */
+function afterGroupClick(data, group) {
+  if (group === '') return crimeCategories(data).map((category) => category.category);
+  const categories = categoriesOf(data, group);
+  if (allPicked(data)) return categories;
+  const picked = new Set(filters.categories);
+  if (categories.every((name) => picked.has(name))) {
+    const remaining = filters.categories.filter((name) => !categories.includes(name));
+    return remaining.length ? remaining : null;
+  }
+  return [...picked, ...categories];
+}
+
+/** The selection after a category pill is clicked: narrow to it from All, otherwise toggle it. */
+function afterCategoryClick(data, category) {
+  if (allPicked(data)) return [category];
+  if (!filters.categories.includes(category)) return [...filters.categories, category];
+  const remaining = filters.categories.filter((name) => name !== category);
+  return remaining.length ? remaining : null;
 }
 
 /** Repaints the city toggle swatches, for example after the theme changes. */
@@ -71,11 +151,10 @@ export function paintCityToggles() {
 }
 
 function updateNote(data) {
-  const group = selectedGroup(data);
-  const unreliable = filters.cities.includes('LA') && UNRELIABLE_LA_GROUPS.includes(group);
-  elements.filterNote.hidden = !unreliable;
-  elements.filterNote.textContent = unreliable
-    ? `LA only includes offenses with a victim, so its ${group} numbers are unreliable and undercount.`
+  const groups = filters.cities.includes('LA') ? unreliableGroupsPicked(data) : [];
+  elements.filterNote.hidden = !groups.length;
+  elements.filterNote.textContent = groups.length
+    ? `LA only includes offenses with a victim, so its ${joinNames(groups)} numbers are unreliable and undercount.`
     : '';
 }
 
@@ -102,24 +181,21 @@ export function setUpFilterBar(data, onChange) {
     onChange();
   };
 
-  const groups = [...new Set(data.categories.map((category) => category.group))].filter((group) => group !== 'Non-Crime');
-  groupPills = createPills(elements.groupPills,
-    [{ value: '', label: 'All' }, ...groups.map((group) => ({ value: group, label: group }))], '', (group) => {
-      filters.group = group;
-      if (filters.category && data.groupOf[filters.category] !== group) filters.category = '';
-      fillCategories(data);
-      changed();
-    });
-  categoryPills = createPills(elements.categoryPills, [], '', (category) => {
-    filters.category = category;
-    if (category && !filters.group) {
-      filters.group = data.groupOf[category];
-      groupPills.select(filters.group);
-      fillCategories(data);
-    }
+  const applyPick = (picked) => {
+    if (!picked) return; // keep at least one category
+    setCategories(data, picked);
     changed();
-  });
-  fillCategories(data);
+  };
+  const groupOptions = crimeGroups(data).map((group) => ({ value: group, label: group }));
+  groupPills = createPills(elements.groupPills, [{ value: '', label: 'All' }, ...groupOptions], { pressed: [] },
+    (group) => applyPick(afterGroupClick(data, group)), { multiple: true });
+  // A divider before each group's first category shows the grouping.
+  const categoryOptions = crimeCategories(data).map((category, i, all) => ({
+    value: category.category, label: category.category, divider: i > 0 && all[i - 1].group !== category.group,
+  }));
+  categoryPills = createPills(elements.categoryPills, categoryOptions, { pressed: [] },
+    (category) => applyPick(afterCategoryClick(data, category)), { multiple: true });
+  setCategories(data, crimeCategories(data).map((category) => category.category));
 
   const first = data.metadata.cities.map((city) => city.first_date).sort()[0];
   const last = data.metadata.cities.map((city) => city.last_date).sort().at(-1);
@@ -185,6 +261,5 @@ export function setUpFilterBar(data, onChange) {
 /** One line describing the selection, for the page header. */
 export function describeSelection(data) {
   const cities = filters.cities.map((code) => data.cities[code].name).join(', ');
-  const crime = filters.category || filters.group || 'All crime groups';
-  return `${cities} · ${crime} · ${formatDate(filters.start)} – ${formatDate(filters.end)}`;
+  return `${cities} · ${describeCrimes(data)} · ${formatDate(filters.start)} – ${formatDate(filters.end)}`;
 }

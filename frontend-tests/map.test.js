@@ -165,12 +165,14 @@ describe('escapeHtml', () => {
 });
 
 describe('index.html map panel', () => {
-  it('has no city or measure pills, and has the legend and grid', () => {
+  it('has no city or measure pills, and has the rows toggle, legend, grid and rows container', () => {
     const { document } = loadPage();
     assert.equal(document.getElementById('mapCity'), null);
     assert.equal(document.getElementById('mapMeasure'), null);
-    assert.equal(document.querySelector('#mapPanel .panel-controls'), null);
+    assert.equal(document.querySelectorAll('#mapPanel .pill-group').length, 0);
+    assert.equal(document.getElementById('mapRowsToggle').getAttribute('aria-pressed'), 'false');
     assert.notEqual(document.getElementById('mapLegend'), null);
     assert.notEqual(document.getElementById('mapGrid'), null);
+    assert.notEqual(document.getElementById('mapRows'), null);
   });
 });

@@ -342,6 +342,29 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   line-height: 1.45;
 }
 
+/* A per-crime row: its own title and legend above a grid of city panels. */
+.map-row {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.map-row[hidden] {
+  display: none;
+}
+
+.map-row-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #374151;
+}
+
+:root[data-theme="dark"] .map-row {
+  border-top-color: #374151;
+}
+
+:root[data-theme="dark"] .map-row-title,
 :root[data-theme="dark"] .map-city-title {
   color: #d1d5db;
 }
@@ -481,9 +504,36 @@ button.pill[aria-pressed="true"]:hover {
   background: #1d4ed8;
 }
 
+/* Half-pressed: a multi-select group with only some of its categories picked. */
+button.pill[aria-pressed="mixed"] {
+  color: #1d4ed8;
+  background: #dbeafe;
+  border-color: #2563eb;
+}
+
+button.pill[aria-pressed="mixed"]:hover {
+  background: #bfdbfe;
+}
+
 button.pill:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
+}
+
+/* A gap and a thin rule before a pill that starts a new group in a long row. */
+button.pill.divider:not(:first-child) {
+  position: relative;
+  margin-left: 14px;
+}
+
+button.pill.divider:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 15%;
+  left: -10px;
+  width: 1px;
+  height: 70%;
+  background: #d1d5db;
 }
 
 button.pill:disabled,
@@ -609,6 +659,20 @@ button.pill.city-toggle[aria-pressed="false"] {
 
 :root[data-theme="dark"] button.pill[aria-pressed="true"]:hover {
   background: #1d4ed8;
+}
+
+:root[data-theme="dark"] button.pill[aria-pressed="mixed"] {
+  color: #bfdbfe;
+  background: #1e3a8a;
+  border-color: #3b82f6;
+}
+
+:root[data-theme="dark"] button.pill[aria-pressed="mixed"]:hover {
+  background: #1e40af;
+}
+
+:root[data-theme="dark"] button.pill.divider:not(:first-child)::before {
+  background: #4b5563;
 }
 
 :root[data-theme="dark"] button.pill:disabled,

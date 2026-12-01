@@ -68,8 +68,8 @@
       <h2>Offenses over time</h2>
       <div class="panel-controls">
         <div class="filter-field">
-          <span class="field-label" id="trendLayoutLabel">Layout</span>
-          <div id="trendLayout" class="pill-group" role="group" aria-labelledby="trendLayoutLabel"></div>
+          <span class="field-label" id="trendPlotTypeLabel">Plot type</span>
+          <div id="trendPlotType" class="pill-group" role="group" aria-labelledby="trendPlotTypeLabel"></div>
         </div>
         <div class="filter-field">
           <span class="field-label" id="trendGranularityLabel">Period</span>
@@ -80,6 +80,7 @@
           <div id="trendRolling" class="pill-group" role="group" aria-labelledby="trendRollingLabel"></div>
         </div>
         <button id="trendIndexed" class="pill" type="button" aria-pressed="false">Index to 100 at the start</button>
+        <button id="trendIncludeSum" class="pill" type="button" aria-pressed="false">Include sum</button>
       </div>
       <div id="trendChart" class="chart"></div>
       <p id="trendNote" class="subtle chart-note"></p>
@@ -100,6 +101,12 @@
       <div class="compare-grid">
         <div>
           <h3>Day of week</h3>
+          <div class="panel-controls">
+            <div class="filter-field">
+              <span class="field-label" id="compareWeekdayShowLabel">Show</span>
+              <div id="compareWeekdayShow" class="pill-group segmented" role="group" aria-labelledby="compareWeekdayShowLabel"></div>
+            </div>
+          </div>
           <div id="compareWeekdays" class="chart"></div>
           <p id="compareWeekdaysNote" class="subtle chart-note"></p>
         </div>
@@ -113,9 +120,13 @@
 
     <section id="mapPanel" class="section-card tab-panel" role="tabpanel" aria-label="Map" hidden>
       <h2>Offenses by area</h2>
+      <div class="panel-controls">
+        <button id="mapRowsToggle" class="pill" type="button" aria-pressed="false">Per-crime rows</button>
+      </div>
       <div id="mapNote" class="subtle"></div>
       <div id="mapLegend" class="map-legend"></div>
       <div id="mapGrid" class="map-grid"></div>
+      <div id="mapRows"></div>
     </section>
 
     <section id="statisticsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Statistics" hidden>

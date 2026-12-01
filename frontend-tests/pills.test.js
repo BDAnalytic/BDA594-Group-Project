@@ -129,6 +129,46 @@ describe('setOptions', () => {
   });
 });
 
+describe('multiple', () => {
+  const mixed = () => [...container.children]
+    .filter((child) => child.getAttribute('aria-pressed') === 'mixed')
+    .map((child) => child.dataset.value);
+  const makeMultiple = (value = { pressed: ['a'] }) => createPills(
+    container, OPTIONS, value, (next) => changes.push(next), { multiple: true },
+  );
+
+  it('paints the pressed and mixed sets it is given', () => {
+    const pills = makeMultiple({ pressed: ['a', 'c'], mixed: ['b'] });
+    assert.deepEqual(pressed(), ['a', 'c']);
+    assert.deepEqual(mixed(), ['b']);
+    assert.equal(pill('b').getAttribute('aria-pressed'), 'mixed');
+    assert.deepEqual(pills.value, { pressed: ['a', 'c'], mixed: ['b'] });
+  });
+
+  it('reports every click, including on a pressed pill, without changing the paint', () => {
+    makeMultiple();
+    pill('b').click();
+    pill('a').click();
+    assert.deepEqual(changes, ['b', 'a']);
+    assert.deepEqual(pressed(), ['a']);
+  });
+
+  it('select() repaints from a new state without reporting a change', () => {
+    const pills = makeMultiple();
+    pills.select({ pressed: ['b', 'c'] });
+    assert.deepEqual(pressed(), ['b', 'c']);
+    assert.deepEqual(mixed(), []);
+    assert.deepEqual(changes, []);
+  });
+
+  it('marks divider options so the stylesheet can space the groups', () => {
+    const pills = make([OPTIONS[0], { ...OPTIONS[1], divider: true }, OPTIONS[2]]);
+    assert.deepEqual([...container.children].map((child) => child.classList.contains('divider')), [false, true, false]);
+    pills.setOptions(OPTIONS);
+    assert.ok([...container.children].every((child) => !child.classList.contains('divider')));
+  });
+});
+
 describe('setDisabled', () => {
   it('disables every pill, blocks clicks, and can be undone', () => {
     const pills = make();
