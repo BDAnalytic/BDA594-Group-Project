@@ -158,8 +158,8 @@ describe('Statistics tab', () => {
 
   it('gives each city card its city colour', async () => {
     const [la, sd] = await render({});
-    assert.equal(la.style.getPropertyValue('--city'), '#2a78d6');
-    assert.equal(sd.style.getPropertyValue('--city'), '#eb6834');
+    assert.equal(la.style.getPropertyValue('--city'), '#3987e5');
+    assert.equal(sd.style.getPropertyValue('--city'), '#d95926');
   });
 
   it('keeps a city that has no matching offenses and shows its zeros', async () => {

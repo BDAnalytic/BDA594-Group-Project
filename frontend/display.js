@@ -165,13 +165,14 @@ export function itemLineColor(data, item) {
   return lineShade(item.group, siblings.indexOf(item.name), siblings.length);
 }
 
-/** Layout settings shared by every Plotly chart: transparent background and theme text. */
+/** Layout settings shared by every Plotly chart: transparent background, theme text and the page's --font-body. */
 export function baseLayout() {
   const theme = themeColors();
+  const bodyFont = window.getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim();
   return {
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { color: theme.text },
+    font: { family: bodyFont || undefined, color: theme.text },
   };
 }
 

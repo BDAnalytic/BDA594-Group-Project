@@ -73,7 +73,7 @@ function setTheme(theme) {
 }
 
 async function init() {
-  setTheme('light');
+  setTheme('dark');
   elements.themeToggle.addEventListener('click', () => {
     setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
     if (!data) return;

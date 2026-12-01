@@ -1,9 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>California City Crime Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
@@ -16,8 +19,8 @@
         <h1>Los Angeles, San Diego and San Francisco compared</h1>
         <div id="dashboardMeta" class="meta"></div>
       </div>
-      <button id="themeToggle" class="theme-toggle secondary" type="button" aria-pressed="false">
-        <span id="themeToggleText">Dark mode</span>
+      <button id="themeToggle" class="theme-toggle secondary" type="button" aria-pressed="true">
+        <span id="themeToggleText">Light mode</span>
       </button>
     </section>
 

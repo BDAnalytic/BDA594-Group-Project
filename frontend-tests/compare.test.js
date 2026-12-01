@@ -62,6 +62,8 @@ function makeData() {
 // compare.js imports filters.js by its plain path, so both load once against one page and share
 // one `filters` object; each test starts by pressing All.
 const { document } = loadPage();
+// The page opens dark; these tests check the light theme's colors.
+document.documentElement.dataset.theme = 'light';
 const drawn = {};
 const layouts = {};
 // Annotation updates sent by Plotly.relayout, as [element id, update].

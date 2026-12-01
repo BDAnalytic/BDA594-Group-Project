@@ -67,6 +67,7 @@ The last two files came in the original `CaliforniaData/` folder without a recor
 |---|---|---|
 | Leaflet 1.9.4 | [leafletjs.com](https://leafletjs.com/) | The Map tab, loaded from the unpkg CDN |
 | Plotly.js 3.1.0 | [plotly.com/javascript](https://plotly.com/javascript/) | Trends and Compare charts, loaded from the Plotly CDN |
+| Google Fonts: Bebas Neue, Barlow Condensed, JetBrains Mono, Source Sans 3 | [fonts.google.com](https://fonts.google.com/) | Page and chart fonts, loaded from the Google Fonts CDN |
 | Esri World Light Gray and World Dark Gray Canvas basemaps | [server.arcgisonline.com](https://server.arcgisonline.com/ArcGIS/rest/services/Canvas) | Base map tiles under the Map tab, for light and dark mode ("Tiles © Esri") |
 | uv | [docs.astral.sh/uv](https://docs.astral.sh/uv/) | Creates the backend's Python environment and installs its packages |
 

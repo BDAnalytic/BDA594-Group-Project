@@ -121,9 +121,9 @@ describe('the page with all of Violent plus Burglary picked', () => {
       assert.equal(sum(burglary.y), sum(cityRows.filter((row) => row.category === 'Burglary').map((row) => row.count)), code);
       assert.equal(violent.yaxis, i === 0 ? 'y' : `y${i + 1}`);
       assert.equal(burglary.yaxis, violent.yaxis);
-      // Line colors keep the group hue but reach 3:1 against the white plot surface.
-      assert.equal(violent.line.color, '#c78700');
-      assert.equal(burglary.line.color, '#da749a');
+      // The page opens in dark mode, where each group's color already reaches 3:1 on the plot surface.
+      assert.equal(violent.line.color, '#c98500');
+      assert.equal(burglary.line.color, '#d55181');
     }
     assert.deepEqual(layout.annotations.map((label) => label.text), codes.map((code) => `<b>${CITY_NAMES[code]}</b>`));
     assert.match(note('trendNote'), /^Crimes shown: Violent \+ Burglary\./);

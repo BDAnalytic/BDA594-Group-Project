@@ -48,6 +48,8 @@ function dailyTotal(code, name) {
 }
 
 const { window, document } = loadPage();
+// The page opens dark; these tests check the light theme's colors.
+document.documentElement.dataset.theme = 'light';
 window.matchMedia = () => ({ matches: false });
 let drawn = null;
 globalThis.Plotly = { react(element, traces, layout) { drawn = { traces, layout }; } };
