@@ -414,6 +414,36 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   margin-top: 0;
 }
 
+/* Page links beside the theme toggle: Dashboard and About point at each other. */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-link {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.header-link:hover {
+  text-decoration: underline;
+}
+
+.header-link:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .header-link {
+  color: #93c5fd;
+}
+
 .filter-bar {
   display: grid;
   gap: 12px;

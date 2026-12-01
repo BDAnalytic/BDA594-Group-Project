@@ -5,6 +5,8 @@ A static web page that compares crime in Los Angeles, San Diego and San Francisc
 | File | What it is |
 |---|---|
 | `index.html` | Page layout: header, shared filter bar, tab bar and one panel per tab |
+| `about.html`, `about.js`, `about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
+| `about-content.js` | Everything the About page says: hero text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
 | `app.js` | Entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab |
 | `data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `filters.js` | The shared filter bar and the `filters` state object every tab reads |
@@ -62,6 +64,8 @@ They cover the pill buttons (single-choice and multi-select), the whole filter b
 
 Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
 
+`about.test.js` covers the About page: its sections and navigation, the content validator, the hero and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid, the ` -AI` markers, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
+
 ## What the page shows
 
 ### Filter bar
@@ -105,7 +109,7 @@ Four panels that show how the selected cities differ. Hover any bar or point for
 - **Day of week:** a **Show** switch picks Bars or Grid.
   - **Bars** (the start): one bar per city for each weekday. Each bar is the average for that weekday over the date range, so a range with more Mondays than Sundays still compares fairly. It follows every filter.
   - **Grid:** one grid per city, with the picked crimes as rows and Monday to Sunday as columns. Each cell is that crime's average on the weekday as a percentage of its average day, on a two-sided color scale centered on 100 (teal below, amber above), with the cell values in one ink that reaches at least 4.5:1 on every color along the scale in both themes, so 120 is a fifth busier than usual. The scale reaches at least 20 points either side of 100, so small differences stay pale and an all-typical grid stays neutral. It widens to the largest difference from 100 but never goes below 0, and 100 keeps the neutral color however lopsided the range. Hover gives the average per day, in offenses or in offenses per 100,000 residents to match the Measure, and the index. An average above zero that is too small to show reads "<0.01" (or "<0.1" for counts), so it isn't mistaken for none. An empty cell says why: the weekday never falls in the date range, it does but outside the city's data, or the crime has no offenses in the range, so its average day is 0 and there is no index. The grid needs six or fewer items; past that Bars is pressed, Grid is disabled and bars are shown. A Grid choice returns once the selection fits again.
-- **Hour of day:** one line per city across the 24 hours, as an average per day. Only LA and SF are shown: San Diego's data has no time of day, and the panel says so when SD is selected. The hourly file isn't split by date or category, so this panel covers every date from the shared start date, and every crime group with a picked category counts in full. When only some of a group's categories are picked, the note names that group, because its other categories add to the line too. It follows the cities, the crime groups and the measure. Rates use each city's newest population estimate. LA's peaks at midnight and noon likely include reports with an unknown time.
+- **Hour of day:** one line per city across the 24 hours, as an average per day. Only LA and SF are shown: San Diego's data has no time of day, and the panel says so when SD is selected. The hourly file isn't split by date or category, so this panel covers every date from the shared start date, and every crime group with a picked category counts in full. When only some of a group's categories are picked, the note names that group, because its other categories add to the line too. It follows the cities, the crime groups and the measure. Rates divide by one population per city: the estimate for the year of the city's last exported date, or the newest estimate when the series doesn't reach that year yet (so data into 2026 uses 2025). LA's peaks at midnight and noon likely include reports with an unknown time.
 
 LA's Society and Other numbers are flagged wherever they appear. Its striped category bars and mix segments, and its striped day-of-week bars and dotted hour line whenever any Society or Other category is picked, mark numbers that undercount, because LA only records offenses with a victim.
 
@@ -137,6 +141,50 @@ Summary statistics for the selected cities' daily offense totals. It follows eve
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
 
+## About page
+
+`about.html` is a second static page, linked from the dashboard header, that presents the project as a research showcase. It has seven sections: introduction (with the hero and four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. It shares `styles.css` and the fonts with the dashboard, adds `about.css`, and loads no charting or map libraries. It opens in dark mode with its own toggle.
+
+In the methodology diagram, choosing a step fills one details panel below the diagram. Choosing it with the keyboard (Enter or Space) moves focus to the panel, and the panel's "Back to …" button returns focus to the step. Tapping or clicking a step scrolls the panel into view when it is off screen, as it is for early steps on a phone.
+
+The page reads only two data files: `data/metadata.json` for the coverage dates in the statistics, and `data/lapd_divisions.geojson` for the faint outline map behind the hero. If `metadata.json` is missing or unusable, the Coverage figure stays and reads "Not available". If `lapd_divisions.geojson` is missing or unusable, the hero shows no outline. Either way the browser console gets a warning and the rest of the page still renders.
+
+### Editing the content
+
+Everything the page says lives in `about-content.js`, a plain JavaScript module exporting one object. `about.js` only lays it out, so change the text there, not in `about.html`:
+
+| Field | What it holds |
+|---|---|
+| `project` | The browser tab title (`pageTitle`), the hero's eyebrow, title, subtitle and description, and the group name |
+| `COMPARABLE_OFFENSES`, `stats` | The per-city comparable offense counts and their sum, the four statistic labels (`figures`) and the note on how the counts were processed. Update the counts after each `crime-pipeline export` from the "out of N" totals in `data/compatibility_report.md`; a test fails when they differ |
+| `narratives` | Introduction, motivation, objectives, research questions, methodology overview and acknowledgments, as lists of paragraphs or items |
+| `methodology` | The diagram's `steps` (id, kind, title, short, description, technologies, inputs, outputs, limitations) and the `links` between them. Rows follow the links: a step sits below its deepest input |
+| `datasets` | One card each, grouped as `original`, `reference` or `project`. Only the fields present are shown |
+| `limitations` | Five categories, each with drafted prose and the documented items behind it, with the file that records each |
+| `personnel` | One card per member: name, program, primary role, secondary responsibilities (shown as pills), biography, contributions, photo and links. `sharedResponsibilities` lists what the whole team shares |
+| `affiliation` | Institution, course, semester, instructor, project type, and the optional course website, report and video links |
+
+Optional fields may be omitted or set to `null`; blank optional text counts as omitted. Every link must be an absolute `https://` address. On load, `about.js` checks the content and reports problems to the browser console:
+
+- **An invalid single value is omitted.** This covers optional text that is not text, a dataset `records` count that is not a whole number of zero or more, a limitation `icon` that is not one of `quality`, `reporting`, `statistics`, `spatial` or `ethics`, and a dataset `url` or `profileImage` that is not `https://`. Only that value is dropped. Its card or limitation stays, with every valid field; a member without a valid photo shows the initials badge.
+- **A malformed item in a list is filtered out.** A blank text item, a social link whose address is not `https://`, or a documented item without its source is dropped, and the rest of the list stays. A list field that is not a list at all shows as empty.
+- **A missing required field removes a list entry.** A dataset, step, member or limitation without its required fields is left out whole, as are entries with a duplicate id, methodology links to unknown steps, and any methodology link that would lead back to its own source through the links before it (a loop would leave the diagram's rows without an order). A limitation also goes when none of its prose or documented items survive. The single `project`, `stats` and `affiliation` objects are never removed: a missing required field there, such as the instructor, is left blank and their other fields still show.
+
+In every case the rest of the page renders.
+
+### The ` -AI` marker
+
+Prose that was drafted by an AI assistant ends with a literal ` -AI`, and the page shows it exactly as written. That marks every draft the team still needs to review. To approve a passage, edit it as needed and delete the suffix; nothing else on the page changes. Factual reference text (dataset fields, methodology step details, documented limitation items, course details) carries no suffix. A test checks that every drafted string still has the marker and no factual string does, so the test list in `frontend-tests/about.test.js` needs updating when the team removes the markers.
+
+### What the team still needs to supply
+
+- **Draft text:** every string ending ` -AI` is a draft to review, edit, and then strip of the suffix.
+- **Personnel:** real names, programs, final primary roles, biographies, contributions, photos (`profileImage`, an `https://` address) and links (`socialLinks`), with each member's approval for any contact details. The cards currently show Member 1 to Member 4 with role-based drafts.
+- **ZIP polygons:** confirm the source of `ca_zip_codes.geojson`. It is marked as likely the CA Zip Code Boundaries dataset, unverified, from matching field names.
+- **ZIP socioeconomic data:** confirm the source, tables and vintage of `ca_socioeconomic_2018_present.csv`. It is marked as likely American Community Survey 5-year estimates by ZCTA, unverified.
+- **Hero statistics:** after the next `crime-pipeline export`, update `COMPARABLE_OFFENSES` and `stats.total` from the new compatibility report.
+- **Optional links:** the course website, project report and project video addresses in `affiliation`.
+
 ## Sources
 
 What the page and its `data/` files come from. Publishers, links and dates are in the root README's [data sources and citations](../README.md#data-sources-and-citations).
@@ -151,8 +199,8 @@ What the page and its `data/` files come from. Publishers, links and dates are i
 | Census Bureau Vintage 2025 city population estimates (`sub-est2025_6.csv`) | Per-100,000 rates on the Trends and Compare tabs (`data/city_population.json`) |
 | LAPD Crime Data from 2020 to Present (data.lacity.org) | LAPD area center points in `data/lapd_areas.json`; the page doesn't read this file |
 | City of Los Angeles LAPD map service, reporting districts | LAPD area shapes on the LA map (`data/lapd_divisions.geojson`) |
-| `ca_zip_codes.geojson` (source to be confirmed) | ZIP shapes on the SD and SF maps, and the overlay behind the LA area estimates |
-| `ca_socioeconomic_2018_present.csv` (source to be confirmed) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
+| `ca_zip_codes.geojson` (likely the CA Zip Code Boundaries dataset on data.ca.gov; unverified) | ZIP shapes on the SD and SF maps, and the overlay behind the LA area estimates |
+| `ca_socioeconomic_2018_present.csv` (likely Census American Community Survey 5-year estimates by ZCTA; unverified) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
 | Leaflet 1.9.4 (unpkg CDN) | The Map tab |
 | Plotly.js 3.1.0 (Plotly CDN) | Trends and Compare charts |
 | Google Fonts: Bebas Neue, Barlow Condensed, JetBrains Mono, Source Sans 3 | Page and chart fonts |

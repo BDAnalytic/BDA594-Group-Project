@@ -8,9 +8,9 @@ import { FRONTEND } from './paths.js';
 
 let loads = 0;
 
-/** A fresh copy of index.html as the global page, so each test starts clean. */
-export function loadPage() {
-  const { window } = new JSDOM(readFileSync(join(FRONTEND, 'index.html'), 'utf8'));
+/** A fresh copy of a frontend page (index.html by default) as the global page, so each test starts clean. */
+export function loadPage(file = 'index.html') {
+  const { window } = new JSDOM(readFileSync(join(FRONTEND, file), 'utf8'), { url: `http://localhost/${file}` });
   globalThis.window = window;
   globalThis.document = window.document;
   return { window, document: window.document };
