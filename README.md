@@ -10,7 +10,7 @@
 │  ├─ data/          raw/, cleaned/, standardized/ datasets (not in git)
 │  ├─ notebooks/     original data exploration
 │  └─ DATA_CONTRACT.md   what's in crime.db, for the website
-├─ frontend/    static dashboard page (HTML, JavaScript, CSS) + data/ exported from crime.db
+├─ frontend/    static dashboard page (HTML, JavaScript, CSS) + about.html + data/ exported from crime.db
 └─ docs/        project proposal and other write-ups
 ```
 
@@ -26,7 +26,7 @@ Open this folder (`BDA594-Group-Project/`) in VS Code. The shared `.vscode/setti
    python3 serve.py        # Windows: python serve.py
    ```
 
-   This serves the page at <http://localhost:8000> and opens it in your browser. Press Ctrl+C to stop. Browsers block the page's data requests when `index.html` is opened as a file, so always use the server. See [frontend/README.md](frontend/README.md).
+   This serves the page at <http://localhost:8000> and opens it in your browser. Press Ctrl+C to stop. Browsers block the page's data requests when `index.html` is opened as a file, so always use the server. The dashboard's **About** link opens `frontend/about.html`, which describes the project's motivation, methodology, data sources, limitations, team and course; its text lives in `frontend/about-content.js`. See [frontend/README.md](frontend/README.md).
 
 2. **Rebuild the database (optional).** Only needed to refresh `frontend/data/` from new raw exports. Follow [backend/README.md](backend/README.md):
 
@@ -55,7 +55,7 @@ Every external dataset and service the project uses. The folder READMEs list the
 
 | Dataset or service | Publisher | Link | Date or vintage | What the project uses it for |
 |---|---|---|---|---|
-| LAPD NIBRS Victims Dataset | Los Angeles Police Department, via the City of Los Angeles open data portal | [data.lacity.org](https://data.lacity.org) | Mar 2024 – present; file `LAPD_NIBRS_Victims_Dataset.csv` in the database built 2026-10-08 | Los Angeles crimes: one row per victim, combined into offenses |
+| LAPD NIBRS Victims Dataset | Los Angeles Police Department, via the City of Los Angeles open data portal | [gqf2-vm2j](https://data.lacity.org/d/gqf2-vm2j) | Mar 2024 – present; file `LAPD_NIBRS_Victims_Dataset.csv` in the database built 2026-10-08 | Los Angeles crimes: one row per victim, combined into offenses |
 | Police NIBRS crime offenses | San Diego Police Department, via the City of San Diego open data portal | [data.sandiego.gov](https://data.sandiego.gov/datasets/police-nibrs/) | 2020 – present; yearly files `pd_nibrs_2020_datasd.csv` to `pd_nibrs_2026_datasd.csv` | San Diego crimes, with address ZIP, coordinates and police division |
 | Police Department Incident Reports: 2018 to Present | San Francisco Police Department, via DataSF | [data.sf.gov](https://data.sf.gov/d/wg3w-h783) | 2018 – present; export of 2026-09-24 | San Francisco crimes, with coordinates for district and ZIP matching |
 | SFPD police district boundaries, 2015 to 2026 | San Francisco Police Department, via DataSF | [bj3n-hmgf](https://data.sf.gov/d/bj3n-hmgf) | Districts in effect until 2026-09-30 | Assigns SF crimes before 2026-10-01 to a police district |
@@ -66,10 +66,10 @@ Every external dataset and service the project uses. The folder READMEs list the
 | LAPD bureau and area pages | Los Angeles Police Department | [lapdonline.org](https://www.lapdonline.org) | Access date not recorded | Checks which bureau each LAPD area belongs to in `lapd_areas.csv` |
 | National Incident-Based Reporting System (NIBRS) offense definitions | Federal Bureau of Investigation, Uniform Crime Reporting Program | [FBI NIBRS](https://www.fbi.gov/how-we-can-help-you/more-fbi-services-and-information/ucr/nibrs) | Version not recorded | Offense codes, descriptions, categories and violent and property flags in `nibrs_offenses.csv` |
 | LAPD reporting district boundaries (LAPD map service, layer 3) | City of Los Angeles, GIS | [maps.lacity.org](https://maps.lacity.org/lahub/rest/services/LAPD/MapServer/3) | Downloaded 2026-11-02 | Merged into the 21 LAPD area polygons for the LA map and the area census estimates |
-| California ZIP code polygons (`ca_zip_codes.geojson`) | Source to be confirmed | Source to be confirmed | Not recorded | ZIP shapes for the SD and SF maps, and the ZIP overlay behind the LAPD area estimates |
-| ZIP socioeconomic data, 2018–2024 (`ca_socioeconomic_2018_present.csv`) | Source to be confirmed | Source to be confirmed | 2018–2024 | Population, median household income, median home value and poverty by ZIP, for map tooltips, ZIP rates and the LAPD area estimates |
+| California ZIP code polygons (`ca_zip_codes.geojson`) | Likely: California Department of Technology, "CA Zip Code Boundaries", derived from Esri's USA ZIP Code Boundaries (unverified; the field names match) | [data.ca.gov](https://data.ca.gov/dataset/ca-zip-code-boundaries) (likely, unverified) | Not recorded | ZIP shapes for the SD and SF maps, and the ZIP overlay behind the LAPD area estimates |
+| ZIP socioeconomic data, 2018–2024 (`ca_socioeconomic_2018_present.csv`) | Likely: U.S. Census Bureau, American Community Survey 5-year estimates by ZIP Code Tabulation Area (unverified; inferred from the columns) | [data.census.gov](https://data.census.gov) (likely, unverified) | 2018–2024 | Population, median household income, median home value and poverty by ZIP, for map tooltips, ZIP rates and the LAPD area estimates |
 
-The last two files came in the original `CaliforniaData/` folder without a recorded source. They stay marked "source to be confirmed" until the team confirms where they came from.
+The last two files came in the original `CaliforniaData/` folder without a recorded source. Their likely sources above are inferred from the files' field names and columns, and they stay marked unverified until the team confirms where they came from. The dashboard's [About page](frontend/about.html) describes every source in this table, with the same two marked likely and unverified.
 
 ### Tools and libraries
 
