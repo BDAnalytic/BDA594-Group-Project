@@ -163,7 +163,10 @@ describe('the About page shell', () => {
       [...document.querySelectorAll(`${selector} .header-links a`)].map((link) => [link.textContent.trim(), link.getAttribute('href')]),
     );
     assert.deepEqual(linksOn(loadPage('dashboard.html').document, '.header-card'), { Home: 'index.html', About: 'about.html' });
-    assert.deepEqual(linksOn(loadPage('index.html').document, '.header-card'), { Dashboard: 'dashboard.html', About: 'about.html' });
+    const home = loadPage('index.html').document;
+    const homeButtons = [...home.querySelectorAll('.home-actions a')].map((link) => [link.textContent.trim(), link.getAttribute('href')]);
+    assert.deepEqual(homeButtons, [['Open the dashboard', 'dashboard.html'], ['About us', 'about.html']]);
+    assert.equal(home.querySelector('.header-links'), null, 'the home page needs no header links beside its buttons');
     const about = await setUp();
     assert.deepEqual(linksOn(about.document, 'header'), { Home: 'index.html', Dashboard: 'dashboard.html' });
   });
@@ -1764,6 +1767,24 @@ function ownedParts(path) {
   ];
 }
 
+/**
+ * The straight parts of a path routed through the open space, each tagged with its owner: a trunk
+ * belongs to its source until its last part, which enters the target and belongs to it; a loop
+ * belongs to its link until that last part.
+ */
+function wideParts(path) {
+  const points = pointsOf(path.getAttribute('d'));
+  const { from, to } = path.dataset;
+  const isLoop = points[1][1] === points[0][1];
+  return points.slice(1).map(([x, y], index) => {
+    const [px, py] = points[index];
+    const owner = index === points.length - 2 ? `to:${to}` : (isLoop ? `link:${from}>${to}` : `from:${from}`);
+    return x === px
+      ? { owner, axis: 'v', at: x, low: Math.min(y, py), high: Math.max(y, py) }
+      : { owner, axis: 'h', at: y, low: Math.min(x, px), high: Math.max(x, px) };
+  });
+}
+
 /** Whether two parts lie on one line and touch or overlap, which would draw them as one connector. */
 const joins = (a, b) => a.axis === b.axis && Math.abs(a.at - b.at) < 0.05 && Math.max(a.low, b.low) <= Math.min(a.high, b.high) + 0.05;
 
@@ -1790,6 +1811,20 @@ describe('the methodology diagram', () => {
       assert.ok(input, `${tab.id} lists crime_categories.json`);
       assert.match(input, new RegExp(`the ${categories.length} shared categories and their groups`));
       assert.match(input, /pick crimes and group them/);
+    }
+  });
+
+  it('explains the step colors in a legend, one entry per kind the diagram uses', async () => {
+    const { document } = await setUp();
+    const { content } = await importFrontend('about-content.js');
+    const entries = [...document.querySelectorAll('#methodologyLegend li')].map((item) => [item.dataset.kind, item.textContent]);
+    assert.deepEqual(entries, [
+      ['source', 'Source data'], ['pipeline', 'crime-pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
+    ]);
+    const kinds = new Set(content.methodology.steps.map((step) => step.kind));
+    assert.deepEqual(new Set(entries.map(([kind]) => kind)), kinds);
+    for (const [kind] of entries) {
+      assert.ok(RULES.some((rule) => rule.selector === `.method-legend [data-kind="${kind}"]`), `${kind} has a legend color`);
     }
   });
 
@@ -2200,7 +2235,7 @@ describe('the methodology diagram', () => {
     { name: 'desktop rows wrapped onto two lines', stacked: false, viewport: 990, perLine: 3 },
     { name: 'a 320 px stacked layout', stacked: true, viewport: 320 },
   ]) {
-    it(`routes every checked-in link clear of every button and inside the diagram, in ${layout.name}`, async () => {
+    it(`routes every checked-in link clear of every button and inside the diagram, ending in an arrowhead, in ${layout.name}`, async () => {
       const { window, document } = await setUp();
       const { width, boxes } = layOutDiagram(document, layout);
       window.dispatchEvent(new window.Event('resize'));
@@ -2219,19 +2254,50 @@ describe('the methodology diagram', () => {
         }
       }
 
-      // Clean to Check is a lane of its own, apart from the two-step route through Standardize.
       const dFor = (from, to) => document.querySelector(`.method-connectors path[data-from="${from}"][data-to="${to}"]`).getAttribute('d');
-      const direct = dFor('clean', 'check');
-      assert.match(direct, LANE_PATH);
-      const laneX = laneOf(direct);
-      for (const step of [dFor('clean', 'standardize'), dFor('standardize', 'check')]) {
-        assert.ok(!pointsOf(step).some(([x]) => x === laneX), 'the route through Standardize does not use that lane');
+      assert.ok(paths.every((path) => path.getAttribute('marker-end') === 'url(#method-arrow)'), 'every connector ends in an arrowhead');
+      assert.equal(document.querySelectorAll('.method-connectors marker').length, 2);
+
+      if (layout.stacked) {
+        // Clean to Check is a lane of its own, apart from the two-step route through Standardize.
+        const direct = dFor('clean', 'check');
+        assert.match(direct, LANE_PATH);
+        const laneX = laneOf(direct);
+        for (const step of [dFor('clean', 'standardize'), dFor('standardize', 'check')]) {
+          assert.ok(!pointsOf(step).some(([x]) => x === laneX), 'the route through Standardize does not use that lane');
+        }
+        const lanes = paths.map((path) => path.getAttribute('d')).filter((d) => LANE_PATH.test(d)).map(laneOf);
+        assert.equal(new Set(lanes).size, lanes.length, 'every routed link has its own lane');
+      } else {
+        // Clean to Check loops beside the pipeline: out of one side of Clean and into the same side of Check.
+        const loop = pointsOf(dFor('clean', 'check'));
+        const [clean, check] = [boxes.get('clean'), boxes.get('check')];
+        assert.ok([clean.left, clean.right].includes(loop[0][0]), 'the loop leaves from a side of Clean');
+        assert.equal(loop.at(-1)[0], loop[0][0] === clean.left ? check.left : check.right, 'and enters the same side of Check');
+        // A source's routed links share one trunk through the open space below it.
+        const trunkOf = (path) => pointsOf(path.getAttribute('d'))[0][0];
+        const routedFrom = (from) => paths.filter((path) => path.dataset.from === from && !path.getAttribute('d').includes('C'));
+        assert.ok(routedFrom('source-crime').length > 1);
+        assert.equal(new Set(routedFrom('source-crime').map(trunkOf)).size, 1, 'City crime data has one trunk');
+        if (!layout.perLine) {
+          assert.equal(new Set(routedFrom('source-lookups').map(trunkOf)).size, 1, 'Reference lookups has one trunk');
+          const rightmost = Math.max(...[...boxes.values()].map((box) => box.right));
+          for (const path of paths) {
+            assert.ok(pointsOf(path.getAttribute('d')).every(([x]) => x <= rightmost), `${path.dataset.from} > ${path.dataset.to} stays out of the gutter`);
+          }
+          const verticals = paths.filter((path) => !LANE_PATH.test(path.getAttribute('d'))).flatMap(wideParts).filter((part) => part.axis === 'v');
+          for (const [index, part] of verticals.entries()) {
+            for (const other of verticals.slice(index + 1)) {
+              const side = part.owner !== other.owner && Math.max(part.low, other.low) < Math.min(part.high, other.high);
+              if (side) assert.ok(Math.abs(part.at - other.at) >= 12, `${part.owner} runs within 12 px of ${other.owner}`);
+            }
+          }
+        }
       }
-      const lanes = paths.map((path) => path.getAttribute('d')).filter((d) => LANE_PATH.test(d)).map(laneOf);
-      assert.equal(new Set(lanes).size, lanes.length, 'every routed link has its own lane');
 
       // No two unrelated connectors share a line, so none looks like a dependency that is not there.
-      const parts = paths.filter((path) => LANE_PATH.test(path.getAttribute('d'))).flatMap(ownedParts);
+      const parts = paths.filter((path) => !path.getAttribute('d').includes('C'))
+        .flatMap((path) => (LANE_PATH.test(path.getAttribute('d')) ? ownedParts(path) : wideParts(path)));
       for (const [index, part] of parts.entries()) {
         for (const other of parts.slice(index + 1)) {
           if (part.owner !== other.owner) assert.ok(!joins(part, other), `${part.owner} joins ${other.owner}`);
@@ -2526,6 +2592,19 @@ describe('about.css', () => {
     const { content } = await importFrontend('about-content.js');
     const inputs = content.methodology.steps.find((step) => step.id === 'source-crime').inputs;
     assert.ok(inputs.some((input) => /Police_Department_Incident_Reports__2018_to_Present_<date>\.csv/.test(input)));
+  });
+
+  it('fits the page to the window: wider reading width, one-line empty step box, two columns where they fit', () => {
+    const rule = (selector) => RULES.find((candidate) => candidate.media === null && candidate.selector === selector).declarations;
+    assert.match(rule('.about-page')['--reading-width'], /^clamp\(60ch, .*vw.*, 100ch\)$/);
+    for (const selector of ['.prose', '.prose-list', '.about-hero .header-text']) {
+      assert.equal(rule(selector)['max-width'], 'var(--reading-width)', selector);
+    }
+    assert.equal(rule('.method-details:empty').height, 'auto', 'no empty block before a step opens');
+    for (const selector of ['.dataset-group', '.limitations']) {
+      assert.match(rule(selector)['grid-template-columns'], /^repeat\(auto-fit, minmax\(min\(\d+px, 100%\), 1fr\)\)$/, selector);
+    }
+    assert.equal(rule('.limitation:last-child:nth-child(odd)')['grid-column'], '1 / -1', 'an odd last limitation spans both columns');
   });
 
   it('gives the step details a fixed, scrollable, focusable footprint at each breakpoint', () => {

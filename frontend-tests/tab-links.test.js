@@ -3,6 +3,16 @@ import { it } from 'node:test';
 
 import { importFrontend, loadPage } from './helpers/page.js';
 
+it('lists the tabs as Compare, Statistics, Map, Trends and opens on Compare', () => {
+  const { document } = loadPage();
+  const tabs = [...document.querySelectorAll('#tabBar [role="tab"]')];
+  assert.deepEqual(tabs.map((tab) => tab.textContent), ['Compare', 'Statistics', 'Map', 'Trends']);
+  assert.deepEqual(tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true').map((tab) => tab.dataset.tab), ['compare']);
+  const panels = [...document.querySelectorAll('.tab-panel')];
+  assert.deepEqual(panels.map((panel) => panel.id), ['comparePanel', 'statisticsPanel', 'mapPanel', 'trendsPanel']);
+  assert.deepEqual(panels.filter((panel) => !panel.hidden).map((panel) => panel.id), ['comparePanel']);
+});
+
 // The home page links to dashboard.html#compare, #statistics and #map. The tab shows before the data
 // loads, so a fetch that never settles keeps the test to the tab bar.
 it('opens the tab named in the address', async () => {

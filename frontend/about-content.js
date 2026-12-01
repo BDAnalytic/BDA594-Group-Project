@@ -30,9 +30,9 @@ export const content = {
     pageTitle: 'About · California City Crime Dashboard',
     // The small label above the hero title, matching the dashboard's header.
     eyebrow: 'California Crime Dashboard',
-    title: 'Reported crime in three California cities, on one shared scale -AI',
-    subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2025, built for a graduate big-data course. -AI',
-    description: 'Each city publishes its own crime reports in its own format. This project cleans them, maps every offense onto one set of crime categories, joins them to Census city population estimates, ZIP-level socioeconomic data and boundary files, and serves the result as an interactive dashboard. -AI',
+    title: 'Reported crime in three California cities, on one shared scale.',
+    subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2025, built for a graduate big-data course.',
+    description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto catorgorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
   },
 
   // The total is the sum of the three city totals in the report; update it with the counts above.
@@ -56,34 +56,34 @@ export const content = {
 
   narratives: {
     introduction: [
-      'This page describes the project behind the dashboard: why it exists, how the data was prepared, where every number comes from, and what the numbers cannot tell you. It is written for readers who want to judge the dashboard as a piece of research rather than take its charts at face value. -AI',
-      'The dashboard compares reported offenses in Los Angeles, San Diego and San Francisco. All three cities publish incident-level crime data, but with different columns, codes and reporting practices. The project standardizes the three sources into one database, exports small pre-aggregated files, and renders them as trends, comparisons, maps and descriptive statistics. -AI',
+      'This page describes the project behind the dashboard: why it exists, how the data was prepared, where every number comes from, and what the numbers cannot tell you.',
+      'The dashboard compares reported offenses in Los Angeles, San Diego and San Francisco. All three cities publish incident-level crime data, but with different columns, codes and reporting practices. The project standardizes the three sources into one database, exports small pre-aggregated files, and renders them as trends, comparisons, maps and descriptive statistics.',
     ],
     motivation: [
-      'The project set out to explore patterns in reported crime across major U.S. cities by combining each city\'s incident reports with ZIP-level socioeconomic data, likely from the U.S. Census Bureau\'s American Community Survey (unverified). Standardizing broad crime groups, such as violent, property and vehicle offenses, makes a city-to-city comparison possible where the raw files allow none. -AI',
-      'Beyond comparing cities, the project uses geographic coordinates and police boundaries wherever the data allows, and connects the maps to ZIP-level socioeconomic indicators such as population, household income, home value and poverty rate. Demographic characteristics such as race and ethnicity are deliberately not used. The focus is on socioeconomic and geographic conditions that may accompany reported crime, not on explaining it. -AI',
+      'The project set out to explore patterns in reported crime across major U.S. cities by combining each city\'s incident reports with ZIP-level socioeconomic data from the U.S. Census Bureau\'s American Community Survey. Standardizing broad crime groups, such as violent, property and vehicle offenses, to make city-to-city comparisons possible where the raw files allow none.',
+      'Beyond city comparison, the project uses geographic coordinates and police boundaries wherever the data allows, and connects the maps to ZIP-level socioeconomic indicators such as population, household income, home value and poverty rate. Demographic characteristics such as race and ethnicity are deliberately not used. Instead, we focus on socioeconomic and geographic conditions that may accompany rises and drops in reported crime.',
     ],
     objectives: [
-      'Collect and standardize city-level crime data from Los Angeles, San Diego and San Francisco. -AI',
-      'Clean and merge the crime datasets into one shared layout with shared crime categories. -AI',
-      'Combine the crime data with Census population and ZIP-level socioeconomic data. -AI',
-      'Compare reported crime patterns between the three cities. -AI',
-      'Identify trends in reported offenses over time. -AI',
-      'Describe how ZIP-level socioeconomic indicators and reported offense counts sit alongside each other, without claiming one causes the other. -AI',
-      'Visualize the results as an interactive dashboard, and build and test the website that serves it. -AI',
+      'Collect and standardize city-level crime data from Los Angeles, San Diego and San Francisco.',
+      'Clean and merge the crime datasets into one shared layout with shared crime categories.',
+      'Combine the crime data with Census population and ZIP-level socioeconomic data.',
+      'Compare reported crime patterns between the three cities.',
+      'Identify trends in reported offenses over time.',
+      'Describe how ZIP-level socioeconomic indicators and reported offense counts sit alongside each other, without claiming one causes the other.',
+      'Visualize the results as an interactive dashboard, and build and test the website that serves it.',
     ],
     researchQuestions: [
-      'How do reported offenses, by shared crime category, compare between Los Angeles, San Diego and San Francisco once counts are adjusted for population? -AI',
-      'How have reported offenses changed over time in each city, by day, week and month, since the shared start date? -AI',
-      'How are reported offenses distributed across ZIP codes, police districts and LAPD areas within each city? -AI',
-      'How do reported offense counts and rates sit alongside ZIP-level population, income, home value and poverty, and how should those comparisons be read given the limitations below? -AI',
+      'How do reported offenses, by shared crime category, compare between Los Angeles, San Diego and San Francisco once counts are adjusted for population?',
+      'How have reported offenses changed over time in each city, by day, week and month, since the shared start date?',
+      'How are reported offenses distributed across ZIP codes, police districts and LAPD areas within each city?',
+      'How do reported offense counts and rates sit alongside ZIP-level population, income, home value and poverty, and how should those comparisons be read given the limitations below?',
     ],
     methodologyOverview: [
-      'The data runs through a five-step Python pipeline: clean, standardize, check, load and export. Each city\'s raw export is parsed and typed, then rewritten into one shared layout with shared crime categories and geography. About 85 quality checks run before anything is loaded into a SQLite database, and the final step writes the small files the dashboard reads. -AI',
-      'Select a step in the diagram to see what goes in, what comes out, which tools it uses and what it cannot do. -AI',
+      'The data runs through a five-step Python pipeline: clean, standardize, check, load and export. Each city\'s raw export is parsed and typed, then rewritten into one shared layout with shared crime categories and geography. About 85 quality checks run before anything is loaded into a SQLite database, and the final step writes the small files the dashboard reads.',
+      'Select a step in the diagram to see what goes in, what comes out, which tools it uses and what it cannot do.',
     ],
     acknowledgments: [
-      'The project relies on open data published by the Los Angeles Police Department, the San Diego Police Department, the San Francisco Police Department and the U.S. Census Bureau, and on the open-source tools listed in the repository README, under "Data sources and citations", in its "Tools and libraries" subsection. -AI',
+      'The project relies on open data published by the Los Angeles Police Department, the San Diego Police Department, the San Francisco Police Department and the U.S. Census Bureau, and on the open-source tools listed in the repository README, under "Data sources and citations", in its "Tools and libraries" subsection.',
     ],
   },
 
@@ -524,7 +524,7 @@ export const content = {
       title: 'Data quality',
       icon: 'quality',
       prose: [
-        'The three source files are published for operational use, not for comparison. Rows arrive with missing coordinates, implausible dates and city-specific gaps, and the pipeline records rather than repairs most of them. -AI',
+        'The three source files are published for operational use, not for comparison. Rows arrive with missing coordinates, implausible dates and city-specific gaps, and the pipeline records rather than repairs most of them.',
       ],
       documented: [
         { text: 'About 5% of San Francisco rows have no coordinates, so they have neither district nor ZIP.', source: 'backend/DATA_CONTRACT.md' },
@@ -537,7 +537,7 @@ export const content = {
       title: 'Reporting bias',
       icon: 'reporting',
       prose: [
-        'Each police department decides what it records, how it classifies it and what it publishes. A difference between cities can therefore be a difference in reporting practice rather than in what happened. -AI',
+        'Each police department decides what it records, how it classifies it and what it publishes. A difference between cities can therefore be a difference in reporting practice rather than in what happened.',
       ],
       documented: [
         { text: 'The Los Angeles source is a victims dataset, so offenses with no direct victim are largely missing. Society and Other comparisons involving LA are unreliable.', source: 'backend/DATA_CONTRACT.md' },
@@ -551,7 +551,7 @@ export const content = {
       title: 'Statistical interpretation',
       icon: 'statistics',
       prose: [
-        'The dashboard shows descriptive statistics only. Rates depend on population estimates, area estimates depend on simplifying assumptions, and no chart on the site tests a hypothesis or supports a causal reading. -AI',
+        'The dashboard shows descriptive statistics only. Rates depend on population estimates, area estimates depend on simplifying assumptions, and no chart on the site tests a hypothesis or support any causation.',
       ],
       documented: [
         { text: 'Citywide rates over dates divide each day by the Census city population for its year; there is no 2026 estimate, so 2026 uses 2025.', source: 'backend/DATA_CONTRACT.md' },
@@ -564,7 +564,7 @@ export const content = {
       title: 'Spatial limitations',
       icon: 'spatial',
       prose: [
-        'The three cities locate crime at different resolutions. The Los Angeles victims dataset used for comparisons gives only the LAPD area, San Diego publishes block-level addresses with coordinates, and San Francisco publishes coordinates. The current maps therefore shade Los Angeles by its 21 LAPD areas and San Diego and San Francisco by ZIP code, so their panels do not share one spatial unit, although all three can still be compared at the city level. -AI',
+        'The three cities locate crime at different resolutions. The Los Angeles victims dataset used for comparisons gives only the LAPD area, San Diego publishes block-level addresses with coordinates, and San Francisco publishes coordinates. The current maps therefore shade Los Angeles by its 21 LAPD areas and San Diego and San Francisco by ZIP code, so their panels do not share one spatial unit, although all three can still be compared at the city level.',
       ],
       documented: [
         { text: 'Los Angeles locations are area-level only; coordinates are area center points.', source: 'backend/DATA_CONTRACT.md' },
@@ -579,7 +579,7 @@ export const content = {
       title: 'Research ethics',
       icon: 'ethics',
       prose: [
-        'The pipeline processes the cities\' published incident rows, but the public dashboard shows only aggregated offense data, ZIP-level socioeconomic indicators from a source that is not yet verified, and LAPD area estimates the project calculates from them. It does not identify people. Race and ethnicity are deliberately excluded from the project. Socioeconomic and geographic conditions are shown beside crime counts as context, not as explanations. -AI',
+        'The pipeline processes the cities\' published incident rows, but the public dashboard shows only aggregated offense data, ZIP-level socioeconomic indicators from a source that is not yet verified, and LAPD area estimates the project calculates from them. It does not identify people. Race and ethnicity are deliberately excluded from the project. Socioeconomic and geographic conditions are shown beside crime counts as context, not as explanations.',
       ],
       documented: [
         { text: 'Demographic characteristics such as race and ethnicity are intentionally not used.', source: 'docs/proposal.pdf' },
@@ -592,48 +592,91 @@ export const content = {
   personnel: [
     {
       id: 'member-1',
-      fullName: 'Member 1',
-      academicProgram: null,
+      fullName: 'Matthew Tu',
+      academicProgram: 'M.S. Big Data Analytics, San Diego State University',
       primaryRole: 'Team Coordinator',
-      secondaryResponsibilities: ['Meeting schedule', 'Task tracking', 'Data collection', 'Statistical analysis support'],
-      biography: 'The Team Coordinator role keeps the team\'s schedule and deliverables on track, and supports data collection and statistical work. -AI',
-      contributions: 'In general terms, this role covers meeting scheduling, task tracking across the pipeline and dashboard, and help with gathering source datasets. -AI',
+      secondaryResponsibilities: [
+        'Project Management',
+        'Web Application Development',
+        'Data Engineering',
+        'Dataset Standardization',
+        'Feature Engineering',
+        'Dashboard Development',
+        'Data Collection & Preprocessing',
+        'Statistical Analysis Support',
+        'Software Testing & Validation',
+      ],
+      biography: 'Background in applied mathematics, statistics, GIS, and spatial data analysis. Experienced in developing interactive analytical platforms, geospatial visualizations, and data-driven web applications. Research interests include scientific visualization, computational modeling, and big data analytics.',
+      contributions: 'Coordinates team operations, facilitates meetings, tracks individual assignments, and oversees project deliverables. Established the foundational architecture and application shell of the research platform, developed the About page, and designed and implemented the exploratory data analysis dashboard and its interactive analytical panels. Standardized disparate datasets to facilitate consistent data integration, analysis, and visualization across the platform. Additionally supports data collection, statistical analysis, feature development, and application testing.',
       profileImage: null,
-      socialLinks: [],
+      socialLinks: [ {label: 'LinkedIn', url: 'https://www.linkedin.com/in/matthew-tu-5b34871b5/'} ,
+                     {label: 'GitHub', url: 'https://github.com/T-Matt'}
+                  ],
     },
     {
       id: 'member-2',
-      fullName: 'Member 2',
-      academicProgram: null,
+      fullName: 'Renton McGregor',
+      academicProgram: 'M.S. Big Data Analytics, San Diego State University',
       primaryRole: 'Data Engineer',
-      secondaryResponsibilities: ['Pipeline development', 'Data cleaning', 'Database schema', 'Quality checks'],
-      biography: 'The Data Engineer role looks after the pipeline that turns the raw city exports into one standardized database. -AI',
-      contributions: 'In general terms, this role covers pipeline development, data cleaning, the database schema and quality checks. -AI',
+      secondaryResponsibilities: [
+        'Feature Engineering',
+        'Data Preprocessing',
+        'Exploratory Data Analysis',
+        'Statistical Analysis',
+        'Research Reporting',
+        'Software Testing & Validation',
+      ],
+      biography: 'Background in mathematics and statistical analysis. Currently pursuing a master’s degree in Big Data Analytics at San Diego State University, with interests in business analytics, predictive modeling, and applied statistical methods.',
+      contributions: 'Contributed to the cleaning, aggregation, and preprocessing of disparate datasets to ensure consistency and suitability for downstream statistical analysis. Investigated relationships between socioeconomic factors and crime rates across designated crime areas and ZIP codes. Additionally supports feature engineering, research reporting, and frontend application testing.',
       profileImage: null,
-      socialLinks: [],
+      socialLinks: [
+                    {label: 'GitHub', url: 'https://github.com/rentonmcg04'},
+                    {label: 'LinkedIn', url: 'https://www.linkedin.com/in/renton-mcgregor/'},
+                   ],
     },
     {
       id: 'member-3',
-      fullName: 'Member 3',
-      academicProgram: null,
+      fullName: 'Sam Jackowski',
+      academicProgram: 'M.S. Big Data Analytics, San Diego State University',
       primaryRole: 'Research & Data Analyst',
-      secondaryResponsibilities: ['GIS analysis', 'Census data collection', 'Exploratory analysis', 'Video editing'],
-      biography: 'The Research & Data Analyst role investigates the data, gathers Census inputs and prepares the spatial analysis behind the maps. -AI',
-      contributions: 'In general terms, this role covers Census data collection, exploratory analysis and the spatial joins. -AI',
+      secondaryResponsibilities: [
+        'GIS Development',
+        'Spatial Data Analysis',
+        'Data Collection',
+        'Statistical Analysis',
+        'Web Application Development',
+        'Dashboard Design',
+        'Video Production & Editing',
+      ],
+      biography: 'Background in statistics with extensive experience in geographic information systems, spatial data analysis, and database management. Currently pursuing a master’s degree in Big Data Analytics at San Diego State University and working with geospatial data at the SDSU Climate Informatics Lab.',
+      contributions: 'Established the foundational Leaflet map framework for the interactive geospatial dashboard and developed the initial statistics tab. Led the collection of geographic boundary data in GeoJSON format and census datasets to support spatial and statistical analysis. Additionally contributes to dashboard development, geospatial visualization, and research analysis.',
       profileImage: null,
-      socialLinks: [],
+      socialLinks: [
+                    { label: 'GitHub', url: 'https://github.com/SamJackowski'},
+                    { label: 'LinkedIn', url: 'https://www.linkedin.com/in/samuel-jackowski-7a9207314/'},
+                   ],
     },
     {
       id: 'member-4',
-      fullName: 'Member 4',
-      academicProgram: null,
+      fullName: 'Christian Byars',
+      academicProgram: 'M.S. Big Data Analytics, San Diego State University',
       primaryRole: 'Visualization & Web Developer',
-      secondaryResponsibilities: ['Dashboard design', 'Charts and maps', 'Frontend code', 'Website testing'],
-      biography: 'The Visualization & Web Developer role designs the dashboard and its charts, and keeps the website tested and deployable. -AI',
-      contributions: 'In general terms, this role covers dashboard design, charts and maps, frontend code and website testing. -AI',
+      secondaryResponsibilities: [
+        'Feature Engineering', 
+        'Data Analysis', 
+        'Web Development', 
+        'Dashboard design', 
+        'Frontend testing', 
+        'Per-capita rate analysis'
+      ],
+      biography: 'Built and tested the crime dashboard that compares Los Angeles, San Diego and San Francisco. Focused on turning city crime data into clear, per-capita views people can filter and explore, and on keeping the site reliable and maintainable.',
+      contributions: 'Built the per-100,000 population rates used across the Map tab, with a per-capita analysis notebook behind them. Designed the pill-style filter bar that replaced the dropdowns. Added one map panel per selected city, with SD and SF broken down by crime category. Hardened the Statistics tab: safe rendering, handling of cities with no data, counting days with no offenses, and small rates no longer shown as 0.0. Wrote the frontend test suite for the filters, pills and map rates. Fixed the LA date parsing so both LAPD export formats load. Moved the ZIP monthly export from crime groups to crime categories.',
       profileImage: null,
-      socialLinks: [],
-    },
+      socialLinks: [
+                    { label: 'GitHub', url: 'https://github.com/ChristianByars' },
+                    { label: 'LinkedIn', url: 'https://www.linkedin.com/in/cblimsdsu/' },
+                   ],
+    }
   ],
   sharedResponsibilities: ['Final report', 'Video', 'Presentation', 'Testing'],
 

@@ -14,9 +14,15 @@
   align-items: flex-start;
 }
 
+/* Body text widens with the window: the full column on a phone, about 77 characters a line at 1000 px,
+   up to 100 characters on wide screens, where longer lines get hard to follow. */
+.about-page {
+  --reading-width: clamp(60ch, 30ch + 40vw, 100ch);
+}
+
 .about-hero .header-text {
   position: relative;
-  max-width: 760px;
+  max-width: var(--reading-width);
 }
 
 .hero-backdrop {
@@ -50,7 +56,6 @@
 
 .about-hero .meta {
   margin: 0 0 12px;
-  max-width: 64ch;
 }
 
 .hero-affiliation {
@@ -222,7 +227,7 @@
 }
 
 .prose {
-  max-width: 72ch;
+  max-width: var(--reading-width);
   font-size: 17px;
   line-height: 1.6;
 }
@@ -232,7 +237,7 @@
 }
 
 .prose-list {
-  max-width: 72ch;
+  max-width: var(--reading-width);
   margin: 0;
   padding-left: 22px;
   font-size: 17px;
@@ -349,11 +354,16 @@
   color: #9ca3af;
 }
 
-/* Limitations: an editorial list, each with a line icon and its documented items. */
+/* Limitations: an editorial list, each with a line icon and its documented items. Two columns when
+   the section is wide enough; an odd last limitation spans both. */
 .limitations {
   display: grid;
-  gap: 28px;
-  max-width: 72ch;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 28px 40px;
+}
+
+.limitation:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .limitation h3 {
@@ -454,6 +464,63 @@
   stroke: #93c5fd;
 }
 
+/* Arrowheads match their line: resting, or the open step's color. */
+.method-connectors marker polygon {
+  fill: #9ca3af;
+  stroke: none;
+}
+
+:root[data-theme="dark"] .method-connectors marker polygon {
+  fill: #6b7280;
+}
+
+.method-connectors .method-arrow-active polygon {
+  fill: #2563eb;
+}
+
+:root[data-theme="dark"] .method-connectors .method-arrow-active polygon {
+  fill: #93c5fd;
+}
+
+/* What each step's left stripe color means. */
+.method-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+:root[data-theme="dark"] .method-legend {
+  color: #9ca3af;
+}
+
+.method-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.method-legend li::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--kind-color);
+}
+
+.method-legend [data-kind="source"] { --kind-color: #9ca3af; }
+.method-legend [data-kind="pipeline"] { --kind-color: #2563eb; }
+.method-legend [data-kind="exploratory"] { --kind-color: #d97706; }
+.method-legend [data-kind="dashboard"] { --kind-color: #0d9488; }
+:root[data-theme="dark"] .method-legend [data-kind="source"] { --kind-color: #6b7280; }
+:root[data-theme="dark"] .method-legend [data-kind="pipeline"] { --kind-color: #60a5fa; }
+:root[data-theme="dark"] .method-legend [data-kind="exploratory"] { --kind-color: #fbbf24; }
+:root[data-theme="dark"] .method-legend [data-kind="dashboard"] { --kind-color: #2dd4bf; }
+
 /* The right padding is the gutter where connectors that skip past steps run in their own lanes. */
 .method-rows {
   position: relative;
@@ -471,9 +538,10 @@
   gap: 14px;
 }
 
+/* Steps shrink to 140 px before a row wraps, so four sources share one row down to about 900 px wide. */
 .method-step {
   display: flex;
-  flex: 1 1 160px;
+  flex: 1 1 140px;
   flex-direction: column;
   gap: 4px;
   width: auto;
@@ -592,6 +660,22 @@
   border-color: #4b5563;
 }
 
+/* Until a step opens, the box is one line instead of an empty block. */
+.method-details:empty {
+  height: auto;
+  padding: 10px 18px;
+}
+
+.method-details:empty::before {
+  content: "No step selected.";
+  color: #6b7280;
+  font-size: 14px;
+}
+
+:root[data-theme="dark"] .method-details:empty::before {
+  color: #9ca3af;
+}
+
 .method-details:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
@@ -616,7 +700,7 @@
 }
 
 .method-details p {
-  max-width: 72ch;
+  max-width: var(--reading-width);
   margin: 0 0 12px;
   line-height: 1.55;
 }
@@ -661,13 +745,23 @@
   font-size: 14px;
 }
 
-/* Dataset cards: native disclosures, grouped, closed at first. */
+/* Dataset cards: native disclosures, grouped, closed at first. Two per row when the section is wide
+   enough; an opened card grows on its own without stretching its neighbor. */
 .dataset-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 10px 14px;
+  align-items: start;
   margin-bottom: 20px;
 }
 
+.dataset-group h3 {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
 .dataset-card {
-  margin: 0 0 10px;
+  margin: 0;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
   background: #fff;
@@ -955,7 +1049,7 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 24px;
-  max-width: 72ch;
+  max-width: var(--reading-width);
   margin: 0 0 18px;
   font-size: 16px;
 }

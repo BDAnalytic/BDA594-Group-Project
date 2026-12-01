@@ -13,14 +13,14 @@ const elements = Object.fromEntries([
 ].map((id) => [id, document.getElementById(id)]));
 
 const RENDERERS = {
-  trends: renderTrends,
   compare: renderCompare,
-  map: renderMap,
   statistics: renderStatistics,
+  map: renderMap,
+  trends: renderTrends,
 };
 
 let data = null;
-let activeTab = 'trends';
+let activeTab = 'compare';
 // Each filter or theme change bumps the version; a tab re-renders on show only if it's behind.
 let version = 0;
 const renderedVersion = {};
@@ -69,6 +69,7 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   elements.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
   elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
   setMapTheme(theme);
 }
 

@@ -1,5 +1,5 @@
-// Home page: one headline finding each from the Compare, Statistics and Map tabs, worked out from the
-// dashboard's data over the dates all three cities cover, each linking to its tab.
+// Home page: one headline finding each from the Compare, Statistics and Map tabs, plus how offense rates
+// differ with poverty, worked out from the dashboard's data over the dates all three cities cover.
 
 import { PER_RESIDENTS, fetchData, populationFor, populationsByCity } from './data.js';
 import { formatDate, formatNumber, joinNames, themeColors } from './display.js';
@@ -9,7 +9,11 @@ import { describe, fillZeroDays } from './statistics.js';
 const elements = Object.fromEntries([
   'themeToggle', 'themeToggleText', 'status', 'findingsScope',
   'compareAnswer', 'compareCities', 'statisticsAnswer', 'statisticsCities', 'mapAnswer', 'mapCities',
+  'povertyAnswer', 'povertyCities', 'censusScope',
 ].map((id) => [id, document.getElementById(id)]));
+
+// Areas with fewer residents are left out of the poverty quarters: their census estimates are unsteady.
+const MIN_QUARTER_RESIDENTS = 1000;
 
 /**
  * The categories every city records fully: all but Non-Crime and the groups Los Angeles undercounts.
@@ -62,30 +66,89 @@ export function typicalDays(data, range, picked) {
 }
 
 /**
- * Each city's area with the most offenses over the months the range touches, as the Map tab shades
- * them: LAPD areas for Los Angeles, ZIP codes elsewhere. [{ city, name, area, count, share }], where
- * share is the area's fraction of the city's offenses with a known area.
+ * Offenses per area over the months the range touches, as the Map tab shades them: LAPD areas for
+ * Los Angeles, ZIP codes elsewhere. { city code: Map(area -> { total, groups: { group: count } }) };
+ * offenses without an area are left out.
  */
-export function busiestAreas(data, range, picked) {
+export function areaOffenses(data, range, picked) {
   const months = { start: range.start.slice(0, 7), end: range.end.slice(0, 7) };
+  const byCity = Object.fromEntries(data.cities.map((city) => [city.city, new Map()]));
+  const add = (city, area, row) => {
+    if (!(city in byCity) || area === null || row.month < months.start || row.month > months.end || !picked.has(row.category)) return;
+    const entry = byCity[city].get(area) ?? { total: 0, groups: {} };
+    const group = data.groupOf[row.category];
+    entry.total += row.count;
+    entry.groups[group] = (entry.groups[group] ?? 0) + row.count;
+    byCity[city].set(area, entry);
+  };
+  for (const row of data.divisionMonthly) if (row.city === 'LA') add('LA', row.division, row);
+  for (const row of data.zipMonthly) if (row.city !== 'LA') add(row.city, row.zip, row);
+  return byCity;
+}
+
+/**
+ * Each city's area with the most offenses: [{ city, name, area, label, count, share, groups }], where
+ * share is the area's fraction of the city's offenses with a known area. A ZIP's label adds its area
+ * name from `areaNames` ({ city code: { ZIP: name } }) when it has one: "ZIP 92101 · Downtown".
+ */
+export function busiestAreas(data, offenses, areaNames = {}) {
   return data.cities.map((city) => {
-    const isLA = city.city === 'LA';
-    const rows = isLA ? data.divisionMonthly : data.zipMonthly;
-    const counts = new Map();
-    for (const row of rows) {
-      const area = isLA ? row.division : row.zip;
-      if (row.city !== city.city || area === null || row.month < months.start || row.month > months.end) continue;
-      if (!picked.has(row.category)) continue;
-      counts.set(area, (counts.get(area) ?? 0) + row.count);
-    }
-    const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-    const [area, count] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
-    return { city: city.city, name: city.name, area: isLA ? `${area} area` : `ZIP ${area}`, count, share: count / total };
+    const areas = [...offenses[city.city]];
+    const total = areas.reduce((sum, [, entry]) => sum + entry.total, 0);
+    const [area, entry] = areas.reduce((best, current) => (current[1].total > best[1].total ? current : best));
+    const areaName = areaNames[city.city]?.[area];
+    const label = city.city === 'LA' ? `${area} area` : `ZIP ${area}${areaName ? ` · ${areaName}` : ''}`;
+    return { city: city.city, name: city.name, area, label, count: entry.total, share: entry.total / total, groups: entry.groups };
   });
 }
 
-/** A list item for one city: its name in the city color, a value and a detail line. */
-function cityItem(code, name, value, detail) {
+/**
+ * Census figures and offenses for one area or a whole city, from area_profiles.json rows and their
+ * offenses. Counts and square miles add up; the poverty rate uses rows with both counts; the median
+ * income is the mean of the rows' medians, weighted by population. Null where no row has the value.
+ */
+export function combineAreas(rows, offenses) {
+  const sum = (values) => values.reduce((total, value) => total + value, 0);
+  const populated = rows.filter((row) => row.population > 0);
+  const population = sum(populated.map((row) => row.population));
+  const withPoverty = populated.filter((row) => row.below_poverty !== null);
+  const withIncome = populated.filter((row) => row.median_household_income !== null);
+  const groups = {};
+  for (const row of populated) {
+    for (const [group, count] of Object.entries(offenses.get(row.area)?.groups ?? {})) groups[group] = (groups[group] ?? 0) + count;
+  }
+  const offenseTotal = sum(Object.values(groups));
+  return {
+    population,
+    density: population / sum(populated.map((row) => row.square_miles)),
+    povertyRate: withPoverty.length ? (100 * sum(withPoverty.map((row) => row.below_poverty))) / sum(withPoverty.map((row) => row.population)) : null,
+    income: withIncome.length ? sum(withIncome.map((row) => row.median_household_income * row.population)) / sum(withIncome.map((row) => row.population)) : null,
+    perThousand: population ? (offenseTotal * 1000) / population : null,
+    groups,
+    offenses: offenseTotal,
+  };
+}
+
+/**
+ * The city's areas split by poverty rate: offenses per 1,000 residents in the highest-poverty quarter
+ * and the lowest, pooled over each quarter's residents. Areas under MIN_QUARTER_RESIDENTS or without a
+ * poverty rate are left out. { low, high, lowBelow, highAbove, ratio }, or null with fewer than 4 areas.
+ */
+export function povertyQuarters(rows, offenses) {
+  const areas = rows
+    .filter((row) => row.population >= MIN_QUARTER_RESIDENTS && row.poverty_rate !== null)
+    .sort((a, b) => a.poverty_rate - b.poverty_rate);
+  if (areas.length < 4) return null;
+  const size = Math.floor(areas.length / 4);
+  const lowest = areas.slice(0, size);
+  const highest = areas.slice(-size);
+  const low = combineAreas(lowest, offenses).perThousand;
+  const high = combineAreas(highest, offenses).perThousand;
+  return { low, high, lowBelow: lowest.at(-1).poverty_rate, highAbove: highest[0].poverty_rate, ratio: high / low };
+}
+
+/** A list item for one city: its name in the city color, a value and one or more detail lines. */
+function cityItem(code, name, value, details) {
   const item = document.createElement('li');
   item.className = 'finding-city';
   item.style.setProperty('--city', themeColors().cities[code]);
@@ -95,10 +158,13 @@ function cityItem(code, name, value, detail) {
   const strong = document.createElement('strong');
   strong.className = 'finding-city-value';
   strong.textContent = value;
-  const small = document.createElement('span');
-  small.className = 'finding-city-detail';
-  small.textContent = detail;
-  item.append(label, strong, small);
+  item.append(label, strong);
+  for (const detail of [details].flat()) {
+    const line = document.createElement('span');
+    line.className = 'finding-city-detail';
+    line.textContent = detail;
+    item.append(line);
+  }
   return item;
 }
 
@@ -120,13 +186,57 @@ function renderStatistics(days) {
   )));
 }
 
+const percent = (value, digits = 1) => `${value.toFixed(digits)}%`;
+const dollars = (value) => `$${formatNumber(value / 1000, 1)}k`;
+
+/** "90% higher than", "12% lower than" or "about the same as". */
+function relativeTo(value, reference) {
+  const difference = Math.round((value / reference - 1) * 100);
+  if (difference === 0) return 'about the same as';
+  return `${Math.abs(difference)}% ${difference > 0 ? 'higher' : 'lower'} than`;
+}
+
+/** The crime group whose share of the area's offenses differs most from its share citywide. */
+function standoutGroup(profile, city) {
+  const shareOf = (groups, group) => (groups[group] ?? 0) / Object.values(groups).reduce((total, count) => total + count, 0);
+  const gap = (group) => Math.abs(shareOf(profile.groups, group) - shareOf(city.groups, group));
+  const group = Object.keys(city.groups).reduce((best, current) => (gap(current) > gap(best) ? current : best));
+  return { group, area: shareOf(profile.groups, group) * 100, city: shareOf(city.groups, group) * 100 };
+}
+
+/** The busiest area's lines: its offenses, then how its census figures and crime mix compare with the city's. */
+function areaDetails(entry) {
+  const lines = [`${formatNumber(entry.count)} offenses, ${percent(entry.share * 100)} of the city's total`];
+  const { profile, citywide: city } = entry;
+  if (!profile) return lines;
+  lines.push(`Population density ${relativeTo(profile.density, city.density)} the city`);
+  if (profile.povertyRate !== null) lines.push(`Poverty ${percent(profile.povertyRate)} (city ${percent(city.povertyRate)})`);
+  if (profile.income !== null) lines.push(`Median household income ${dollars(profile.income)} (city ${dollars(city.income)})`);
+  lines.push(`${formatNumber(profile.perThousand)} offenses per 1,000 residents (city ${formatNumber(city.perThousand)})`);
+  const mix = standoutGroup(profile, city);
+  lines.push(`${mix.group} crime ${percent(mix.area, 0)} of offenses (city ${percent(mix.city, 0)})`);
+  return lines;
+}
+
 function renderMap(areas) {
-  const mostConcentrated = [...areas].sort((a, b) => b.share - a.share)[0];
-  const percent = (share) => `${(share * 100).toFixed(1)}%`;
-  elements.mapAnswer.textContent = `${mostConcentrated.name}'s offenses are the most concentrated: ${percent(mostConcentrated.share)} fall in one area.`;
-  elements.mapCities.replaceChildren(...areas.map((entry) => (
-    cityItem(entry.city, entry.name, entry.area, `${formatNumber(entry.count)} offenses, ${percent(entry.share)} of the city's total`)
-  )));
+  const profiled = areas.filter((entry) => entry.profile);
+  const denser = profiled.filter((entry) => entry.profile.density > entry.citywide.density).length;
+  const poorer = profiled.filter((entry) => entry.profile.povertyRate > entry.citywide.povertyRate).length;
+  elements.mapAnswer.textContent = denser === profiled.length && poorer === profiled.length
+    ? 'In every city, the busiest area is denser and has more poverty than the city as a whole.'
+    : `${denser} of ${profiled.length} busiest areas are denser than their city, and ${poorer} of ${profiled.length} have more poverty.`;
+  elements.mapCities.replaceChildren(...areas.map((entry) => cityItem(entry.city, entry.name, entry.label, areaDetails(entry))));
+}
+
+function renderPoverty(quarters) {
+  const measured = quarters.filter((entry) => entry.quarters);
+  const higher = measured.filter((entry) => entry.quarters.ratio > 1).length;
+  const every = higher === measured.length ? 'In every city' : `In ${higher} of ${measured.length} cities`;
+  elements.povertyAnswer.textContent = `${every}, the highest-poverty quarter of areas has more offenses per resident than the lowest-poverty quarter.`;
+  elements.povertyCities.replaceChildren(...measured.map(({ city, name, quarters: q }) => cityItem(city, name, `${q.ratio.toFixed(1)}×`, [
+    `${formatNumber(q.high)} vs ${formatNumber(q.low)} offenses per 1,000 residents`,
+    `Poverty ${percent(q.highAbove)} and up vs ${percent(q.lowBelow)} and below`,
+  ])));
 }
 
 let findings = null;
@@ -136,12 +246,14 @@ function render() {
   renderCompare(findings.rates);
   renderStatistics(findings.days);
   renderMap(findings.areas);
+  renderPoverty(findings.quarters);
 }
 
 /** Applies a theme. The toggle's label names the action it offers. */
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 }
 
 async function init() {
@@ -152,20 +264,46 @@ async function init() {
   });
 
   try {
-    const files = ['metadata.json', 'crime_categories.json', 'daily_counts.json', 'city_population.json', 'zip_monthly.json', 'division_monthly.json'];
-    const [metadata, categories, dailyCounts, cityPopulation, zipMonthly, divisionMonthly] = await Promise.all(files.map(fetchData));
-    const data = { cities: metadata.cities, dailyCounts, populations: populationsByCity(cityPopulation), zipMonthly, divisionMonthly };
+    const files = ['metadata.json', 'crime_categories.json', 'daily_counts.json', 'city_population.json', 'zip_monthly.json',
+      'division_monthly.json', 'area_profiles.json'];
+    const [metadata, categories, dailyCounts, cityPopulation, zipMonthly, divisionMonthly, profiles] = await Promise.all(files.map(fetchData));
+    const data = {
+      cities: metadata.cities,
+      dailyCounts,
+      populations: populationsByCity(cityPopulation),
+      zipMonthly,
+      divisionMonthly,
+      groupOf: Object.fromEntries(categories.map((entry) => [entry.category, entry.group])),
+    };
 
     const picked = comparableCategories(categories);
     const range = sharedRange(metadata.cities);
+    const offenses = areaOffenses(data, range, picked.names);
+    const profilesOf = (code) => profiles.filter((row) => row.city === code);
+    const areaNames = Object.fromEntries(data.cities.map((city) => [
+      city.city, Object.fromEntries(profilesOf(city.city).map((row) => [row.area, row.name])),
+    ]));
     findings = {
       rates: cityRates(data, range, picked.names),
       days: typicalDays(data, range, picked.names),
-      areas: busiestAreas(data, range, picked.names),
+      areas: busiestAreas(data, offenses, areaNames).map((entry) => {
+        const row = profilesOf(entry.city).find((profile) => profile.area === entry.area);
+        const citywide = combineAreas(profilesOf(entry.city), offenses[entry.city]);
+        return { ...entry, profile: row ? combineAreas([row], offenses[entry.city]) : null, citywide };
+      }),
+      quarters: data.cities.map((city) => ({
+        city: city.city, name: city.name, quarters: povertyQuarters(profilesOf(city.city), offenses[city.city]),
+      })),
     };
     render();
     elements.findingsScope.textContent = `${joinNames(picked.groups)} crimes from ${formatDate(range.start)} to ${formatDate(range.end)}, `
       + `the dates all three cities cover. Society and Other crimes are left out because Los Angeles undercounts them.`;
+    const censusYear = Math.max(...profiles.map((row) => row.year ?? 0));
+    elements.censusScope.textContent = `Census figures are ${censusYear} estimates by ZIP code; Los Angeles figures are the project's `
+      + `estimates for its 21 LAPD areas. A city's figures combine its own areas: ZIP codes with its postal name `
+      + `(for San Diego, also La Jolla and San Ysidro) and all of Los Angeles's LAPD areas. Offenses per resident run high `
+      + `where many people work or visit but few live, such as downtowns. These figures describe; they don't show that `
+      + `density or poverty causes crime.`;
     elements.status.textContent = `Data exported ${metadata.exported_at.slice(0, 10)} from crime.db built ${metadata.database_built_at.slice(0, 10)}.`;
   } catch (error) {
     console.error(error);

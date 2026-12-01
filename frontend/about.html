@@ -56,8 +56,10 @@
                 <a class="header-link" href="index.html">Home</a>
                 <a class="header-link" href="dashboard.html">Dashboard</a>
               </nav>
-              <button id="themeToggle" class="theme-toggle secondary" type="button">
-                <span id="themeToggleText">Light mode</span>
+              <button id="themeToggle" class="theme-toggle secondary" type="button" title="Switch to light mode">
+                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                <span id="themeToggleText" class="visually-hidden">Light mode</span>
               </button>
             </div>
           </header>
@@ -80,6 +82,7 @@
           <h2>Methodology</h2>
           <div id="methodologyText" class="prose"></div>
           <div id="methodologyDiagram" class="method-diagram"></div>
+          <ul id="methodologyLegend" class="method-legend" aria-label="Step colors"></ul>
           <div id="methodologyDetails" class="method-details" role="region" aria-live="polite" aria-label="Step details" tabindex="0"></div>
         </section>
 

@@ -159,7 +159,7 @@ function zipCityData(data, code, months, matches) {
   };
   const tooltipOf = (feature) => {
     const zip = zipOf(feature);
-    return zipTooltip(zip, feature.properties.PO_NAME, counts[zip], data.socio[zip]);
+    return zipTooltip(zip, feature.properties.name, counts[zip], data.socio[zip]);
   };
   // properties.city marks ZIPs overlapping the city's map box; the rest are out-of-area addresses.
   const features = data.zipShapes.features.filter((feature) => feature.properties.city === code && zipOf(feature) in counts);

@@ -111,6 +111,7 @@ describe('the page with all of Violent plus Burglary picked', () => {
   });
 
   it('draws a Trends panel per city with a Violent line and a Burglary line in crime colors', () => {
+    openTab('trends');
     const { traces, layout } = drawn.trendChart;
     const codes = Object.keys(CITY_NAMES);
     assert.deepEqual(traces.map((trace) => trace.name), codes.flatMap((code) => [`${CITY_NAMES[code]} · Violent`, `${CITY_NAMES[code]} · Burglary`]));
@@ -194,7 +195,7 @@ describe('the page with all of Violent plus Burglary picked', () => {
     assert.equal(document.getElementById('filterNote').hidden, true);
   });
 
-  it('shades every map panel and fills its tooltips from the picked categories', () => {
+  it('shades every map panel and fills its tooltips, headed by the area name, from the picked categories', () => {
     openTab('map');
     // Every shaded feature on every panel, as { label, count, fill }, with its count from the raw files.
     const shaded = [];
@@ -211,6 +212,8 @@ describe('the page with all of Violent plus Burglary picked', () => {
         const label = `${code} ZIP ${feature.properties.ZIP_CODE}`;
         const count = counts[feature.properties.ZIP_CODE] ?? 0;
         assert.match(tooltip, new RegExp(`Offenses: ${format(count)}<br>`), label);
+        // The heading names the area: a neighborhood inside the city, the town elsewhere on its map.
+        assert.ok(tooltip.startsWith(`<b>ZIP ${feature.properties.ZIP_CODE}</b> · `), label);
         shaded.push({ label, count, fill: style.fillColor });
       }
     }

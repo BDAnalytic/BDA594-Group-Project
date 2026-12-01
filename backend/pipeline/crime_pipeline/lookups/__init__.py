@@ -10,6 +10,8 @@
     city_population.csv   city population by year, 2020-2025 (Census Bureau Vintage 2025 city
                           estimates, sub-est2025_6.csv, as of July 1); used by `export` only,
                           not loaded into crime.db
+    zip_names.csv         neighborhood names for the ZIPs inside San Diego and San Francisco;
+                          drafted by an AI assistant for the team to check; used by `export` only
 
 Edit the CSVs to change a mapping, then rerun `crime-pipeline all`.
 """

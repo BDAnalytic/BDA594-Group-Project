@@ -366,6 +366,7 @@ const shellSections = [...document.querySelectorAll('.about-section')];
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 }
 
 /** Marks one section current in the table of contents and the picker. */
@@ -1209,33 +1210,45 @@ function clearGap(box, allBoxes, direction, fromX, toX) {
 }
 
 /**
- * The height of every routed link's two horizontal runs: `below` its source and `above` its target.
+ * The height of every gutter route's two horizontal runs, `below` its source and `above` its target,
+ * as `routes`, and of every trunk's run across the gap above its target, as `drops`, in order.
  * Each run gets its own track in its gap, shared only with runs from the same source or into the
  * same target, which already meet at that step. Tracks are spread evenly through the gap, with runs
  * leaving the step above it placed above runs entering the step below it. A stem therefore never
  * ends on, or runs along, another step's run, so two unrelated connectors can never look joined:
  * in the stacked layout, Reference lookups' runs stay above City crime data's run into Clean.
  */
-function runHeights(routes) {
+function runHeights(routes, drops = []) {
+  // Every leaving run claims its track before any entering run, so leaving runs come first in a gap.
+  const heights = spreadInGaps([
+    ...routes.map((route) => ({ gap: route.below, owner: `from:${route.link.from}` })),
+    ...drops.map(({ link, gap }) => ({ gap, owner: `from:${link.from}` })),
+    ...routes.map((route) => ({ gap: route.above, owner: `to:${route.link.to}` })),
+  ]);
+  const entering = routes.length + drops.length;
+  return {
+    routes: routes.map((route, index) => ({ below: heights[index], above: heights[entering + index] })),
+    drops: heights.slice(routes.length, entering),
+  };
+}
+
+/**
+ * The height of each claimed run, `{ gap, owner }`: every owner gets its own track in a gap, spread
+ * evenly through it in the order owners first claim it. Runs with one owner share a track.
+ */
+function spreadInGaps(claims) {
   const gaps = new Map();
-  const claim = (gap, owner) => {
+  const keys = claims.map(({ gap, owner }) => {
     const key = `${gap.top.toFixed(1)}:${gap.bottom.toFixed(1)}`;
-    if (!gaps.has(key)) gaps.set(key, { gap, owners: [] });
-    const { owners } = gaps.get(key);
+    if (!gaps.has(key)) gaps.set(key, []);
+    const owners = gaps.get(key);
     if (!owners.includes(owner)) owners.push(owner);
     return key;
-  };
-  // Every leaving run claims its track before any entering run, so leaving runs come first in a gap.
-  const leaving = routes.map((route) => claim(route.below, `from:${route.link.from}`));
-  const entering = routes.map((route) => claim(route.above, `to:${route.link.to}`));
-  const heightOf = (key, owner) => {
-    const { gap, owners } = gaps.get(key);
+  });
+  return claims.map(({ gap, owner }, index) => {
+    const owners = gaps.get(keys[index]);
     return gap.top + ((owners.indexOf(owner) + 1) / (owners.length + 1)) * (gap.bottom - gap.top);
-  };
-  return routes.map((route, index) => ({
-    below: heightOf(leaving[index], `from:${route.link.from}`),
-    above: heightOf(entering[index], `to:${route.link.to}`),
-  }));
+  });
 }
 
 /**
@@ -1259,11 +1272,226 @@ function connectorPath(start, end, lane, below, above) {
   return `M${at(startX)},${at(start.bottom)}V${at(below)}H${at(lane)}V${at(above)}H${at(endX)}V${at(end.top)}`;
 }
 
+// Rows side by side (wide screens): a link that cannot curve straight down follows a trunk through the
+// open space under its source and turns into its target's side, or into the gap above its target when
+// the side is blocked. Links between steps of one column loop just beside it.
+const ROUTE_CLEARANCE = 16; // a trunk keeps this far from every step it passes
+const LANE_SEPARATION = 12; // and this far from other sources' trunks and loops, as loops do from the column
+const TRUNK_STEP = 4; // trunk positions tried, outward from the source's center
+const SIDE_INSET = 10; // trunks, exits and entries keep this far inside a step's edges
+const MAX_LOOPS = 6; // loops tried on each side of a column
+const ARROW_SIZE = 7;
+
+const inflate = (box, dx, dy = dx) => ({ left: box.left - dx, right: box.right + dx, top: box.top - dy, bottom: box.bottom + dy });
+/** A straight run from (x1, y1) to (x2, y2), as the box around it. */
+const runBox = (x1, y1, x2, y2) => ({ left: Math.min(x1, x2), right: Math.max(x1, x2), top: Math.min(y1, y2), bottom: Math.max(y1, y2) });
+const hitsAny = (run, boxes, dx, dy = dx) => boxes.some((box) => overlaps(run, inflate(box, dx, dy)));
+const sharesColumn = (a, b) => a.left < b.right && b.left < a.right;
+
+/** Whether every step sits in one column, as in the stacked narrow layout. */
+function isStacked(allBoxes) {
+  const [first] = allBoxes;
+  return allBoxes.every((box) => Math.abs(box.left - first.left) < 1 && Math.abs(box.right - first.right) < 1);
+}
+
 /**
- * Draws one path per link over the diagram from the buttons' measured boxes. Blocked links each get
- * their own lane, packed into the gutter between the rightmost button and the diagram's right edge,
- * so every lane stays inside the diagram however many there are, and their runs get tracks from
- * `runHeights`. Rerun whenever the boxes may have moved.
+ * Whether a link needs a route rather than a curve: another step stands in its straight drop, or the
+ * drop passes within ROUTE_CLEARANCE beside one, as a long drop down the side of the pipeline would.
+ */
+function needsRoute(start, end, others) {
+  const drop = runBox(centerX(start), start.bottom, centerX(end), end.top);
+  return isBlocked(start, end, others) || hitsAny(drop, others, ROUTE_CLEARANCE, 0);
+}
+
+/** `count` heights spread evenly down a step's side, SIDE_INSET clear of its corners. */
+function sideSlots(box, count) {
+  const span = box.bottom - box.top - 2 * SIDE_INSET;
+  return Array.from({ length: count }, (_, index) => box.top + SIDE_INSET + ((index + 1) / (count + 1)) * span);
+}
+
+/**
+ * Routes for the blocked links of a wide layout, as a Map from link to plan: a `loop` beside a shared
+ * column at `x` on `side`, or a `trunk` at `x` under the source that enters its target's `side`, or
+ * drops in from `gap` above it. Links that no trunk position could serve, such as Clean to Check
+ * with Standardize below all of Clean, loop first, shortest nearest the column, each on the side with
+ * fewer loops beside it. Each source then
+ * takes the trunk position, from its center outward, that serves the most of its links while
+ * keeping clear of every step and of the lanes already placed. Links still without a route try a
+ * loop; any left over are not in the Map, for the gutter to take.
+ */
+function planWideRoutes(routed, boxes, allBoxes, width) {
+  const lanes = [];
+  const laneFree = (x, top, bottom, owner) => lanes.every((lane) => lane.owner === owner
+    || Math.abs(lane.x - x) >= LANE_SEPARATION || lane.bottom <= top || bottom <= lane.top);
+  const plans = new Map();
+  const othersOf = (...own) => allBoxes.filter((box) => !own.includes(box));
+  // Trunk positions under a source, from its center outward, alternating right and left, inside its edges.
+  const trunkPositions = (start) => {
+    const reach = (start.right - start.left) / 2 - SIDE_INSET;
+    const offsets = [0];
+    for (let step = TRUNK_STEP; step <= reach; step += TRUNK_STEP) offsets.push(step, -step);
+    return offsets.map((offset) => centerX(start) + offset);
+  };
+  const trunkClear = (x, start, bottom, owner) => !hitsAny(runBox(x, start.bottom, x, bottom), othersOf(start), ROUTE_CLEARANCE, 0)
+    && laneFree(x, start.bottom, bottom, owner);
+
+  const placeLoop = (link) => {
+    const start = boxes.get(link.from);
+    const end = boxes.get(link.to);
+    const owner = `link:${link.from}>${link.to}`;
+    const column = othersOf(start, end).filter((box) => box.top >= start.bottom && box.bottom <= end.top && sharesColumn(box, start));
+    const clear = ({ side, x }) => {
+      const sideX = (box) => (side === 'left' ? box.left : box.right);
+      const lane = runBox(x, start.top, x, end.bottom);
+      const exit = runBox(sideX(start), start.top + SIDE_INSET, x, start.bottom - SIDE_INSET);
+      const entry = runBox(x, end.top + SIDE_INSET, sideX(end), end.bottom - SIDE_INSET);
+      return x >= 0 && x <= width && [lane, exit, entry].every((part) => !hitsAny(part, othersOf(start, end), SIDE_INSET / 2))
+        && laneFree(x, start.top, end.bottom, owner);
+    };
+    // The side with fewer loops beside this stretch of the column goes first, so loops share the two sides.
+    const loopsOn = (side) => lanes.filter((lane) => lane.owner.startsWith('link:') && lane.top < end.bottom && start.top < lane.bottom
+      && (side === 'left' ? lane.x < centerX(start) : lane.x > centerX(start))).length;
+    const sides = loopsOn('right') < loopsOn('left') ? ['right', 'left'] : ['left', 'right'];
+    for (const side of sides) {
+      const edge = side === 'left'
+        ? Math.min(start.left, end.left, ...column.map((box) => box.left))
+        : Math.max(start.right, end.right, ...column.map((box) => box.right));
+      for (let index = 1; index <= MAX_LOOPS; index += 1) {
+        const x = edge + (side === 'left' ? -index : index) * LANE_SEPARATION;
+        if (!clear({ side, x })) continue;
+        lanes.push({ x, top: start.top, bottom: end.bottom, owner });
+        plans.set(link, { kind: 'loop', side, x });
+        return;
+      }
+    }
+  };
+
+  const walledIn = (link) => {
+    const start = boxes.get(link.from);
+    const between = othersOf(start, boxes.get(link.to)).filter((box) => box.top >= start.bottom && box.bottom <= boxes.get(link.to).top);
+    return trunkPositions(start).every((x) => hitsAny(runBox(x, start.bottom, x, boxes.get(link.to).top), between, ROUTE_CLEARANCE, 0));
+  };
+  const span = (link) => boxes.get(link.to).bottom - boxes.get(link.from).top;
+  routed.filter(walledIn).sort((a, b) => span(a) - span(b)).forEach(placeLoop);
+
+  const bySource = new Map();
+  for (const link of routed.filter((candidate) => !plans.has(candidate))) {
+    if (!bySource.has(link.from)) bySource.set(link.from, []);
+    bySource.get(link.from).push(link);
+  }
+  for (const [from, sourceLinks] of bySource) {
+    const start = boxes.get(from);
+    const owner = `from:${from}`;
+    const legFor = (x, link) => {
+      const end = boxes.get(link.to);
+      const side = end.left - x >= ROUTE_CLEARANCE ? 'left' : x - end.right >= ROUTE_CLEARANCE ? 'right' : null;
+      const band = side && runBox(x, end.top + SIDE_INSET, side === 'left' ? end.left : end.right, end.bottom - SIDE_INSET);
+      let leg = null;
+      if (side && !hitsAny(band, othersOf(start, end), SIDE_INSET / 2)) {
+        leg = { kind: 'trunk', x, side, bottom: end.bottom };
+      } else {
+        const gap = clearGap(end, allBoxes, -1, x, centerX(end));
+        if (gap.top >= start.bottom && gap.bottom - gap.top >= SIDE_INSET) leg = { kind: 'trunk', x, gap, bottom: gap.bottom };
+      }
+      return leg && trunkClear(x, start, leg.bottom, owner) ? leg : null;
+    };
+    let best = null;
+    for (const x of trunkPositions(start)) {
+      const legs = sourceLinks.map((link) => legFor(x, link));
+      const served = legs.filter(Boolean).length;
+      if (served > (best?.served ?? 0)) best = { x, legs, served };
+      if (served === sourceLinks.length) break;
+    }
+    if (!best) continue;
+    const bottom = Math.max(...best.legs.filter(Boolean).map((leg) => leg.bottom));
+    lanes.push({ x: best.x, top: start.bottom, bottom, owner });
+    sourceLinks.forEach((link, index) => {
+      if (best.legs[index]) plans.set(link, best.legs[index]);
+    });
+  }
+
+  routed.filter((link) => !plans.has(link) && sharesColumn(boxes.get(link.from), boxes.get(link.to))).forEach(placeLoop);
+  return plans;
+}
+
+/**
+ * The points of every planned path. Each side entry and loop exit gets its own height on its side of
+ * its step: entries above exits, entries nearest their lane highest, and exits farthest from theirs
+ * highest, so the runs on one side never cross each other's lanes. A drop from above runs at its
+ * height in `dropHeights`.
+ */
+function wideRoutePoints(plans, boxes, dropHeights) {
+  const sideOf = (box, side) => (side === 'left' ? box.left : box.right);
+  const slots = new Map();
+  const claim = (key, entry) => {
+    if (!slots.has(key)) slots.set(key, []);
+    slots.get(key).push(entry);
+  };
+  for (const [link, plan] of plans) {
+    if (!plan.side) continue;
+    const name = `${link.from}>${link.to}`;
+    claim(`${link.to}:${plan.side}`, { key: `in:${name}`, order: [0, Math.abs(plan.x - sideOf(boxes.get(link.to), plan.side))] });
+    if (plan.kind === 'loop') claim(`${link.from}:${plan.side}`, { key: `out:${name}`, order: [1, -Math.abs(plan.x - sideOf(boxes.get(link.from), plan.side))] });
+  }
+  const heights = new Map();
+  for (const [key, entries] of slots) {
+    const [id] = key.split(':');
+    entries.sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1]);
+    sideSlots(boxes.get(id), entries.length).forEach((y, index) => heights.set(entries[index].key, y));
+  }
+  return new Map([...plans].map(([link, plan]) => {
+    const start = boxes.get(link.from);
+    const end = boxes.get(link.to);
+    const name = `${link.from}>${link.to}`;
+    if (plan.kind === 'loop') {
+      const exitY = heights.get(`out:${name}`);
+      const entryY = heights.get(`in:${name}`);
+      return [link, [[sideOf(start, plan.side), exitY], [plan.x, exitY], [plan.x, entryY], [sideOf(end, plan.side), entryY]]];
+    }
+    if (plan.side) return [link, [[plan.x, start.bottom], [plan.x, heights.get(`in:${name}`)], [sideOf(end, plan.side), heights.get(`in:${name}`)]]];
+    const runY = dropHeights.get(link);
+    return [link, [[plan.x, start.bottom], [plan.x, runY], [centerX(end), runY], [centerX(end), end.top]]];
+  }));
+}
+
+/** A path through axis-aligned points, as M, H and V commands. */
+function polylinePath(points) {
+  const at = (value) => value.toFixed(1);
+  const [[x0, y0], ...rest] = points;
+  let d = `M${at(x0)},${at(y0)}`;
+  let [x, y] = [x0, y0];
+  for (const [nextX, nextY] of rest) {
+    if (nextX !== x) d += `H${at(nextX)}`;
+    if (nextY !== y) d += `V${at(nextY)}`;
+    [x, y] = [nextX, nextY];
+  }
+  return d;
+}
+
+/** The arrowheads at the end of every connector: one for the resting color, one for the open step's. */
+function arrowMarkers() {
+  const defs = document.createElementNS(SVG_NS, 'defs');
+  for (const id of ['method-arrow', 'method-arrow-active']) {
+    const marker = document.createElementNS(SVG_NS, 'marker');
+    const attributes = {
+      id, class: id, viewBox: '0 0 10 10', refX: '10', refY: '5', markerUnits: 'userSpaceOnUse',
+      markerWidth: String(ARROW_SIZE), markerHeight: String(ARROW_SIZE), orient: 'auto',
+    };
+    for (const [name, value] of Object.entries(attributes)) marker.setAttribute(name, value);
+    const head = document.createElementNS(SVG_NS, 'polygon');
+    head.setAttribute('points', '0,0 10,5 0,10');
+    marker.append(head);
+    defs.append(marker);
+  }
+  return defs;
+}
+
+/**
+ * Draws one path per link over the diagram from the buttons' measured boxes, each ending in an
+ * arrowhead. Rows side by side route their blocked links through the open space (see
+ * `planWideRoutes`). The stacked layout, and any link that finds no such route, gets its own lane in
+ * the gutter between the rightmost button and the diagram's right edge, packed so every lane stays
+ * inside the diagram, with runs from `runHeights`. Rerun whenever the boxes may have moved.
  */
 function drawConnectors(diagram, svg, links, buttons) {
   const origin = diagram.getBoundingClientRect();
@@ -1271,7 +1499,10 @@ function drawConnectors(diagram, svg, links, buttons) {
   const boxes = new Map([...buttons].map(([id, button]) => [id, boxWithin(origin, button)]));
   const allBoxes = [...boxes.values()];
   const others = (from, to) => [...boxes].filter(([id]) => id !== from && id !== to).map(([, box]) => box);
-  const routed = links.filter(({ from, to }) => isBlocked(boxes.get(from), boxes.get(to), others(from, to)));
+  const stacked = isStacked(allBoxes);
+  const blocked = links.filter(({ from, to }) => (stacked ? isBlocked : needsRoute)(boxes.get(from), boxes.get(to), others(from, to)));
+  const plans = stacked ? new Map() : planWideRoutes(blocked, boxes, allBoxes, origin.width);
+  const routed = blocked.filter((link) => !plans.has(link));
 
   const firstLane = Math.max(0, ...allBoxes.map((box) => box.right)) + LANE_GAP;
   const lastLane = Math.max(firstLane, origin.width - LANE_MARGIN);
@@ -1282,15 +1513,21 @@ function drawConnectors(diagram, svg, links, buttons) {
     const lane = firstLane + index * spacing;
     return { link, lane, below: clearGap(start, allBoxes, 1, centerX(start), lane), above: clearGap(end, allBoxes, -1, lane, centerX(end)) };
   });
-  const heights = runHeights(routes);
+  // Gutter runs and trunk drops share the gaps, so they take their tracks together.
+  const drops = [...plans].filter(([, plan]) => plan.gap).map(([link, plan]) => ({ link, gap: plan.gap }));
+  const tracks = runHeights(routes, drops);
+  const heights = tracks.routes;
+  const wide = wideRoutePoints(plans, boxes, new Map(drops.map(({ link }, index) => [link, tracks.drops[index]])));
 
-  svg.replaceChildren(...links.map((link) => {
+  svg.replaceChildren(arrowMarkers(), ...links.map((link) => {
     const index = routed.indexOf(link);
     const route = routes[index];
     const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', route
-      ? connectorPath(boxes.get(link.from), boxes.get(link.to), route.lane, heights[index].below, heights[index].above)
-      : connectorPath(boxes.get(link.from), boxes.get(link.to), null));
+    let d = connectorPath(boxes.get(link.from), boxes.get(link.to), null);
+    if (wide.has(link)) d = polylinePath(wide.get(link));
+    if (route) d = connectorPath(boxes.get(link.from), boxes.get(link.to), route.lane, heights[index].below, heights[index].above);
+    path.setAttribute('d', d);
+    path.setAttribute('marker-end', 'url(#method-arrow)');
     path.dataset.from = link.from;
     path.dataset.to = link.to;
     return path;
@@ -1312,7 +1549,21 @@ window.addEventListener('resize', () => redrawConnectors());
  * one step is open at a time, marked with aria-pressed and aria-expanded, and its connectors stay
  * highlighted through redraws.
  */
+// What each step kind's stripe color stands for, in the legend's order.
+const STEP_KIND_LABELS = [
+  ['source', 'Source data'], ['pipeline', 'crime-pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
+];
+
+/** The legend of step colors: one entry for each kind the diagram uses. */
+function renderLegend(steps) {
+  const legend = byId('methodologyLegend');
+  if (!legend) return;
+  const used = new Set(steps.map((step) => step.kind));
+  legend.replaceChildren(...STEP_KIND_LABELS.filter(([kind]) => used.has(kind)).map(([kind, label]) => element('li', label, { 'data-kind': kind })));
+}
+
 function renderMethodology(methodology) {
+  renderLegend(methodology.steps);
   const diagram = byId('methodologyDiagram');
   const panel = byId('methodologyDetails');
   if (!diagram || !panel) return;
@@ -1335,8 +1586,10 @@ function renderMethodology(methodology) {
 
   let openId = null;
   const highlight = () => {
-    for (const path of connectors.children) {
-      path.classList.toggle('is-active', openId !== null && (path.dataset.from === openId || path.dataset.to === openId));
+    for (const path of connectors.querySelectorAll('path')) {
+      const active = openId !== null && (path.dataset.from === openId || path.dataset.to === openId);
+      path.classList.toggle('is-active', active);
+      path.setAttribute('marker-end', active ? 'url(#method-arrow-active)' : 'url(#method-arrow)');
     }
   };
   const toggleStep = (id, viaKeyboard) => {
