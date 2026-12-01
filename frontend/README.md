@@ -4,10 +4,11 @@ A static web page that compares crime in Los Angeles, San Diego and San Francisc
 
 | File | What it is |
 |---|---|
-| `index.html` | Page layout: header, shared filter bar, tab bar and one panel per tab |
+| `index.html`, `home.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
+| `dashboard.html` | Dashboard layout: header, shared filter bar, tab bar and one panel per tab |
 | `about.html`, `about.js`, `about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
 | `about-content.js` | Everything the About page says: hero text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
-| `app.js` | Entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab |
+| `app.js` | Dashboard entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
 | `data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `filters.js` | The shared filter bar and the `filters` state object every tab reads |
 | `pills.js` | The pill buttons used by the filter bar and each tab's controls, single-choice or multi-select |
@@ -47,7 +48,7 @@ python3 serve.py 8080   # a different port
 
 ## Running the tests
 
-The tests live in `frontend-tests/`, outside this folder so they are never deployed. They load the real `index.html` and modules into [jsdom](https://github.com/jsdom/jsdom) and run on Node's built-in test runner. The page itself needs no Node. Only the tests do.
+The tests live in `frontend-tests/`, outside this folder so they are never deployed. They load the real pages and modules into [jsdom](https://github.com/jsdom/jsdom) and run on Node's built-in test runner. The page itself needs no Node. Only the tests do.
 
 ```bash
 cd frontend-tests
@@ -55,7 +56,7 @@ npm install
 npm test
 ```
 
-They cover the pill buttons (single-choice and multi-select), the whole filter bar (the crime selection rules and pill states, the selection text, date presets and typed dates, measure, cities and the Los Angeles note), the Trends tab's traces, axes, panel headings, hover labels and control states for each Plot type with 1 item (Burglary) and 5 items (All), Include sum in Per city and Combined, and the 7-item fallback entered from each Plot type and cleared again, the label ink and category shades in both themes, the Compare tab's notes, Los Angeles marks, Crime mix segments and Day of week grid for a mixed selection, the Map's per-100,000 rate and its per-crime rows (item counts, per-row breaks, hues and visibility with 1 to 3 rows, for all three cities and for one), and the Statistics tab (its summary maths, KPI cards, threshold query and records table). A whole-page test loads `index.html` and `app.js` on the checked-in data and picks all of Violent plus Burglary. It checks these against totals worked out from the raw files:
+They cover the pill buttons (single-choice and multi-select), the whole filter bar (the crime selection rules and pill states, the selection text, date presets and typed dates, measure, cities and the Los Angeles note), the Trends tab's traces, axes, panel headings, hover labels and control states for each Plot type with 1 item (Burglary) and 5 items (All), Include sum in Per city and Combined, and the 7-item fallback entered from each Plot type and cleared again, the label ink and category shades in both themes, the Compare tab's notes, Los Angeles marks, Crime mix segments and Day of week grid for a mixed selection, the Map's per-100,000 rate and its per-crime rows (item counts, per-row breaks, hues and visibility with 1 to 3 rows, for all three cities and for one), and the Statistics tab (its summary maths, KPI cards, threshold query and records table). A whole-page test loads `dashboard.html` and `app.js` on the checked-in data and picks all of Violent plus Burglary. It checks these against totals worked out from the raw files:
 - **Filter bar and header:** the pressed and half-pressed pills, the selection text and the total.
 - **Trends:** a panel per city with two lines each, Violent and Burglary, each summing to that city's total for the crime, in the crime's color, and the note.
 - **Compare:** the category rows and values, each city's Violent and Burglary mix shares, its seven weekday averages, the LA hour line, and every note.
@@ -64,7 +65,9 @@ They cover the pill buttons (single-choice and multi-select), the whole filter b
 
 Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
 
-`about.test.js` covers the About page: its sections and navigation, the content validator, the hero and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid, the ` -AI` markers, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
+`home.test.js` covers the home page: which crimes and dates the findings use, the three findings on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `tab-links.test.js` checks that `dashboard.html#map` opens on the Map tab.
+
+`about.test.js` covers the About page: its sections and navigation, the content validator, the hero and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid (names and initials read from `about-content.js`), where the ` -AI` markers may appear, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
 
 ## What the page shows
 
@@ -141,9 +144,21 @@ Summary statistics for the selected cities' daily offense totals. It follows eve
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
 
+## Home page
+
+`index.html` is the site's front door. It shows one finding from each of three tabs, worked out by `home.js` from the same `data/` files when the page loads, so they stay current after a data refresh:
+
+| Card | Finding | Links to |
+|---|---|---|
+| Compare | Offenses per 100,000 residents in each city, highest first | `dashboard.html#compare` |
+| Statistics | Each city's median offenses a day, with its busiest day | `dashboard.html#statistics` |
+| Map | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere) and its share of the city's offenses | `dashboard.html#map` |
+
+Every finding uses Violent, Property and Vehicle crimes over the dates all three cities cover. Society and Other crimes are left out because Los Angeles undercounts them. The page loads only the six data files it needs, and no charting or map libraries. It shares `styles.css` with the dashboard and opens in dark mode with its own toggle.
+
 ## About page
 
-`about.html` is a second static page, linked from the dashboard header, that presents the project as a research showcase. It has seven sections: introduction (with the hero and four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. It shares `styles.css` and the fonts with the dashboard, adds `about.css`, and loads no charting or map libraries. It opens in dark mode with its own toggle.
+`about.html` is a static page, linked from the home page and dashboard headers, that presents the project as a research showcase. It has seven sections: introduction (with the hero and four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. It shares `styles.css` and the fonts with the dashboard, adds `about.css`, and loads no charting or map libraries. It opens in dark mode with its own toggle.
 
 In the methodology diagram, choosing a step fills one details panel below the diagram. Choosing it with the keyboard (Enter or Space) moves focus to the panel, and the panel's "Back to …" button returns focus to the step. Tapping or clicking a step scrolls the panel into view when it is off screen, as it is for early steps on a phone.
 
@@ -174,7 +189,7 @@ In every case the rest of the page renders.
 
 ### The ` -AI` marker
 
-Prose that was drafted by an AI assistant ends with a literal ` -AI`, and the page shows it exactly as written. That marks every draft the team still needs to review. To approve a passage, edit it as needed and delete the suffix; nothing else on the page changes. Factual reference text (dataset fields, methodology step details, documented limitation items, course details) carries no suffix. A test checks that every drafted string still has the marker and no factual string does, so the test list in `frontend-tests/about.test.js` needs updating when the team removes the markers.
+Prose that was drafted by an AI assistant ends with a literal ` -AI`, and the page shows it exactly as written. That marks every draft the team still needs to review. To approve a passage, edit it as needed and delete the suffix; nothing else on the page changes. Factual reference text (dataset fields, methodology step details, documented limitation items, course details) carries no suffix. A test checks that the marker only ever ends a drafted string and never appears on factual text, so removing markers needs no test changes.
 
 ### What the team still needs to supply
 

@@ -158,14 +158,14 @@ describe('the About page shell', () => {
     for (let i = 1; i < levels.length; i += 1) assert.ok(levels[i] <= levels[i - 1] + 1, `heading level ${levels[i]} after ${levels[i - 1]}`);
   });
 
-  it('links the dashboard and the About page to each other', async () => {
-    const { document } = loadPage('index.html');
-    const aboutLink = [...document.querySelectorAll('.header-card a')].find((link) => link.getAttribute('href') === 'about.html');
-    assert.ok(aboutLink, 'index.html has no About link in its header card');
-    assert.equal(aboutLink.textContent.trim(), 'About');
+  it('links the home page, the dashboard and the About page to each other', async () => {
+    const linksOn = (document, selector) => Object.fromEntries(
+      [...document.querySelectorAll(`${selector} .header-links a`)].map((link) => [link.textContent.trim(), link.getAttribute('href')]),
+    );
+    assert.deepEqual(linksOn(loadPage('dashboard.html').document, '.header-card'), { Home: 'index.html', About: 'about.html' });
+    assert.deepEqual(linksOn(loadPage('index.html').document, '.header-card'), { Dashboard: 'dashboard.html', About: 'about.html' });
     const about = await setUp();
-    const dashboardLink = [...about.document.querySelectorAll('header a')].find((link) => link.getAttribute('href') === 'index.html');
-    assert.equal(dashboardLink.textContent.trim(), 'Dashboard');
+    assert.deepEqual(linksOn(about.document, 'header'), { Home: 'index.html', Dashboard: 'dashboard.html' });
   });
 
   it('loads only the About modules, the stylesheets and the fonts', async () => {
@@ -1209,7 +1209,6 @@ describe('the hero and statistics', () => {
     assert.match(prose, /San Diego publishes block-level addresses with coordinates/);
     assert.match(prose, /current maps therefore shade Los Angeles by its 21 LAPD areas and San Diego and San Francisco by ZIP code/);
     assert.match(prose, /compared at the city level/);
-    assert.match(prose, / -AI$/);
   });
 
   it('shows the drafted hero text and the course line from the content module', async () => {
@@ -1515,7 +1514,8 @@ describe('the hero and statistics', () => {
 describe('drafted prose', () => {
   const AI_SUFFIX = / -AI$/;
 
-  it('ends every drafted string with " -AI" and no factual string', async () => {
+  // The team deletes a draft's marker once it has reviewed the text, so drafts may or may not carry one.
+  it('puts " -AI" only at the end of drafted prose, and never on factual text', async () => {
     const { content } = await importFrontend('about-content.js');
     const drafted = [
       content.project.title, content.project.subtitle, content.project.description,
@@ -1524,7 +1524,7 @@ describe('drafted prose', () => {
       ...content.personnel.flatMap((member) => [member.biography, member.contributions]),
     ];
     assert.ok(drafted.length > 20);
-    for (const text of drafted) assert.match(text, AI_SUFFIX, text);
+    for (const text of drafted) assert.doesNotMatch(text, / -AI(?!$)/, text);
 
     const strings = (value) => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : []);
     const factual = [
@@ -2391,22 +2391,27 @@ describe('the dataset cards', () => {
 });
 
 describe('the personnel grid', () => {
-  it('shows four role-based cards with pills, a contributions block and initials, and no links', async () => {
+  it('shows four role-based cards with pills, a contributions block, initials, and each member\'s own program and links', async () => {
     const { document } = await setUp();
     const { content } = await importFrontend('about-content.js');
     const cards = [...document.querySelectorAll('#personnelGrid .personnel-card')];
-    assert.deepEqual(cards.map((card) => card.querySelector('h3').textContent), ['Member 1', 'Member 2', 'Member 3', 'Member 4']);
+    const names = content.personnel.map((member) => member.fullName);
+    assert.deepEqual(cards.map((card) => card.querySelector('h3').textContent), names);
     assert.deepEqual(cards.map((card) => card.querySelector('.personnel-role').textContent),
       ['Team Coordinator', 'Data Engineer', 'Research & Data Analyst', 'Visualization & Web Developer']);
-    assert.deepEqual(cards.map((card) => card.querySelector('.avatar-initials').textContent), ['M1', 'M2', 'M3', 'M4']);
+    // Without a photo, the badge shows the first letter of each word of the name, up to three: "Member 2" is M2.
+    const initials = content.personnel.map((member) => (member.profileImage ? null
+      : member.fullName.split(/\s+/).map((word) => word[0]).join('').toUpperCase().slice(0, 3)));
+    assert.deepEqual(cards.map((card) => card.querySelector('.avatar-initials')?.textContent ?? null), initials);
     cards.forEach((card, index) => {
       const member = content.personnel[index];
       assert.deepEqual([...card.querySelectorAll('.pill-list .pill')].map((pill) => pill.textContent), member.secondaryResponsibilities);
       assert.equal(card.querySelector('.personnel-bio').textContent, member.biography);
       assert.equal(card.querySelector('.personnel-contributions p').textContent, member.contributions);
-      assert.equal(card.querySelector('.personnel-program'), null, 'a null program leaves no element');
-      assert.equal(card.querySelector('img'), null);
-      assert.equal(card.querySelectorAll('a').length, 0, 'no social links');
+      assert.equal(card.querySelector('.personnel-program')?.textContent ?? null, member.academicProgram, 'a null program leaves no element');
+      assert.equal(card.querySelector('img')?.getAttribute('src') ?? null, member.profileImage);
+      assert.deepEqual([...card.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]),
+        member.socialLinks.map((link) => [link.label, link.url]));
     });
     assert.deepEqual([...document.querySelectorAll('#sharedResponsibilities .pill')].map((pill) => pill.textContent), content.sharedResponsibilities);
   });

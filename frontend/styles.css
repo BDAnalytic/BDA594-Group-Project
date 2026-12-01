@@ -444,6 +444,133 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   color: #93c5fd;
 }
 
+.header-links {
+  display: flex;
+  gap: 16px;
+}
+
+/* Home page: an intro, a link to the dashboard, and one finding card per tab. */
+.home-intro {
+  max-width: 62ch;
+  margin: 10px 0 16px;
+}
+
+.home-cta {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #fff;
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  text-decoration: none;
+}
+
+.home-cta:hover {
+  background: #1d4ed8;
+}
+
+.home-cta:focus-visible,
+.finding-link:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.home-findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 22px;
+  margin-bottom: 16px;
+}
+
+.home-findings .finding-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.finding-kicker {
+  font-family: var(--font-label);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #2563eb;
+}
+
+.finding-answer {
+  margin: 4px 0 16px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.finding-cities {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.finding-city {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--city);
+}
+
+.finding-city-name {
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+
+/* 24 px counts as large text, where the city colors reach the 3:1 contrast they need. */
+.finding-city-value {
+  color: var(--city);
+  font-family: var(--font-data);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.finding-city-detail {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.finding-link {
+  margin-top: auto;
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.finding-link::after {
+  content: ' →';
+}
+
+.finding-link:hover {
+  text-decoration: underline;
+}
+
+:root[data-theme="dark"] .finding-kicker,
+:root[data-theme="dark"] .finding-link {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .finding-city-detail {
+  color: #9ca3af;
+}
+
 .filter-bar {
   display: grid;
   gap: 12px;

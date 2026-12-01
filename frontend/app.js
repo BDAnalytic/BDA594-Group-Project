@@ -80,6 +80,9 @@ async function init() {
     paintCityToggles();
     render();
   });
+  // The home page links straight to a tab, such as dashboard.html#map.
+  const linkedTab = window.location.hash.slice(1);
+  if (linkedTab in RENDERERS) showTab(linkedTab);
   elements.tabBar.addEventListener('click', (event) => {
     const tab = event.target.closest('[role="tab"]');
     if (tab) showTab(tab.dataset.tab);

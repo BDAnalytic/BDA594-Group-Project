@@ -164,7 +164,7 @@ describe('escapeHtml', () => {
   });
 });
 
-describe('index.html map panel', () => {
+describe('dashboard.html map panel', () => {
   it('has no city or measure pills, and has the rows toggle, legend, grid and rows container', () => {
     const { document } = loadPage();
     assert.equal(document.getElementById('mapCity'), null);

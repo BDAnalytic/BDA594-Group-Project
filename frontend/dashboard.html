@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>California City Crime Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
+</head>
+<body>
+  <main class="dashboard-container">
+    <section class="header-card">
+      <div class="header-text">
+        <div class="eyebrow">California Crime Dashboard</div>
+        <h1>Los Angeles, San Diego and San Francisco compared</h1>
+        <div id="dashboardMeta" class="meta"></div>
+      </div>
+      <div class="header-actions">
+        <nav class="header-links" aria-label="Pages">
+          <a class="header-link" href="index.html">Home</a>
+          <a class="header-link" href="about.html">About</a>
+        </nav>
+        <button id="themeToggle" class="theme-toggle secondary" type="button" aria-pressed="true">
+          <span id="themeToggleText">Light mode</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="filter-bar" aria-label="Filters">
+      <div class="filter-row">
+        <div class="filter-field">
+          <span class="field-label" id="citiesLabel">Cities</span>
+          <div id="cityToggles" class="pill-group" role="group" aria-labelledby="citiesLabel"></div>
+        </div>
+        <div class="filter-field">
+          <span class="field-label" id="measureLabel">Measure</span>
+          <div id="measurePills" class="pill-group segmented" role="group" aria-labelledby="measureLabel"></div>
+        </div>
+      </div>
+      <div class="filter-row">
+        <div class="filter-field">
+          <span class="field-label" id="datesLabel">Dates</span>
+          <div id="rangePills" class="pill-group" role="group" aria-labelledby="datesLabel"></div>
+        </div>
+        <div class="filter-field date-range">
+          <label>From <input id="startDate" type="date"></label>
+          <label>To <input id="endDate" type="date"></label>
+        </div>
+      </div>
+      <div class="filter-row">
+        <div class="filter-field">
+          <span class="field-label" id="groupLabel">Crime group</span>
+          <div id="groupPills" class="pill-group" role="group" aria-labelledby="groupLabel"></div>
+        </div>
+      </div>
+      <div class="filter-row">
+        <div class="filter-field">
+          <span class="field-label" id="categoryLabel">Category</span>
+          <div id="categoryPills" class="pill-group" role="group" aria-labelledby="categoryLabel"></div>
+        </div>
+      </div>
+      <p id="filterNote" class="filter-note" hidden></p>
+    </section>
+
+    <div id="tabBar" class="dashboard-tabs tab-bar" role="tablist" aria-label="Dashboards">
+      <button class="dashboard-tab active" type="button" role="tab" data-tab="trends" aria-selected="true" aria-controls="trendsPanel">Trends</button>
+      <button class="dashboard-tab" type="button" role="tab" data-tab="compare" aria-selected="false" aria-controls="comparePanel">Compare</button>
+      <button class="dashboard-tab" type="button" role="tab" data-tab="map" aria-selected="false" aria-controls="mapPanel">Map</button>
+      <button class="dashboard-tab" type="button" role="tab" data-tab="statistics" aria-selected="false" aria-controls="statisticsPanel">Statistics</button>
+    </div>
+
+    <section id="trendsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Trends">
+      <h2>Offenses over time</h2>
+      <div class="panel-controls">
+        <div class="filter-field">
+          <span class="field-label" id="trendPlotTypeLabel">Plot type</span>
+          <div id="trendPlotType" class="pill-group" role="group" aria-labelledby="trendPlotTypeLabel"></div>
+        </div>
+        <div class="filter-field">
+          <span class="field-label" id="trendGranularityLabel">Period</span>
+          <div id="trendGranularity" class="pill-group" role="group" aria-labelledby="trendGranularityLabel"></div>
+        </div>
+        <div class="filter-field">
+          <span class="field-label" id="trendRollingLabel">Rolling average</span>
+          <div id="trendRolling" class="pill-group" role="group" aria-labelledby="trendRollingLabel"></div>
+        </div>
+        <button id="trendIndexed" class="pill" type="button" aria-pressed="false">Index to 100 at the start</button>
+        <button id="trendIncludeSum" class="pill" type="button" aria-pressed="false">Include sum</button>
+      </div>
+      <div id="trendChart" class="chart"></div>
+      <p id="trendNote" class="subtle chart-note"></p>
+    </section>
+
+    <section id="comparePanel" class="section-card tab-panel" role="tabpanel" aria-label="Compare" hidden>
+      <h2>Compare cities</h2>
+      <p class="subtle">How the selected cities differ in volume, crime mix and timing. Hover a bar or point for its value.</p>
+
+      <h3>Offenses by category</h3>
+      <div id="compareCategories" class="chart"></div>
+      <p id="compareCategoriesNote" class="subtle chart-note"></p>
+
+      <h3>Crime mix</h3>
+      <div id="compareMix" class="chart"></div>
+      <p id="compareMixNote" class="subtle chart-note"></p>
+
+      <div class="compare-grid">
+        <div>
+          <h3>Day of week</h3>
+          <div class="panel-controls">
+            <div class="filter-field">
+              <span class="field-label" id="compareWeekdayShowLabel">Show</span>
+              <div id="compareWeekdayShow" class="pill-group segmented" role="group" aria-labelledby="compareWeekdayShowLabel"></div>
+            </div>
+          </div>
+          <div id="compareWeekdays" class="chart"></div>
+          <p id="compareWeekdaysNote" class="subtle chart-note"></p>
+        </div>
+        <div>
+          <h3>Hour of day</h3>
+          <div id="compareHours" class="chart"></div>
+          <p id="compareHoursNote" class="subtle chart-note"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="mapPanel" class="section-card tab-panel" role="tabpanel" aria-label="Map" hidden>
+      <h2>Offenses by area</h2>
+      <div class="panel-controls">
+        <button id="mapRowsToggle" class="pill" type="button" aria-pressed="false">Per-crime rows</button>
+      </div>
+      <div id="mapNote" class="subtle"></div>
+      <div id="mapLegend" class="map-legend"></div>
+      <div id="mapGrid" class="map-grid"></div>
+      <div id="mapRows"></div>
+    </section>
+
+    <section id="statisticsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Statistics" hidden>
+      <h2>Descriptive Statistics &amp; Distribution</h2>
+      <p class="subtle">Summary metrics, daily dispersion box plots, concentration curves, and raw offense records.</p>
+
+      <!-- KPI Summary Cards -->
+      <div id="statsKpiGrid" class="stats-kpi-grid"></div>
+
+      <!-- Charts Row -->
+      <div class="compare-grid stats-block">
+        <div>
+          <h3>Daily offense distribution</h3>
+          <p class="subtle">Box-and-whisker plot of daily offense volumes (showing median, quartiles, and outliers).</p>
+          <div id="statsBoxChart" class="chart"></div>
+        </div>
+        <div>
+          <h3>Cumulative concentration (Lorenz curve)</h3>
+          <p class="subtle">Gini inequality and share of total offenses concentrated across days.</p>
+          <div id="statsLorenzChart" class="chart"></div>
+        </div>
+      </div>
+
+      <!-- Threshold Query Card -->
+      <div class="stats-threshold-card stats-block">
+        <h3>Threshold query</h3>
+        <p class="subtle">Calculate how frequently daily offenses exceed a given volume threshold.</p>
+        <div class="stats-threshold-row">
+          <label id="statsThresholdLabel" class="stats-threshold-text" for="statsThresholdInput">Threshold (offenses per day):</label>
+          <input type="number" id="statsThresholdInput" class="stats-input stats-input-number" placeholder="e.g. 100" min="0" step="any">
+          <span id="statsThresholdOutput" class="subtle stats-threshold-text">Enter a threshold to view exceedance probability.</span>
+        </div>
+      </div>
+
+      <!-- Sortable Data Table -->
+      <div class="stats-records">
+        <div class="stats-records-head">
+          <div>
+            <h3>Filtered offense records</h3>
+            <p class="subtle" id="statsTableCount">Showing daily aggregated records</p>
+          </div>
+          <div class="stats-records-tools">
+            <input type="search" id="statsTableSearch" placeholder="Search category, city, date..." class="stats-input">
+            <button id="statsExportCsv" class="pill secondary" type="button">&darr; Download CSV</button>
+          </div>
+        </div>
+        <div class="stats-table-wrap">
+          <table id="statsDataTable" class="stats-table">
+            <thead>
+              <tr>
+                <th data-col="date">Date &#x21C5;</th>
+                <th data-col="city">City &#x21C5;</th>
+                <th data-col="group">Crime Group &#x21C5;</th>
+                <th data-col="category">Category &#x21C5;</th>
+                <th data-col="count" class="stats-num">Count &#x21C5;</th>
+                <th data-col="rate" class="stats-num">Rate / 100k &#x21C5;</th>
+              </tr>
+            </thead>
+            <tbody id="statsTableBody"></tbody>
+          </table>
+        </div>
+        <div id="statsTablePagination" class="stats-pagination">
+          <span id="statsPageInfo" class="subtle">Page 1 of 1</span>
+          <div class="stats-pager">
+            <button id="statsPrevPage" class="pill secondary" type="button">Previous</button>
+            <button id="statsNextPage" class="pill secondary" type="button">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="status" class="status">Loading data…</div>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
