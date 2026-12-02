@@ -908,6 +908,43 @@ button.pill.city-toggle[aria-pressed="false"] {
   }
 }
 
+.correlation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 24px;
+}
+
+.correlation-stat {
+  text-transform: none;
+}
+
+.correlation-keep {
+  white-space: nowrap;
+}
+
+.correlation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 22px 0 10px;
+}
+
+.correlation-head h3 {
+  margin: 0;
+  min-width: 0;
+}
+
+.correlation-reset {
+  flex: none;
+}
+
+/* Keeps its space while hidden, so the chart does not move when it appears. */
+.correlation-reset[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
 :root[data-theme="dark"] .filter-bar {
   background: #111827;
   border-color: #374151;
