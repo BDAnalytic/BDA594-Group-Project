@@ -58,6 +58,7 @@ The shared categories are plain CSV files in `pipeline/crime_pipeline/lookups/`:
 | `la_local_codes.csv` | Old LAPD crime codes → shared category |
 | `lapd_areas.csv` | LAPD area numbers, bureaus and map center points |
 | `city_population.csv` | City population per year (used by `export` only, not a category mapping) |
+| `zip_names.csv` | Neighborhood names for the ZIPs inside San Diego and San Francisco, shown beside ZIP codes on the site (used by `export` only). Drafted by an AI assistant; the team still needs to check them. |
 
 Edit the CSV, then run `crime-pipeline standardize check load`, or just `crime-pipeline all`. The checks warn about any new code or category that isn't mapped yet.
 
@@ -90,6 +91,7 @@ LAPD reports each crime's area only, with no address or coordinates. For the web
 | `crime_categories.json`, `lapd_areas.json`, `metadata.json` | Category order and descriptions, LAPD area points, build dates and each city's date range |
 | `socioeconomic.csv`, `zip_codes.geojson`, `sfpd_districts.geojson` | ZIP socioeconomic rows and map shapes |
 | `lapd_divisions.geojson`, `lapd_area_socioeconomic.json` | Simplified LAPD area shapes, and population, income, home value and poverty estimated per area from the ZIPs that overlap it |
+| `area_profiles.json` | Census figures and square miles for each ZIP inside San Diego and San Francisco (by postal name) and each LAPD area, for the home page |
 
 It also writes `frontend/data/compatibility_report.md`. For each city it shows how many ZIPs and police divisions in the crime data match the socioeconomic CSV, the ZIP polygons and the division boundaries, and how many offenses have no usable geography. It names the San Diego ZIPs that have no polygon; those are PO boxes and out-of-area addresses, so they are reported but don't fail the step.
 

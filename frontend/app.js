@@ -1,26 +1,26 @@
 // Page entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab.
 
-import { renderCompare } from './compare.js';
-import { renderCorrelation } from './correlation.js';
+import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { loadData } from './data.js';
 import { currentTheme, formatNumber } from './display.js';
 import { categoryMatches, describeSelection, filters, paintCityToggles, setUpFilterBar } from './filters.js';
 import { renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
 import { renderTrends, setUpTrends } from './trends.js';
+import { renderStatistics, setUpStatistics } from './statistics.js';
 
 const elements = Object.fromEntries([
   'themeToggle', 'themeToggleText', 'status', 'dashboardMeta', 'tabBar',
 ].map((id) => [id, document.getElementById(id)]));
 
 const RENDERERS = {
-  trends: renderTrends,
   compare: renderCompare,
-  correlation: renderCorrelation,
+  statistics: renderStatistics,
   map: renderMap,
+  trends: renderTrends,
 };
 
 let data = null;
-let activeTab = 'trends';
+let activeTab = 'compare';
 // Each filter or theme change bumps the version; a tab re-renders on show only if it's behind.
 let version = 0;
 const renderedVersion = {};
@@ -61,6 +61,7 @@ function showTab(name) {
     // Charts drawn while their panel was hidden need resizing once it's visible.
     for (const chart of document.querySelectorAll(`#${name}Panel .js-plotly-plot`)) Plotly.Plots.resize(chart);
     if (name === 'map') resizeMap();
+    if (name === 'compare') resizeCompare();
   }
 }
 
@@ -68,17 +69,21 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   elements.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
   elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
   setMapTheme(theme);
 }
 
 async function init() {
-  setTheme('light');
+  setTheme('dark');
   elements.themeToggle.addEventListener('click', () => {
     setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
     if (!data) return;
     paintCityToggles();
     render();
   });
+  // The home page links straight to a tab, such as dashboard.html#map.
+  const linkedTab = window.location.hash.slice(1);
+  if (linkedTab in RENDERERS) showTab(linkedTab);
   elements.tabBar.addEventListener('click', (event) => {
     const tab = event.target.closest('[role="tab"]');
     if (tab) showTab(tab.dataset.tab);
@@ -88,7 +93,9 @@ async function init() {
     data = await loadData();
     setUpFilterBar(data, render);
     setUpTrends(data);
+    setUpCompare(data);
     setUpMap(data);
+    setUpStatistics(data);
     render();
     const { metadata } = data;
     elements.status.textContent = `Data exported ${metadata.exported_at.slice(0, 10)} from crime.db built ${metadata.database_built_at.slice(0, 10)}.`;

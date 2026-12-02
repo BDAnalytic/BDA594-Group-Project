@@ -3,7 +3,11 @@
 const DATA_DIR = 'data/';
 const DAY_MS = 86400000;
 
-async function fetchData(name) {
+/** Rates are offenses per this many residents. */
+export const PER_RESIDENTS = 100000;
+
+/** One file from the data folder: text for a .csv, parsed JSON otherwise. */
+export async function fetchData(name) {
   const response = await fetch(DATA_DIR + name);
   if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
   return name.endsWith('.csv') ? response.text() : response.json();
@@ -31,7 +35,7 @@ function latestSocioeconomic(csvText) {
 }
 
 /** { city code: { year: population } } from city_population.json. */
-function populationsByCity(rows) {
+export function populationsByCity(rows) {
   const populations = {};
   for (const row of rows) {
     populations[row.city] ??= {};

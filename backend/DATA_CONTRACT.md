@@ -219,7 +219,7 @@ Every count covers comparable offenses only: the three [default filters](#defaul
 
 | File | One entry per | Fields |
 |---|---|---|
-| `zip_monthly.json` | city × month × ZIP × crime group | `city`, `month` (`'2025-01'`), `zip`, `group`, `count`. Built from `offenses`, because `daily_counts` has no ZIP. LA rows all have `zip: null`. |
+| `zip_monthly.json` | city × month × ZIP × crime category | `city`, `month` (`'2025-01'`), `zip`, `category`, `count`. Built from `offenses`, because `daily_counts` has no ZIP. LA rows all have `zip: null`. |
 | `division_monthly.json` | city × month × police division × crime category | `city`, `month`, `division`, `category`, `count`. Built from `daily_counts`. |
 | `daily_counts.json` | city × day × crime category | `city`, `date` (`'2025-01-01'`), `category`, `count`. Built from `daily_counts`. Per city it adds up to the same total as `zip_monthly.json`. Days with no offenses in a category have no row. |
 | `hourly_counts.json` | city × hour of day × crime group | `city`, `hour` (integer, 0–23, Pacific), `group`, `count`. Built from `offenses`. LA and SF only: SD has no time of day, and offenses without a time are left out. |
@@ -228,10 +228,11 @@ Every count covers comparable offenses only: the three [default filters](#defaul
 | `lapd_areas.json` | LAPD area | `number`, `name` (matches `division`), `full_name`, `bureau`, `lat`, `lon` |
 | `metadata.json` | (one object) | `exported_at`, `database_built_at`, `pipeline_version`, `shared_window_start`, and `cities`: a list of `city`, `name`, `first_date`, `last_date`, `bounds` (the map box, `[[south, west], [north, east]]`) |
 | `socioeconomic.csv` | ZIP × year | The rows of `backend/data/census/ca_socioeconomic_2018_present.csv` for ZIPs in the SD or SF data: `Year`, `Zip_Code`, `Total_Population`, `Median_Household_Income`, `Median_Home_Value`, `Below_Poverty_Level`, `Poverty_Rate` |
-| `zip_codes.geojson` | ZIP polygon | Features of `backend/data/boundaries/ca/ca_zip_codes.geojson` for ZIPs in the SD or SF data, keyed by `properties.ZIP_CODE`. SF ZIPs missing from that file come from the SF Census ZCTA file. `properties.city` is the city whose map box the polygon overlaps, or `null` for out-of-area ZIPs. |
+| `zip_codes.geojson` | ZIP polygon | Features of `backend/data/boundaries/ca/ca_zip_codes.geojson` for ZIPs in the SD or SF data, keyed by `properties.ZIP_CODE`. SF ZIPs missing from that file come from the SF Census ZCTA file. `properties.city` is the city whose map box the polygon overlaps, or `null` for out-of-area ZIPs. `properties.name` is the area name shown beside the ZIP code: the neighborhood from `lookups/zip_names.csv`, else the postal name (`PO_NAME`, such as Chula Vista), else `null`. |
 | `sfpd_districts.geojson` | SFPD district | `boundaries/sf/sfpd_districts_current.geojson`, unchanged. `properties.district` is upper case; title-case it to match `division`. |
 | `lapd_divisions.geojson` | LAPD area polygon (21) | `boundaries/la/lapd_divisions.geojson`, simplified to about 10 m and rounded to 5 decimal places. Properties: `area_number`, `area_name` (matches `division`), `area_full_name`, `bureau`. |
 | `lapd_area_socioeconomic.json` | LAPD area (21) | `area_number`, `area_name` (matches `division`), `year` (latest census year used), `population`, `below_poverty`, `poverty_rate` (percent), `median_household_income`, `median_home_value`. **Estimates**, not census counts: see below. Missing values are `null`. |
+| `area_profiles.json` | area inside a city | `city`, `area` (a ZIP code for SD and SF, an `area_name` for LA), `name` (the ZIP's `properties.name`, or the LAPD area name), the fields of `lapd_area_socioeconomic.json` from `year` on, and `square_miles` (from the polygon, rounded to 0.01). SD and SF rows are the ZIPs in `zip_codes.geojson` tagged with the city whose postal name (`PO_NAME`) is the city's: San Diego, La Jolla or San Ysidro for SD, San Francisco for SF. SF ZIPs filled from the ZCTA file have no postal name and count. LA rows are the 21 LAPD areas with their estimates. The home page compares areas with their city from these rows. |
 | `compatibility_report.md` | (report) | Per city: ZIPs and divisions in the data versus the files above, and offenses with no usable geography. Also compares the summed LAPD area population estimates with the Census city population. |
 
 Months are complete except the last one in each city; check `last_date` in `metadata.json`.
@@ -241,6 +242,13 @@ Months are complete except the last one in each city; check `last_date` in `meta
 `export` exits with code 1 when a San Francisco ZIP or police district, or an LAPD area, in the data has no polygon, or when an LAPD area has no estimated population. San Diego ZIPs without a polygon (PO boxes, out-of-area addresses) are listed in the report but don't fail the step.
 
 ## Change log
+
+**Web export: area profiles and ZIP names**
+- Added `area_profiles.json` to the `frontend/data/` bundle: census figures and square miles for each city's own ZIPs and LAPD areas.
+- `zip_codes.geojson` features gain `properties.name`, from the new `lookups/zip_names.csv`. Other files and `crime.db` are unchanged.
+
+**Web export: ZIP rows by category**
+- `zip_monthly.json` rows are now by category instead of group; the `group` field is gone. Look up a row's group from `crime_categories.json`. `crime.db` is unchanged.
 
 **Web export: LAPD area polygons and estimates**
 - Added `lapd_divisions.geojson` and `lapd_area_socioeconomic.json` to the `frontend/data/` bundle, from the new `backend/data/boundaries/la/lapd_divisions.geojson` (written by `crime-pipeline fetch-boundaries`). `crime.db` is unchanged.

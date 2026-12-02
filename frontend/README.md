@@ -4,36 +4,51 @@ A static web page that compares crime in Los Angeles, San Diego and San Francisc
 
 | File | What it is |
 |---|---|
-| `index.html` | Page layout: header, shared filter bar, tab bar and one panel per tab |
-| `app.js` | Entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab |
+| `index.html`, `home.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
+| `dashboard.html` | Dashboard layout: header, shared filter bar, tab bar and one panel per tab |
+| `about.html`, `about.js`, `about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
+| `about-content.js` | Everything the About page says: hero text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
+| `app.js` | Dashboard entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
 | `data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `filters.js` | The shared filter bar and the `filters` state object every tab reads |
-| `pills.js` | The single-choice pill buttons used by the filter bar and each tab's controls |
-| `display.js` | City and crime-group colors for light and dark mode, number and date formats, shared Plotly drawing |
-| `trends.js` | Trends tab |
+| `pills.js` | The pill buttons used by the filter bar and each tab's controls, single-choice or multi-select |
+| `display.js` | City and crime-group colors, category shades and Trends line shades for light and dark mode, label ink, number and date formats, shared Plotly drawing |
 | `compare.js` | Compare tab |
-| `correlation.js` | Correlation tab |
+| `statistics.js` | Statistics tab |
 | `map.js` | Map tab |
+| `trends.js` | Trends tab |
 | `styles.css` | Page styles, including dark mode and the narrow layout |
 | `data/` | Small pre-aggregated files written by `crime-pipeline export` (committed to git) |
 | `Dockerfile`, `Dockerfile.dockerignore` | nginx image that serves this folder (see [Deploying](#deploying)) |
 
-The JavaScript files are native ES modules (`<script type="module">`), so they need no bundler. The page reads only the files in `data/`. It loads [Leaflet](https://leafletjs.com/) 1.9.4 and [Plotly](https://plotly.com/javascript/) 3.1.0 from CDNs, and Esri map tiles, so viewing it needs an internet connection.
+The JavaScript files are native ES modules (`<script type="module">`), so they need no bundler. The page reads only the files in `data/`. It loads [Leaflet](https://leafletjs.com/) 1.9.4 and [Plotly](https://plotly.com/javascript/) 3.1.0 from CDNs, its fonts from Google Fonts, and Esri map tiles, so viewing it needs an internet connection. Without one, the text falls back to system fonts.
+
+The page opens in dark mode. The fonts are set once, as `--font-*` variables at the top of `styles.css`:
+
+| Variable | Font | Used for |
+|---|---|---|
+| `--font-title` | Bebas Neue | Page title and the eyebrow above it |
+| `--font-heading` | Barlow Condensed | Section titles, tabs, map panel titles, city card names |
+| `--font-label` | JetBrains Mono | Chart titles, filter labels, table headers |
+| `--font-body` | Source Sans 3 | Everything else, including chart text (`display.js` reads this variable for Plotly) |
+| `--font-data` | JetBrains Mono | Totals and statistics on the city cards, number columns in the records table |
 
 ## Running it locally
 
-Browsers block `fetch` from pages opened as files, so serve the folder:
+Browsers block `fetch` from pages opened as files, so serve the folder. The easiest way starts a server and opens the page in your default browser:
 
 ```bash
 cd frontend
-python -m http.server 8000      # python3 on macOS if `python` isn't found
+python3 serve.py        # macOS/Linux
+python serve.py         # Windows
+python3 serve.py 8080   # a different port
 ```
 
-Then open <http://localhost:8000>.
+`serve.py` sends `Cache-Control: no-cache`, so a plain reload after `git pull` never mixes old and new files. Plain `python -m http.server 8000` also works, but after pulling you must hard refresh (Cmd+Shift+R on macOS, Ctrl+F5 on Windows) or the page can fail with "Error loading data: Cannot read properties of null".
 
 ## Running the tests
 
-The tests live in `frontend-tests/`, outside this folder so they are never deployed. They load the real `index.html` and modules into [jsdom](https://github.com/jsdom/jsdom) and run on Node's built-in test runner. The page itself needs no Node. Only the tests do.
+The tests live in `frontend-tests/`, outside this folder so they are never deployed. They load the real pages and modules into [jsdom](https://github.com/jsdom/jsdom) and run on Node's built-in test runner. The page itself needs no Node. Only the tests do.
 
 ```bash
 cd frontend-tests
@@ -41,7 +56,18 @@ npm install
 npm test
 ```
 
-They cover the pill buttons, the whole filter bar (groups, categories, date presets and typed dates, measure, cities and the Los Angeles note) and the Map's per-100,000 rate. They don't draw charts or the map, so check those in a browser. They were written and run on Node 26.
+They cover the pill buttons (single-choice and multi-select), the whole filter bar (the crime selection rules and pill states, the selection text, date presets and typed dates, measure, cities and the Los Angeles note), the Trends tab's traces, axes, panel headings, hover labels and control states for each Plot type with 1 item (Burglary) and 5 items (All), Include sum in Per city and Combined, and the 7-item fallback entered from each Plot type and cleared again, the label ink and category shades in both themes, the Compare tab's notes, Los Angeles marks, Crime mix segments and Day of week grid for a mixed selection, the Map's per-100,000 rate and its per-crime rows (item counts, per-row breaks, hues and visibility with 1 to 3 rows, for all three cities and for one), and the Statistics tab (its summary maths, KPI cards, threshold query and records table). A whole-page test loads `dashboard.html` and `app.js` on the checked-in data and picks all of Violent plus Burglary. It checks these against totals worked out from the raw files:
+- **Filter bar and header:** the pressed and half-pressed pills, the selection text and the total.
+- **Trends:** a panel per city with two lines each, Violent and Burglary, each summing to that city's total for the crime, in the crime's color, and the note.
+- **Compare:** the category rows and values, each city's Violent and Burglary mix shares, its seven weekday averages, the LA hour line, and every note.
+- **Map:** each ZIP and LAPD area tooltip count, every legend range against quantile thresholds pooled from those counts, and each area's shade against its legend class.
+- **Statistics:** each city card's total and the records count. It doesn't check the box plot or the concentration curve.
+
+Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
+
+`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `tab-links.test.js` checks the tab order (Compare, Statistics, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` opens on the Map tab.
+
+`about.test.js` covers the About page: its sections and navigation, the content validator, the hero and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid (names and initials read from `about-content.js`), where the ` -AI` markers may appear, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
 
 ## What the page shows
 
@@ -52,46 +78,63 @@ The bar at the top applies to every tab. A change redraws the tab you're on, and
 - **Cities:** toggle Los Angeles, San Diego and San Francisco. All three start on, and at least one stays on. Each city keeps one color on every chart: LA blue, SD orange, SF aqua.
 - **Measure:** offense count, or offenses per 100,000 residents. Rates divide each day's offenses by the city's Census population for that year (`data/city_population.json`). There is no 2026 estimate yet, so 2026 uses 2025.
 - **Dates:** a preset pill (all data, last 12 months, last 90 days, each calendar year) or explicit **From** and **To** dates. Editing a date clears the preset pill, unless the dates match one.
-- **Crime group and Category:** click a group pill (Violent, Property, Vehicle, Society, Other, or All). The category pills list every category, or only the selected group's. Picking a category selects its group.
-- A yellow note appears when LA is selected with the Society or Other group. LA's data only includes offenses with a victim, so those numbers undercount.
+- **Crime group and Category:** pick any mix of crimes, such as all of Violent plus Burglary. Every tab adds the picked categories together. All 16 category pills are always shown, in display order, with a gap between crime groups.
+  - Everything starts picked, with the All pill pressed. From there, clicking a group or category pill narrows to only that group or category.
+  - After that, a category pill turns that category on or off. A group pill turns all of its categories on, or all off when they are already on. All picks everything again.
+  - A group pill is pressed when all of its categories are picked, and half-pressed (a blue outline with a tinted fill and blue text, unlike a pressed pill's solid fill and white text) when only some are. All is pressed only when every category is picked.
+  - At least one category stays picked, like the city toggles.
+- A yellow note appears when LA is selected with any Society or Other category picked, and names the affected groups. LA's data only includes offenses with a victim, so those numbers undercount.
 
-The header shows the selection and its total offenses.
-
-### Trends tab
-
-Offenses over time, with the selected cities overlaid on one chart.
-
-- **Layout:** cities overlaid, or one panel per city. The panels share one y-axis, so their heights compare directly.
-- **Period:** day, week (Monday to Sunday) or month. Weeks and months that aren't fully inside the date range or a city's data are left out, so a partial last month doesn't look like a drop.
-- **Rolling average:** none, 7-day or 28-day, for the Day period. Each point is the mean of that day and the days before it. The average looks back before the start date when the data allows.
-- **Index to 100 at the start:** scales each city so its first period shown is 100. Use it to compare change rather than size.
-- Hover shows every city's value for that period. Drag the handles of the bar under the chart to zoom into a stretch of time.
+The header shows the selection and its total offenses, and each Trends and Compare chart note opens by naming the selection the same way ("Crimes shown: …"). When no selected city records the time of day, the empty Hour of day chart's note opens "Crimes selected: …" instead. Whole groups are named first, then categories picked from other groups ("Violent + Burglary"). Past three items the categories collapse to a count ("Violent + 4 categories"), and everything picked reads "All crime groups".
 
 ### Compare tab
 
 Four panels that show how the selected cities differ. Hover any bar or point for its value.
 
-- **Offenses by category:** one bar per city for each shared category, in the shared display order (Violent, Property, Vehicle, Society, Other). It follows every filter: cities, group or category, dates and measure. In count mode a bar is the total for the date range; in rate mode it is offenses per 100,000 residents over the range. Read it for the size of each kind of crime, city against city.
-- **Crime mix:** one 100% bar per city, split into the five crime groups. Read it for what share of each city's crime falls in each group. It follows every filter, and shares are worked out within the selected offenses. With a group or category selected, each bar is all one group, so pick All groups to compare the mix. Shares are the same for counts and rates. Crime groups have their own colors, separate from the city colors. Segments under 5% carry no label; hover shows them.
-- **Day of week:** one bar per city for each weekday. Each bar is the average for that weekday over the date range, so a range with more Mondays than Sundays still compares fairly. It follows every filter.
-- **Hour of day:** one line per city across the 24 hours, as an average per day. Only LA and SF are shown: San Diego's data has no time of day, and the panel says so when SD is selected. The hourly file isn't split by date or category, so this panel covers every date from the shared start date and the whole selected crime group. It follows the cities, the group and the measure. Rates use each city's newest population estimate. LA's peaks at midnight and noon likely include reports with an unknown time.
+- **Offenses by category:** one bar per city for each picked category, in the shared display order (Violent, Property, Vehicle, Society, Other). It follows every filter: cities, crimes, dates and measure. In count mode a bar is the total for the date range; in rate mode it is offenses per 100,000 residents over the range. Read it for the size of each kind of crime, city against city.
+- **Crime mix:** one 100% bar per city, split into the picked crimes: a whole group is one segment, in its group color, and a category picked on its own is another, in a shade of its group's color. A single whole group splits into its categories instead. A single category fills the bar, and the note asks for more crimes. Read it for what share of each city's selected crime falls in each segment. Shares are the same for counts and rates. Each label is near-black or white, whichever contrasts more with its segment, and every group color and shade reaches at least 4.5:1 in both themes. LA's undercounted segments are striped in the label ink, strong enough to stand out from the segment color at 3:1 or more, and their labels sit in a small box of the segment's solid color so the stripes don't cross them. A box appears only when it fits inside its segment at the chart's current width, and is checked again when the window is resized and when you return to the Compare tab; hover always shows the share. The note names only the undercounted groups LA has a segment for. Segments under 5% carry no label; hover shows them. The legend is a key only; use the crime pills to change the segments. When no selected city has any of the picked crimes in the range, the chart says there are no bars instead.
+- **Day of week:** a **Show** switch picks Bars or Grid.
+  - **Bars** (the start): one bar per city for each weekday. Each bar is the average for that weekday over the date range, so a range with more Mondays than Sundays still compares fairly. It follows every filter.
+  - **Grid:** one grid per city, with the picked crimes as rows and Monday to Sunday as columns. Each cell is that crime's average on the weekday as a percentage of its average day, on a two-sided color scale centered on 100 (teal below, amber above), with the cell values in one ink that reaches at least 4.5:1 on every color along the scale in both themes, so 120 is a fifth busier than usual. The scale reaches at least 20 points either side of 100, so small differences stay pale and an all-typical grid stays neutral. It widens to the largest difference from 100 but never goes below 0, and 100 keeps the neutral color however lopsided the range. Hover gives the average per day, in offenses or in offenses per 100,000 residents to match the Measure, and the index. An average above zero that is too small to show reads "<0.01" (or "<0.1" for counts), so it isn't mistaken for none. An empty cell says why: the weekday never falls in the date range, it does but outside the city's data, or the crime has no offenses in the range, so its average day is 0 and there is no index. The grid needs six or fewer items; past that Bars is pressed, Grid is disabled and bars are shown. A Grid choice returns once the selection fits again.
+- **Hour of day:** one line per city across the 24 hours, as an average per day. Only LA and SF are shown: San Diego's data has no time of day, and the panel says so when SD is selected. The hourly file isn't split by date or category, so this panel covers every date from the shared start date, and every crime group with a picked category counts in full. When only some of a group's categories are picked, the note names that group, because its other categories add to the line too. It follows the cities, the crime groups and the measure. Rates divide by one population per city: the estimate for the year of the city's last exported date, or the newest estimate when the series doesn't reach that year yet (so data into 2026 uses 2025). LA's peaks at midnight and noon likely include reports with an unknown time.
 
-LA's Society and Other numbers are flagged wherever they appear. Its striped bars and segments, and its dotted hour line when one of those groups is selected, mark numbers that undercount, because LA only records offenses with a victim.
+LA's Society and Other numbers are flagged wherever they appear. Its striped category bars and mix segments, and its striped day-of-week bars and dotted hour line whenever any Society or Other category is picked, mark numbers that undercount, because LA only records offenses with a victim.
 
-### Correlation tab
+### Statistics tab
 
-One scatterplot per selected city: offenses per 100,000 residents on the y-axis and one socioeconomic factor on the x-axis. A pill switches the factor between poverty rate, median household income and median home price (the Census median home value). Each chart has a dashed least-squares trend line, and its heading shows the Spearman rank correlation (ρ) and the number of points. A Linear/Log pill sets the vertical scale. Linear is the default, and its axis runs from a little below zero to a little above the highest point, so markers near either edge aren't cut off. Log spreads out the low rates when a few downtown ZIPs have rates many times the rest. Places with no offenses can't be drawn on a log axis, but they still count in ρ (which is the same on either scale), and on the log scale the trend line is fitted to the log of the rate so it stays straight. The tab follows the shared city, date and crime group filters. It ignores the Measure filter, because the y-axis is always a rate, so changing that toggle leaves these charts untouched.
+Summary statistics for the selected cities' daily offense totals. It follows every filter. In rate mode each day is offenses per 100,000 residents.
 
-SD and SF plot one point per ZIP code inside the city's map area. LA plots one point per LAPD area, using the census estimates in `lapd_area_socioeconomic.json`. Places with under 1,000 residents, or without a value for the chosen factor, are left off, and each chart's note says how many. Each chart has its own vertical scale. As on the map, offenses are counted in whole months, and ZIP counts are kept by crime group, so picking a single category still shows the whole group for SD and SF.
+- **City cards:** one per city with the total, daily mean and median, standard deviation and coefficient of variation, the quartiles, the peak day and the Gini coefficient. Every day inside the city's data counts, including days with no offenses, which the export leaves out. Days after a city's last date are not counted, and a city with no data in the range says so.
+- **Daily offense distribution:** a box plot per city of those daily totals. Points beyond the whiskers are outliers.
+- **Cumulative concentration (Lorenz curve):** days ranked from quietest to busiest against their running share of offenses. The further a curve bows below the dashed line, the more a few days hold the offenses. The legend gives each city's Gini coefficient (0 is every day equal).
+- **Threshold query:** type a daily total to see, for each city, how many days met or exceeded it and what share of all offenses those days hold. The unit follows the measure.
+- **Filtered offense records:** one row per date, city and category. Sort by clicking a column heading, search by date, city, group or category, and page through 25 rows at a time. **Download CSV** saves every row that matches the filters and the search, in the current sort order.
 
 ### Map tab
 
-One city at a time. **City** lists the toggled cities and starts on the first one. The map uses the shared crime group and date filters, rounded out to whole months, because the map files are monthly.
+One panel per toggled city, side by side in the order Los Angeles, San Diego, San Francisco (stacked at 900px wide or less). There is no City or Map shows control on this tab: the filter bar's **Cities** toggles pick the panels and its **Measure** shades every panel, the same setting Trends and Compare use. In this combined row, one shared legend and one color scale (quantile classes pooled across every visible panel) sit above the panels, so a shade means the same count or rate in every panel of the row. With "Offense count" selected and two or more panels showing, a note points out that counts aren't comparable across panels (an LAPD area is a much bigger unit than a ZIP). The map uses the shared date filter, rounded out to whole months, because the map files are monthly.
 
-- **Map shows** switches between the offense count and offenses per 100,000 residents, for every city. Colors use quantile classes, so each shade covers about the same number of ZIPs or areas, and the legend lists each class's range.
-- **San Diego and San Francisco:** a ZIP map. Hover a ZIP to see its offenses and its population, median household income, median home value and poverty rate. ZIP counts are kept by crime group only, so picking a category shows its whole group on the ZIP map.
-- **Los Angeles:** LAPD publishes locations by area only, so the map shades LAPD's 21 areas. Area counts are kept by category, so the shading follows the category filter. Hover an area to see its bureau, offenses, rate and census values. The census values are labelled "Estimated from ZIPs". The export estimates them by overlaying the ZIP polygons on each area: a ZIP counts in proportion to the share of its area inside the LAPD area, as if its residents were spread evenly. Rates use the estimated area population. Downtown's Central area has few residents, so its rate is far above the others.
+- **San Diego and San Francisco:** a ZIP map, shaded by category like every other tab. Hover a ZIP to see its offenses and its population, median household income, median home value and poverty rate.
+- **Los Angeles:** LAPD publishes locations by area only, so the map shades LAPD's 21 areas, by category. Hover an area to see its bureau, offenses, rate and census values. The census values are labelled "Estimated from ZIPs". The export estimates them by overlaying the ZIP polygons on each area: a ZIP counts in proportion to the share of its area inside the LAPD area, as if its residents were spread evenly. Downtown's Central area has few residents, so its rate is far above the others.
 - **San Francisco districts:** dashed outlines show the current SFPD districts.
+- Each panel keeps its own zoom and pan. A filter change only re-shades a panel; it refits to the city's box only the first time a panel appears or when the number of visible panels changes.
+- **Per-crime rows:** a toggle that starts off and leaves the combined row above unchanged. When on, each picked crime gets a row of its own below it: a whole group is one row and a category picked on its own is another, so All would be five. Each row is titled for its crime and shows the toggled cities in the same order as the combined row, with its own legend and quantile classes pooled across that row's panels, so a shade means the same value across a row but not across rows or with the combined row. In count mode the combined row's caveat still applies: an LAPD area is a much larger unit than a ZIP. Rows take their own hues in turn (purple, green, amber), none of them the combined row's blue. Tooltips in a row show that crime's count, or its rate in rate mode. The toggle is disabled and shows unpressed with more than three crimes, and the note says so; the choice returns once the selection fits again. A row hidden by the toggle or a selection change is kept, not destroyed, so its panels keep their zoom; panels refit as in the combined row.
+
+### Trends tab
+
+Offenses over time, with a line for each selected city and each picked crime. The picked crimes are counted as items: a whole crime group is one item, and a category picked from a partly picked group is another, so All is five items.
+
+- **Plot type:** how the lines are arranged. Every panel has its own y-axis scale, so a rare crime isn't flattened beside a common one.
+  - **Per city** (the start): one panel per city, one line per item, in its group's hue. A group item is drawn in its group color and a category item in a shade of it. Where a group color is too pale to see as a line, such as Violent and Property in the light theme, its lines are darkened just enough to reach 3:1 against the plot, and every shade keeps at least that.
+  - **Per crime:** one panel per item, one line per city in the city colors.
+  - **Combined:** one plot. The color is the city and the dash pattern is the item, in item order (solid, dotted, dashed, long dash, dash-dot, long dash-dot).
+- **Include sum:** adds a thicker solid line per city, in the city color, for the whole selection. It starts off. It works in Per city and Combined, even with one item. Every total is drawn beneath every city's crime lines, so with one item the crime's line stays visible on top of the matching total. It is unavailable in Per crime, where the total would dwarf each crime.
+- With more than six items the chart shows one summed line per city and the Plot type pills are disabled, still showing the chosen type; the note asks for six or fewer crimes. A whole group counts as one. The chosen type returns once the selection fits again.
+- Hover lists every line under the cursor with its city and crime, or "Total" for a summed line, so it works as the legend. City labels at the line ends appear only when the city alone identifies a line: one item without the sum, or the summed lines alone. A single city or crime panel keeps its heading.
+- **Period:** day, week (Monday to Sunday) or month. Weeks and months that aren't fully inside the date range or a city's data are left out, so a partial last month doesn't look like a drop. Monthly points always have markers; a daily or weekly line with a single point, such as a one-week range, gets a marker so it stays visible. A total's marker is larger, so it still shows under a crime marker on the same point. When the chart has only one period, the date axis spans a few days around it and its one tick names the period, such as "Week of Jan 6, 2025".
+- **Rolling average:** none, 7-day or 28-day, for the Day period. Each point is the mean of that day and the days before it. The average looks back before the start date when the data allows. A window with no offenses is exactly 0, so indexing reports it rather than scaling by a rounding remainder.
+- **Index to 100 at the start:** scales each line so its first period shown is 100. Use it to compare change rather than size. A line whose first period has no offenses can't be indexed, and the note names it. When nothing is left to draw, the chart says why: every line starts at zero, or some cities have no days in the range and the other lines start at zero.
+- Period, Rolling average and Index apply to every line. Drag the handles of the bar under the chart to zoom into a stretch of time.
 
 ### Things to know on every tab
 
@@ -100,6 +143,68 @@ One city at a time. **City** lists the toggled cities and starts on the first on
 - The map only draws ZIPs whose polygon overlaps the city's box. The export tags each polygon with that city (`CITY_BOUNDS` in `backend/pipeline/crime_pipeline/export.py`). Some San Diego reports carry addresses far outside the city, and drawing them would skew the colors. Those offenses still count in the header total and the trend.
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
+
+## Home page
+
+`index.html` is the site's front door. It shows one finding each from three tabs, and one from the census data, worked out by `home.js` from the same `data/` files when the page loads, so they stay current after a data refresh:
+
+| Card | Finding | Links to |
+|---|---|---|
+| Compare | Offenses per 100,000 residents in each city, highest first | `dashboard.html#compare` |
+| Statistics | Each city's median offenses a day, with its busiest day | `dashboard.html#statistics` |
+| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 1,000 residents, and the crime group whose share differs most | `dashboard.html#map` |
+| Map + Census | Offenses per 1,000 residents in each city's highest-poverty quarter of areas against its lowest, pooled over each quarter's residents. Areas under 1,000 residents are left out | `dashboard.html#map` |
+
+Every finding uses Violent, Property and Vehicle crimes over the dates all three cities cover. Society and Other crimes are left out because Los Angeles undercounts them. The headlines of the census cards are worked out too, so they change if the data stops agreeing with them.
+
+The census comparisons read `data/area_profiles.json`. A city's figures combine its own areas: ZIP codes with its postal name (San Diego also counts La Jolla and San Ysidro, its neighborhoods with their own post offices) and Los Angeles's 21 LAPD areas. The neighboring towns on San Diego's map, such as Chula Vista, are left out, since San Diego police don't patrol them. ZIP codes show an area name beside them, such as "ZIP 92101 · Downtown": a neighborhood inside the city, or the town's name elsewhere on the map. A city's median income is the mean of its areas' medians, weighted by residents. Offenses per resident run high in downtowns, where many people work or visit but few live. The page says the figures describe and don't show causes.
+
+The page loads only the seven data files it needs, and no charting or map libraries. It shares `styles.css` with the dashboard and opens in dark mode with its own toggle.
+
+## About page
+
+`about.html` is a static page, linked from the home page and dashboard headers, that presents the project as a research showcase. It has seven sections: introduction (with the hero and four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. In the methodology diagram, each source's links share one line down the open space below it and branch into their steps, links that skip a pipeline step loop beside the column, every line ends in an arrowhead, and a legend explains the step colors. On narrow screens, where the steps stack, lines run down the right side instead. Body text widens with the window, up to about 100 characters a line, and the dataset cards and limitations sit two per row wherever the section is wide enough. It shares `styles.css` and the fonts with the dashboard, adds `about.css`, and loads no charting or map libraries. It opens in dark mode with its own toggle.
+
+In the methodology diagram, choosing a step fills one details panel below the diagram. Choosing it with the keyboard (Enter or Space) moves focus to the panel, and the panel's "Back to …" button returns focus to the step. Tapping or clicking a step scrolls the panel into view when it is off screen, as it is for early steps on a phone.
+
+The page reads only two data files: `data/metadata.json` for the coverage dates in the statistics, and `data/lapd_divisions.geojson` for the faint outline map behind the hero. If `metadata.json` is missing or unusable, the Coverage figure stays and reads "Not available". If `lapd_divisions.geojson` is missing or unusable, the hero shows no outline. Either way the browser console gets a warning and the rest of the page still renders.
+
+### Editing the content
+
+Everything the page says lives in `about-content.js`, a plain JavaScript module exporting one object. `about.js` only lays it out, so change the text there, not in `about.html`:
+
+| Field | What it holds |
+|---|---|
+| `project` | The browser tab title (`pageTitle`), the hero's eyebrow, title, subtitle and description, and the group name |
+| `COMPARABLE_OFFENSES`, `stats` | The per-city comparable offense counts and their sum, the four statistic labels (`figures`) and the note on how the counts were processed. Update the counts after each `crime-pipeline export` from the "out of N" totals in `data/compatibility_report.md`; a test fails when they differ |
+| `narratives` | Introduction, motivation, objectives, research questions, methodology overview and acknowledgments, as lists of paragraphs or items |
+| `methodology` | The diagram's `steps` (id, kind, title, short, description, technologies, inputs, outputs, limitations) and the `links` between them. Rows follow the links: a step sits below its deepest input |
+| `datasets` | One card each, grouped as `original`, `reference` or `project`. Only the fields present are shown |
+| `limitations` | Five categories, each with drafted prose and the documented items behind it, with the file that records each |
+| `personnel` | One card per member: name, program, primary role, secondary responsibilities (shown as pills), biography, contributions, photo and links. `sharedResponsibilities` lists what the whole team shares |
+| `affiliation` | Institution, course, semester, instructor, project type, and the optional course website, report and video links |
+
+Optional fields may be omitted or set to `null`; blank optional text counts as omitted. Every link must be an absolute `https://` address. On load, `about.js` checks the content and reports problems to the browser console:
+
+- **An invalid single value is omitted.** This covers optional text that is not text, a dataset `records` count that is not a whole number of zero or more, a limitation `icon` that is not one of `quality`, `reporting`, `statistics`, `spatial` or `ethics`, and a dataset `url` or `profileImage` that is not `https://`. Only that value is dropped. Its card or limitation stays, with every valid field; a member without a valid photo shows the initials badge.
+- **A malformed item in a list is filtered out.** A blank text item, a social link whose address is not `https://`, or a documented item without its source is dropped, and the rest of the list stays. A list field that is not a list at all shows as empty.
+- **A missing required field removes a list entry.** A dataset, step, member or limitation without its required fields is left out whole, as are entries with a duplicate id, methodology links to unknown steps, and any methodology link that would lead back to its own source through the links before it (a loop would leave the diagram's rows without an order). A limitation also goes when none of its prose or documented items survive. The single `project`, `stats` and `affiliation` objects are never removed: a missing required field there, such as the instructor, is left blank and their other fields still show.
+
+In every case the rest of the page renders.
+
+### The ` -AI` marker
+
+Prose that was drafted by an AI assistant ends with a literal ` -AI`, and the page shows it exactly as written. That marks every draft the team still needs to review. To approve a passage, edit it as needed and delete the suffix; nothing else on the page changes. Factual reference text (dataset fields, methodology step details, documented limitation items, course details) carries no suffix. A test checks that the marker only ever ends a drafted string and never appears on factual text, so removing markers needs no test changes.
+
+### What the team still needs to supply
+
+- **Draft text:** every string ending ` -AI` is a draft to review, edit, and then strip of the suffix.
+- **Personnel:** real names, programs, final primary roles, biographies, contributions, photos (`profileImage`, an `https://` address) and links (`socialLinks`), with each member's approval for any contact details. The cards currently show Member 1 to Member 4 with role-based drafts.
+- **ZIP neighborhood names:** check `backend/pipeline/crime_pipeline/lookups/zip_names.csv`, drafted by an AI assistant. The site shows each name beside its ZIP code, on the home page and in the Map tab's hover boxes. Rerun `crime-pipeline export` after editing it.
+- **ZIP polygons:** confirm the source of `ca_zip_codes.geojson`. It is marked as likely the CA Zip Code Boundaries dataset, unverified, from matching field names.
+- **ZIP socioeconomic data:** confirm the source, tables and vintage of `ca_socioeconomic_2018_present.csv`. It is marked as likely American Community Survey 5-year estimates by ZCTA, unverified.
+- **Hero statistics:** after the next `crime-pipeline export`, update `COMPARABLE_OFFENSES` and `stats.total` from the new compatibility report.
+- **Optional links:** the course website, project report and project video addresses in `affiliation`.
 
 ## Sources
 
@@ -115,10 +220,11 @@ What the page and its `data/` files come from. Publishers, links and dates are i
 | Census Bureau Vintage 2025 city population estimates (`sub-est2025_6.csv`) | Per-100,000 rates on the Trends and Compare tabs (`data/city_population.json`) |
 | LAPD Crime Data from 2020 to Present (data.lacity.org) | LAPD area center points in `data/lapd_areas.json`; the page doesn't read this file |
 | City of Los Angeles LAPD map service, reporting districts | LAPD area shapes on the LA map (`data/lapd_divisions.geojson`) |
-| `ca_zip_codes.geojson` (source to be confirmed) | ZIP shapes on the SD and SF maps, and the overlay behind the LA area estimates |
-| `ca_socioeconomic_2018_present.csv` (source to be confirmed) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
+| `ca_zip_codes.geojson` (likely the CA Zip Code Boundaries dataset on data.ca.gov; unverified) | ZIP shapes on the SD and SF maps, and the overlay behind the LA area estimates |
+| `ca_socioeconomic_2018_present.csv` (likely Census American Community Survey 5-year estimates by ZCTA; unverified) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
 | Leaflet 1.9.4 (unpkg CDN) | The Map tab |
 | Plotly.js 3.1.0 (Plotly CDN) | Trends and Compare charts |
+| Google Fonts: Bebas Neue, Barlow Condensed, JetBrains Mono, Source Sans 3 | Page and chart fonts |
 | Esri World Light Gray and World Dark Gray Canvas basemaps | Base map tiles for light and dark mode |
 
 ## Refreshing the data

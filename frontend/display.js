@@ -2,13 +2,22 @@
 
 // One color per city on every chart: the first three categorical palette slots,
 // stepped separately for the light and dark surfaces. Crime groups take the next five
-// slots, so a group never shares a color with a city. groupInk is the label color
-// inside a group's fill where white doesn't read (on the yellow slot).
+// slots, so a group never shares a color with a city. Categories take shades of their
+// group's color, mixed toward white or black by up to the shade fractions: the dark
+// surface allows less darkening, because dark shades vanish into it. Trends lines take
+// shades that move only away from the surface (`line.toward`), up to `line.spread` further.
+// The Day of week grid runs from `weekdayScale.low` through the surface to `weekdayScale.high`;
+// its endpoints keep the cell values in `weekdayScale.ink` at 4.5:1 or more along the whole scale.
+// Per-crime map rows take the `mapRows` hues in turn: purple, green and amber, none of them the
+// combined row's blue, each stepped into a light-to-dark ramp by mapRowRamp.
 export const THEMES = {
   light: {
     cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#1baf7a' },
     groups: { Violent: '#eda100', Property: '#e87ba4', Vehicle: '#008300', Society: '#6250d6', Other: '#e34948' },
-    groupInk: { Violent: '#0b0b0b' },
+    shade: { lighten: 0.55, darken: 0.45 },
+    line: { toward: '#000000', spread: 0.55 },
+    weekdayScale: { low: '#6fada8', high: '#d2986b', ink: '#0b0b0b' },
+    mapRows: ['#7c3aed', '#15803d', '#b45309'],
     surface: '#ffffff',
     text: '#374151',
     grid: '#e5e7eb',
@@ -18,7 +27,10 @@ export const THEMES = {
   dark: {
     cities: { LA: '#3987e5', SD: '#d95926', SF: '#199e70' },
     groups: { Violent: '#c98500', Property: '#d55181', Vehicle: '#008300', Society: '#9085e9', Other: '#e66767' },
-    groupInk: {},
+    shade: { lighten: 0.6, darken: 0.25 },
+    line: { toward: '#ffffff', spread: 0.6 },
+    weekdayScale: { low: '#0f766e', high: '#b45309', ink: '#ffffff' },
+    mapRows: ['#8b5cf6', '#22a35a', '#d97706'],
     surface: '#111827',
     text: '#e5e7eb',
     grid: '#374151',
@@ -48,14 +60,128 @@ export function themeColors() {
   return THEMES[currentTheme()];
 }
 
-/** Layout settings shared by every Plotly chart: transparent background and theme text. */
+function hexToRgb(hex) {
+  return [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
+}
+
+/** The color `fraction` of the way from hex color `from` to hex color `to`. */
+function mixHex(from, to, fraction) {
+  const channels = hexToRgb(from).map((value, i) => Math.round(value + (hexToRgb(to)[i] - value) * fraction));
+  return `#${channels.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * The shade of the group's color for the category at `index` of the group's `count` categories.
+ * Shades step evenly from lightest to darkest, so the categories of one group all differ.
+ */
+export function categoryShade(group, index, count) {
+  const theme = themeColors();
+  const base = theme.groups[group];
+  // -1 is the lightest shade, +1 the darkest; a lone category sits a little lighter than its group.
+  const position = count > 1 ? -1 + (2 * index) / (count - 1) : -0.5;
+  if (position < 0) return mixHex(base, '#ffffff', -position * theme.shade.lighten);
+  return mixHex(base, '#000000', position * theme.shade.darken);
+}
+
+/** A selection item's color: the group color for a whole group, a shade of it for one category. */
+export function itemColor(data, item) {
+  if (item.kind === 'group') return themeColors().groups[item.group];
+  const siblings = data.categories.filter((entry) => entry.group === item.group).map((entry) => entry.category);
+  return categoryShade(item.group, siblings.indexOf(item.name), siblings.length);
+}
+
+const DARK_INK = '#0b0b0b';
+const LIGHT_INK = '#ffffff';
+// Trends lines need this contrast against the plot surface to be seen (WCAG non-text contrast).
+const LINE_CONTRAST = 3;
+
+/** WCAG relative luminance of a hex color, from 0 for black to 1 for white. */
+function relativeLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two hex colors, from 1 to 21. */
+function contrastRatio(first, second) {
+  const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** Near-black or white label ink, whichever has the higher contrast against a fill of this hex color. */
+export function inkFor(hex) {
+  return contrastRatio(DARK_INK, hex) >= contrastRatio(LIGHT_INK, hex) ? DARK_INK : LIGHT_INK;
+}
+
+/**
+ * The group's color moved away from the surface (toward black on light, white on dark) just far
+ * enough for a line to reach LINE_CONTRAST against it; unchanged when it already does.
+ */
+function lineAnchor(group) {
+  const theme = themeColors();
+  const base = theme.groups[group];
+  for (let step = 0; step <= 50; step += 1) {
+    const color = mixHex(base, theme.line.toward, step / 50);
+    if (contrastRatio(color, theme.surface) >= LINE_CONTRAST) return color;
+  }
+  return theme.line.toward;
+}
+
+/**
+ * A Trends line color for the category at `index` of the group's `count` categories, or for the
+ * whole group with no index. Lines start at the group's anchor color and step further from the
+ * surface, so every line keeps the group's hue, reaches LINE_CONTRAST, and differs within the group.
+ * Crime mix fills use categoryShade instead, because a filled segment needs no surface contrast.
+ */
+export function lineShade(group, index = 0, count = 1) {
+  const theme = themeColors();
+  const anchor = lineAnchor(group);
+  const position = count > 1 ? index / (count - 1) : 0;
+  return mixHex(anchor, theme.line.toward, position * theme.line.spread);
+}
+
+const RAMP_STEPS = 7;
+
+/** Light (few) to dark (many): RAMP_STEPS shades of `base`, from 80% toward white to 40% toward black. */
+export function sequentialRamp(base) {
+  return Array.from({ length: RAMP_STEPS }, (_, i) => {
+    const position = i / (RAMP_STEPS - 1);
+    if (position < 0.5) return mixHex(base, '#ffffff', (0.5 - position) * 2 * 0.8);
+    return mixHex(base, '#000000', (position - 0.5) * 2 * 0.4);
+  });
+}
+
+/** The color ramp for the per-crime map row at `index`, in that row's own hue for the theme. */
+export function mapRowRamp(index) {
+  return sequentialRamp(themeColors().mapRows[index]);
+}
+
+/** A selection item's Trends line color: the group's line color, or the category's line shade of it. */
+export function itemLineColor(data, item) {
+  if (item.kind === 'group') return lineShade(item.group);
+  const siblings = data.categories.filter((entry) => entry.group === item.group).map((entry) => entry.category);
+  return lineShade(item.group, siblings.indexOf(item.name), siblings.length);
+}
+
+/** Layout settings shared by every Plotly chart: transparent background, theme text and the page's --font-body. */
 export function baseLayout() {
   const theme = themeColors();
+  const bodyFont = window.getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim();
   return {
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { color: theme.text },
+    font: { family: bodyFont || undefined, color: theme.text },
   };
+}
+
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** Escapes a value for use in innerHTML or tooltip HTML; null/undefined become ''. */
+export function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
 export function formatNumber(value, digits = 0) {
@@ -64,6 +190,12 @@ export function formatNumber(value, digits = 0) {
 
 export function formatRate(value) {
   return formatNumber(value, value < 1 ? 2 : 1);
+}
+
+/** 'Society and Other' or 'Violent, Society and Other' from a list of names. */
+export function joinNames(names) {
+  if (names.length <= 2) return names.join(' and ');
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
 /** 'Jan 5, 2025' from '2025-01-05'. */

@@ -8,9 +8,9 @@ import { FRONTEND } from './paths.js';
 
 let loads = 0;
 
-/** A fresh copy of index.html as the global page, so each test starts clean. */
-export function loadPage() {
-  const { window } = new JSDOM(readFileSync(join(FRONTEND, 'index.html'), 'utf8'));
+/** A fresh copy of a frontend page (dashboard.html by default) as the global page, so each test starts clean. */
+export function loadPage(file = 'dashboard.html') {
+  const { window } = new JSDOM(readFileSync(join(FRONTEND, file), 'utf8'), { url: `http://localhost/${file}` });
   globalThis.window = window;
   globalThis.document = window.document;
   return { window, document: window.document };
@@ -32,6 +32,11 @@ export function labelsIn(document, id) {
 
 export function pressedIn(document, id) {
   return pillsIn(document, id).filter((pill) => pill.getAttribute('aria-pressed') === 'true').map((pill) => pill.textContent);
+}
+
+/** Labels of the half-pressed pills: multi-select groups with only some categories picked. */
+export function mixedIn(document, id) {
+  return pillsIn(document, id).filter((pill) => pill.getAttribute('aria-pressed') === 'mixed').map((pill) => pill.textContent);
 }
 
 export function clickPill(document, id, label) {

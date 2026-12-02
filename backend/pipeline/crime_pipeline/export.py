@@ -3,7 +3,7 @@
 `crime-pipeline export` reads crime.db, the ZIP files and the SF and LA boundary files in
 the data folder, and writes small pre-aggregated files to Paths.export_dir (frontend/data/):
 
-    zip_monthly.json          offenses per city, month, ZIP and crime group
+    zip_monthly.json          offenses per city, month, ZIP and crime category
     division_monthly.json     offenses per city, month, police division and crime category
     daily_counts.json         offenses per city, day and crime category
     hourly_counts.json        offenses per city, hour of day and crime group (LA and SF; SD has no time)
@@ -13,10 +13,13 @@ the data folder, and writes small pre-aggregated files to Paths.export_dir (fron
     metadata.json             build dates, shared window, each city's date range and map box
     socioeconomic.csv         rows of the ZIP socioeconomic CSV for ZIPs in the SD or SF data
     zip_codes.geojson         statewide ZIP polygons for ZIPs in the SD or SF data, each tagged
-                              with the city whose map box it overlaps (properties.city)
+                              with the city whose map box it overlaps (properties.city) and an
+                              area name (properties.name)
     sfpd_districts.geojson    current SFPD districts, copied unchanged
     lapd_divisions.geojson    LAPD's 21 areas, simplified for the web
     lapd_area_socioeconomic.json  census estimates per LAPD area, from the ZIPs that overlap it
+    area_profiles.json        census figures and square miles of each city's own ZIPs (SD, SF) and
+                              LAPD areas (LA), for the home page's comparisons
     compatibility_report.md   how the crime data's ZIPs and divisions join to the files above
 
 Counts cover comparable offenses only: the three default filters in DATA_CONTRACT.md.
@@ -49,6 +52,11 @@ SOCIOECONOMIC_VALUES = ["Total_Population", "Median_Household_Income", "Median_H
 
 CITY_CODES = {name: code for code, (name, *_) in CITY_INFO.items()}
 
+# A mapped ZIP counts as part of its city when its postal name is one of these. La Jolla and San Ysidro
+# are San Diego neighborhoods with their own post offices; the other SD map ZIPs are neighboring towns.
+CITY_POSTAL_NAMES = {"SD": {"San Diego", "La Jolla", "San Ysidro"}, "SF": {"San Francisco"}}
+MILES_PER_DEGREE = 69.09  # of latitude, and of longitude at the equator
+
 # [[south, west], [north, east]] around each city: the area the website's map shows.
 # ZIP polygons overlapping a city's box are drawn on its map; the rest are out-of-area addresses.
 CITY_BOUNDS = {
@@ -69,11 +77,11 @@ DEFAULT_FILTERS = """
 
 # daily_counts has no zip column, so ZIP counts come from offenses with the same filters.
 ZIP_MONTHLY = f"""
-SELECT city, substr(occurred_date, 1, 7) AS month, zip, crime_group AS "group", COUNT(*) AS count
+SELECT city, substr(occurred_date, 1, 7) AS month, zip, crime_category AS category, COUNT(*) AS count
 FROM offenses
 WHERE {DEFAULT_FILTERS}
-GROUP BY city, month, zip, crime_group
-ORDER BY city, month, zip, crime_group
+GROUP BY city, month, zip, crime_category
+ORDER BY city, month, zip, crime_category
 """
 
 DIVISION_MONTHLY = f"""
@@ -170,6 +178,18 @@ def tag_map_city(features):
         city = next((code for code, box in boxes.items() if polygon.intersects(box)), None)
         tagged.append({**feature, "properties": {**feature["properties"], "city": city}})
     return tagged
+
+
+def name_zips(features):
+    """Copies of the ZIP features with properties.name: the neighborhood name from lookups/zip_names.csv,
+    else the postal name (PO_NAME), else None."""
+    names = dict(lookups.read("zip_names")[["zip", "name"]].itertuples(index=False))
+    named = []
+    for feature in features:
+        properties = feature["properties"]
+        name = names.get(properties["ZIP_CODE"], properties.get("PO_NAME"))
+        named.append({**feature, "properties": {**properties, "name": name}})
+    return named
 
 
 def zcta_polygons(zcta, zips):
@@ -270,6 +290,50 @@ def area_socioeconomic(divisions, zip_features, socio):
         estimates.append({"area_number": properties["area_number"], "area_name": properties["area_name"],
                           **area_estimate(contributions)})
     return estimates
+
+
+def square_miles(geometry):
+    """Area of a GeoJSON polygon in square miles, with longitude scaled by the cosine of its middle latitude.
+
+    Within a fraction of a percent for areas the size of a ZIP code or police area.
+    """
+    polygon = shapely.geometry.shape(geometry)
+    scale = np.array([MILES_PER_DEGREE * np.cos(np.radians(polygon.centroid.y)), MILES_PER_DEGREE])
+    return float(shapely.transform(polygon, lambda coordinates: coordinates * scale).area)
+
+
+def area_profiles(zip_features, socio, divisions, area_estimates):
+    """Census figures and size of every area inside a city that its map shades.
+
+    zip_features: the exported ZIP polygons, tagged with properties.city
+    socio: the socioeconomic table as read from the CSV; each ZIP's latest year is used
+    divisions: LAPD division features with properties.area_name
+    area_estimates: area_socioeconomic's rows for those divisions
+
+    Returns one row per area: {city, area, name, the fields of area_estimate, square_miles}. SD and SF
+    rows are ZIPs with a census row whose postal name is the city's (CITY_POSTAL_NAMES); SF's ZIPs
+    filled from the Census ZCTA file have no postal name and count too. A ZIP's name is its
+    properties.name (see name_zips), or None. LA rows are its LAPD areas, named by area_name.
+    square_miles is rounded to 0.01.
+    """
+    latest = latest_socioeconomic(socio)
+    profiles = []
+    for feature in zip_features:
+        properties = feature["properties"]
+        city, zip_code, postal_name = properties.get("city"), properties["ZIP_CODE"], properties.get("PO_NAME")
+        in_city = postal_name in CITY_POSTAL_NAMES.get(city, ()) or (postal_name is None and city == "SF")
+        if not in_city or zip_code not in latest.index:
+            continue
+        census = area_estimate(latest.loc[[zip_code]].assign(share=1.0))
+        profiles.append({"city": city, "area": zip_code, "name": properties.get("name"), **census,
+                         "square_miles": round(square_miles(feature["geometry"]), 2)})
+
+    shapes = {division["properties"]["area_name"]: division["geometry"] for division in divisions}
+    for estimate in area_estimates:
+        census = {key: value for key, value in estimate.items() if key not in ("area_number", "area_name")}
+        profiles.append({"city": "LA", "area": estimate["area_name"], "name": estimate["area_name"], **census,
+                         "square_miles": round(square_miles(shapes[estimate["area_name"]]), 2)})
+    return profiles
 
 
 def population_comparison(estimates, populations):
@@ -400,7 +464,7 @@ def run(paths):
     sf_zips = {row["zip"] for row in geography if row["city"] == "SF" and row["zip"]}
     zcta = json.loads((geo.sf_boundary_dir(paths) / geo.SF_ZCTA_FILE).read_text())
     filled = zcta_polygons(zcta, sf_zips - statewide_zips)
-    zip_polygons["features"] = tag_map_city(zip_polygons["features"] + filled)
+    zip_polygons["features"] = name_zips(tag_map_city(zip_polygons["features"] + filled))
     write_json(out / "zip_codes.geojson", zip_polygons)
 
     districts_file = geo.sf_boundary_dir(paths) / CURRENT_SF_DISTRICTS
@@ -413,6 +477,7 @@ def run(paths):
                {"type": "FeatureCollection", "features": simplify_features(divisions, LA_SIMPLIFY_TOLERANCE)})
     area_estimates = area_socioeconomic(divisions, statewide["features"], socio)
     write_json(out / "lapd_area_socioeconomic.json", area_estimates)
+    write_json(out / "area_profiles.json", area_profiles(zip_polygons["features"], socio, divisions, area_estimates))
     population_note = population_comparison(area_estimates, city_populations())
 
     division_boundaries = {

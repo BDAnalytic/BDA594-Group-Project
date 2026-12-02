@@ -1,151 +1,73 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>California City Crime Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
 </head>
 <body>
   <main class="dashboard-container">
-    <section class="header-card">
+    <section class="header-card home-hero">
       <div class="header-text">
         <div class="eyebrow">California Crime Dashboard</div>
         <h1>Los Angeles, San Diego and San Francisco compared</h1>
-        <div id="dashboardMeta" class="meta"></div>
+        <p class="meta home-intro">Each city publishes its crime reports in its own format. This dashboard puts them on one shared scale, so the three cities can be compared side by side.</p>
+        <nav class="home-actions" aria-label="Pages">
+          <a class="home-cta" href="dashboard.html">Open the dashboard</a>
+          <a class="home-cta secondary" href="about.html">About us</a>
+        </nav>
       </div>
-      <button id="themeToggle" class="theme-toggle secondary" type="button" aria-pressed="false">
-        <span id="themeToggleText">Dark mode</span>
-      </button>
+      <div class="header-actions">
+        <button id="themeToggle" class="theme-toggle secondary" type="button" title="Switch to light mode">
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="themeToggleText" class="visually-hidden">Light mode</span>
+        </button>
+      </div>
     </section>
 
-    <section class="filter-bar" aria-label="Filters">
-      <div class="filter-row">
-        <div class="filter-field">
-          <span class="field-label" id="citiesLabel">Cities</span>
-          <div id="cityToggles" class="pill-group" role="group" aria-labelledby="citiesLabel"></div>
-        </div>
-        <div class="filter-field">
-          <span class="field-label" id="measureLabel">Measure</span>
-          <div id="measurePills" class="pill-group segmented" role="group" aria-labelledby="measureLabel"></div>
-        </div>
-      </div>
-      <div class="filter-row">
-        <div class="filter-field">
-          <span class="field-label" id="datesLabel">Dates</span>
-          <div id="rangePills" class="pill-group" role="group" aria-labelledby="datesLabel"></div>
-        </div>
-        <div class="filter-field date-range">
-          <label>From <input id="startDate" type="date"></label>
-          <label>To <input id="endDate" type="date"></label>
-        </div>
-      </div>
-      <div class="filter-row">
-        <div class="filter-field">
-          <span class="field-label" id="groupLabel">Crime group</span>
-          <div id="groupPills" class="pill-group" role="group" aria-labelledby="groupLabel"></div>
-        </div>
-      </div>
-      <div class="filter-row">
-        <div class="filter-field">
-          <span class="field-label" id="categoryLabel">Category</span>
-          <div id="categoryPills" class="pill-group" role="group" aria-labelledby="categoryLabel"></div>
-        </div>
-      </div>
-      <p id="filterNote" class="filter-note" hidden></p>
-    </section>
+    <div class="home-findings">
+      <section class="section-card finding-card" aria-labelledby="compareTitle">
+        <div class="finding-kicker">Compare</div>
+        <h2 id="compareTitle">Which city has the highest crime rate?</h2>
+        <p id="compareAnswer" class="finding-answer"></p>
+        <ul id="compareCities" class="finding-cities"></ul>
+        <a class="finding-link" href="dashboard.html#compare">Open Compare</a>
+      </section>
 
-    <div id="tabBar" class="dashboard-tabs tab-bar" role="tablist" aria-label="Dashboards">
-      <button class="dashboard-tab active" type="button" role="tab" data-tab="trends" aria-selected="true" aria-controls="trendsPanel">Trends</button>
-      <button class="dashboard-tab" type="button" role="tab" data-tab="compare" aria-selected="false" aria-controls="comparePanel">Compare</button>
-      <button class="dashboard-tab" type="button" role="tab" data-tab="correlation" aria-selected="false" aria-controls="correlationPanel">Correlation</button>
-      <button class="dashboard-tab" type="button" role="tab" data-tab="map" aria-selected="false" aria-controls="mapPanel">Map</button>
+      <section class="section-card finding-card" aria-labelledby="statisticsTitle">
+        <div class="finding-kicker">Statistics</div>
+        <h2 id="statisticsTitle">What does a typical day look like?</h2>
+        <p id="statisticsAnswer" class="finding-answer"></p>
+        <ul id="statisticsCities" class="finding-cities"></ul>
+        <a class="finding-link" href="dashboard.html#statistics">Open Statistics</a>
+      </section>
+
+      <section class="section-card finding-card finding-card-wide" aria-labelledby="mapTitle">
+        <div class="finding-kicker">Map + Census</div>
+        <h2 id="mapTitle">Where are offenses concentrated?</h2>
+        <p id="mapAnswer" class="finding-answer"></p>
+        <ul id="mapCities" class="finding-cities"></ul>
+        <a class="finding-link" href="dashboard.html#map">Open the Map</a>
+      </section>
+
+      <section class="section-card finding-card finding-card-wide" aria-labelledby="povertyTitle">
+        <div class="finding-kicker">Map + Census</div>
+        <h2 id="povertyTitle">How do offense rates differ with poverty?</h2>
+        <p id="povertyAnswer" class="finding-answer"></p>
+        <ul id="povertyCities" class="finding-cities"></ul>
+        <a class="finding-link" href="dashboard.html#map">Open the Map</a>
+      </section>
     </div>
 
-    <section id="trendsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Trends">
-      <h2>Offenses over time</h2>
-      <div class="panel-controls">
-        <div class="filter-field">
-          <span class="field-label" id="trendLayoutLabel">Layout</span>
-          <div id="trendLayout" class="pill-group" role="group" aria-labelledby="trendLayoutLabel"></div>
-        </div>
-        <div class="filter-field">
-          <span class="field-label" id="trendGranularityLabel">Period</span>
-          <div id="trendGranularity" class="pill-group" role="group" aria-labelledby="trendGranularityLabel"></div>
-        </div>
-        <div class="filter-field">
-          <span class="field-label" id="trendRollingLabel">Rolling average</span>
-          <div id="trendRolling" class="pill-group" role="group" aria-labelledby="trendRollingLabel"></div>
-        </div>
-        <button id="trendIndexed" class="pill" type="button" aria-pressed="false">Index to 100 at the start</button>
-      </div>
-      <div id="trendChart" class="chart"></div>
-      <p id="trendNote" class="subtle chart-note"></p>
-    </section>
-
-    <section id="comparePanel" class="section-card tab-panel" role="tabpanel" aria-label="Compare" hidden>
-      <h2>Compare cities</h2>
-      <p class="subtle">How the selected cities differ in volume, crime mix and timing. Hover a bar or point for its value.</p>
-
-      <h3>Offenses by category</h3>
-      <div id="compareCategories" class="chart"></div>
-      <p id="compareCategoriesNote" class="subtle chart-note"></p>
-
-      <h3>Crime mix</h3>
-      <div id="compareMix" class="chart"></div>
-      <p id="compareMixNote" class="subtle chart-note"></p>
-
-      <div class="compare-grid">
-        <div>
-          <h3>Day of week</h3>
-          <div id="compareWeekdays" class="chart"></div>
-          <p id="compareWeekdaysNote" class="subtle chart-note"></p>
-        </div>
-        <div>
-          <h3>Hour of day</h3>
-          <div id="compareHours" class="chart"></div>
-          <p id="compareHoursNote" class="subtle chart-note"></p>
-        </div>
-      </div>
-    </section>
-
-    <section id="correlationPanel" class="section-card tab-panel" role="tabpanel" aria-label="Correlation" hidden>
-      <h2>Correlation</h2>
-      <p class="subtle">Reported crime per 100,000 residents against a socioeconomic factor, one chart per city, with a trend line and Spearman's rank correlation. Hover a point for its values.</p>
-      <div class="panel-controls">
-        <div class="filter-field">
-          <span class="field-label" id="correlationFactorLabel">Socioeconomic factor</span>
-          <div id="correlationFactor" class="pill-group segmented" role="group" aria-labelledby="correlationFactorLabel"></div>
-        </div>
-        <div class="filter-field">
-          <span class="field-label" id="correlationScaleLabel">Vertical scale</span>
-          <div id="correlationScale" class="pill-group segmented" role="group" aria-labelledby="correlationScaleLabel"></div>
-        </div>
-      </div>
-      <p id="correlationNote" class="subtle chart-note"></p>
-      <div id="correlationCharts" class="correlation-grid"></div>
-    </section>
-
-    <section id="mapPanel" class="section-card tab-panel" role="tabpanel" aria-label="Map" hidden>
-      <h2 id="mapTitle">Map</h2>
-      <div class="panel-controls">
-        <div class="filter-field">
-          <span class="field-label" id="mapCityLabel">City</span>
-          <div id="mapCity" class="pill-group" role="group" aria-labelledby="mapCityLabel"></div>
-        </div>
-        <div class="filter-field">
-          <span class="field-label" id="mapMeasureLabel">Map shows</span>
-          <div id="mapMeasure" class="pill-group segmented" role="group" aria-labelledby="mapMeasureLabel"></div>
-        </div>
-      </div>
-      <div id="mapNote" class="subtle"></div>
-      <div id="mapChart" class="chart map-chart"></div>
-    </section>
-
+    <p id="findingsScope" class="subtle"></p>
+    <p id="censusScope" class="subtle"></p>
     <div id="status" class="status">Loading data…</div>
   </main>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="home.js"></script>
 </body>
 </html>

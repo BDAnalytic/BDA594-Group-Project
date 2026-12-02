@@ -8,6 +8,7 @@ from importlib.resources import files
 from pathlib import Path
 
 import pandas as pd
+import pytest
 import shapely
 
 from crime_pipeline import export, load
@@ -59,12 +60,12 @@ def collection(features):
 def test_monthly_counts_apply_the_default_filters(tmp_path):
     db = build_database(tmp_path / "crime.db")
     assert export.query(db, export.ZIP_MONTHLY) == [
-        {"city": "LA", "month": "2025-01", "zip": None, "group": "Violent", "count": 1},
-        {"city": "SD", "month": "2025-01", "zip": "92101", "group": "Violent", "count": 2},
-        {"city": "SD", "month": "2025-02", "zip": "92101", "group": "Property", "count": 1},
-        {"city": "SF", "month": "2025-01", "zip": None, "group": "Property", "count": 1},
-        {"city": "SF", "month": "2025-01", "zip": "94110", "group": "Property", "count": 1},
-        {"city": "SF", "month": "2025-01", "zip": "94188", "group": "Property", "count": 1},
+        {"city": "LA", "month": "2025-01", "zip": None, "category": "Robbery", "count": 1},
+        {"city": "SD", "month": "2025-01", "zip": "92101", "category": "Robbery", "count": 2},
+        {"city": "SD", "month": "2025-02", "zip": "92101", "category": "Burglary", "count": 1},
+        {"city": "SF", "month": "2025-01", "zip": None, "category": "Theft", "count": 1},
+        {"city": "SF", "month": "2025-01", "zip": "94110", "category": "Theft", "count": 1},
+        {"city": "SF", "month": "2025-01", "zip": "94188", "category": "Theft", "count": 1},
     ]
     assert export.query(db, export.DIVISION_MONTHLY) == [
         {"city": "LA", "month": "2025-01", "division": "Central", "category": "Robbery", "count": 1},
@@ -72,6 +73,25 @@ def test_monthly_counts_apply_the_default_filters(tmp_path):
         {"city": "SD", "month": "2025-02", "division": "Central", "category": "Burglary", "count": 1},
         {"city": "SF", "month": "2025-01", "division": None, "category": "Theft", "count": 1},
         {"city": "SF", "month": "2025-01", "division": "Mission", "category": "Theft", "count": 2},
+    ]
+
+
+def test_monthly_counts_split_by_category_within_the_same_group(tmp_path):
+    db = build_database(tmp_path / "crime.db")
+    # Two categories, same group, same ZIP and month: expect two rows, not one.
+    db.executemany("""INSERT INTO offenses (city, county, county_fips, source_row_id, case_id, occurred_date,
+                      occurred_time, crime_category, crime_group, police_division, zip, is_crime,
+                      possible_duplicate)
+                      VALUES (?, 'County', '06000', ?, ?, '2025-03-01', NULL, ?, 'Violent', 'Central', '92101',
+                      1, 0)""", [
+        ("San Diego", "10", "10", "Robbery"),
+        ("San Diego", "11", "11", "Aggravated Assault"),
+    ])
+    db.commit()
+    rows = [row for row in export.query(db, export.ZIP_MONTHLY) if row["month"] == "2025-03"]
+    assert rows == [
+        {"city": "SD", "month": "2025-03", "zip": "92101", "category": "Aggravated Assault", "count": 1},
+        {"city": "SD", "month": "2025-03", "zip": "92101", "category": "Robbery", "count": 1},
     ]
 
 
@@ -149,6 +169,33 @@ def test_committed_daily_counts_match_the_zip_totals():
             city_totals[row["city"]] += row["count"]
         totals[name] = city_totals
     assert totals["daily_counts.json"] == totals["zip_monthly.json"]
+
+
+def test_committed_zip_rows_are_by_known_category():
+    bundle = Path(__file__).resolve().parents[2] / "frontend" / "data"
+    known = {row["category"] for row in json.loads((bundle / "crime_categories.json").read_text())}
+    rows = json.loads((bundle / "zip_monthly.json").read_text())
+    assert all(set(row) == {"city", "month", "zip", "category", "count"} for row in rows)
+    assert {row["category"] for row in rows} <= known
+
+
+def test_committed_area_profiles_name_every_zip_inside_a_city():
+    bundle = Path(__file__).resolve().parents[2] / "frontend" / "data"
+    profiles = json.loads((bundle / "area_profiles.json").read_text())
+    zip_rows = [row for row in profiles if row["city"] != "LA"]
+    assert zip_rows
+    assert all(row["name"] for row in zip_rows), [row["area"] for row in zip_rows if not row["name"]]
+    shapes = json.loads((bundle / "zip_codes.geojson").read_text())["features"]
+    assert all("name" in feature["properties"] for feature in shapes)
+
+
+def test_name_zips_prefers_the_neighborhood_then_the_postal_name():
+    features = [{"type": "Feature", "geometry": SQUARE, "properties": properties} for properties in [
+        {"ZIP_CODE": "92101", "PO_NAME": "San Diego"},
+        {"ZIP_CODE": "91910", "PO_NAME": "Chula Vista"},  # a neighboring town: no neighborhood name
+        {"ZIP_CODE": "99999"},
+    ]]
+    assert [feature["properties"]["name"] for feature in export.name_zips(features)] == ["Downtown", "Chula Vista", None]
 
 
 def test_compatibility_fails_only_for_unmatched_sf_geography():
@@ -251,6 +298,54 @@ def test_area_estimate_has_no_population_when_no_zip_has_one():
     assert estimate["below_poverty"] == 20
 
 
+def test_square_miles_shrinks_longitude_by_the_cosine_of_latitude():
+    degree = export.MILES_PER_DEGREE
+    assert export.square_miles(box_feature({}, 0, -0.5, 1, 0.5)["geometry"]) == pytest.approx(degree * degree)
+    # At 60 degrees north a degree of longitude is half as long, so the same box covers half the area.
+    assert export.square_miles(box_feature({}, 0, 59.5, 1, 60.5)["geometry"]) == pytest.approx(degree * degree / 2, rel=1e-3)
+
+
+def test_area_profiles_keep_each_citys_own_zips_and_every_lapd_area():
+    def zip_feature(zip_code, city, postal_name=None):
+        properties = {"ZIP_CODE": zip_code, "city": city}
+        if postal_name:
+            properties["PO_NAME"] = postal_name
+        return box_feature(properties, 0, -0.5, 1, 0.5)
+
+    zips = [
+        zip_feature("92101", "SD", "San Diego"),
+        zip_feature("92037", "SD", "La Jolla"),        # a San Diego neighborhood
+        zip_feature("91910", "SD", "Chula Vista"),     # a neighboring town on San Diego's map
+        zip_feature("92102", "SD", "San Diego"),       # no census row
+        zip_feature("94188", "SF"),                    # filled from the ZCTA file, so no postal name
+        zip_feature("94014", "SF", "Daly City"),
+    ]
+    socio = pd.DataFrame({
+        "Year": ["2024"] * 5,
+        "Zip_Code": ["92101", "92037", "91910", "94188", "94014"],
+        "Total_Population": ["1000", "2000", "3000", "4000", "5000"],
+        "Median_Household_Income": ["50000", "90000", "1", "70000", "1"],
+        "Median_Home_Value": ["500000", "900000", "1", "-666666666", "1"],
+        "Below_Poverty_Level": ["100", "100", "1", "400", "1"],
+    })
+    divisions = [box_feature({"area_number": 1, "area_name": "Central"}, 0, -0.5, 1, 0.5)]
+    estimates = [{"area_number": 1, "area_name": "Central", "year": 2024, "population": 7000, "below_poverty": 700,
+                  "poverty_rate": 10.0, "median_household_income": 60000, "median_home_value": 700000}]
+    size = round(export.square_miles(divisions[0]["geometry"]), 2)
+    zips[0]["properties"]["name"] = "Downtown"
+
+    profiles = export.area_profiles(zips, socio, divisions, estimates)
+
+    assert [(row["city"], row["area"]) for row in profiles] == [("SD", "92101"), ("SD", "92037"), ("SF", "94188"), ("LA", "Central")]
+    assert profiles[0] == {"city": "SD", "area": "92101", "name": "Downtown", "year": 2024, "population": 1000, "below_poverty": 100,
+                           "poverty_rate": 10.0, "median_household_income": 50000, "median_home_value": 500000,
+                           "square_miles": size}
+    assert profiles[2]["median_home_value"] is None
+    assert profiles[2]["name"] is None
+    assert profiles[3] == {"city": "LA", "area": "Central", "name": "Central", **{key: estimates[0][key] for key in list(estimates[0])[2:]},
+                           "square_miles": size}
+
+
 def test_population_comparison_uses_the_census_year_of_the_estimates():
     estimates = [{"year": 2024, "population": 2_000_000}, {"year": 2024, "population": 1_872_710}]
     assert export.population_comparison(estimates, export.city_populations()) == (
@@ -285,16 +380,25 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
     assert written == {"zip_monthly.json", "division_monthly.json", "daily_counts.json", "hourly_counts.json",
                        "city_population.json", "crime_categories.json", "lapd_areas.json", "metadata.json",
                        "socioeconomic.csv", "zip_codes.geojson", "sfpd_districts.geojson",
-                       "lapd_divisions.geojson", "lapd_area_socioeconomic.json", "compatibility_report.md"}
+                       "lapd_divisions.geojson", "lapd_area_socioeconomic.json", "area_profiles.json",
+                       "compatibility_report.md"}
     # Every test ZIP is the same unit square, so the LA area takes all three ZIPs in full.
     assert json.loads((paths.export_dir / "lapd_area_socioeconomic.json").read_text()) == [{
         "area_number": 1, "area_name": "Central", "year": 2023, "population": 150000, "below_poverty": 5002,
         "poverty_rate": 3.3, "median_household_income": 20001, "median_home_value": 166667,
     }]
+    # The test ZIPs lie outside every city's map box, so only the LA area has a profile.
+    assert json.loads((paths.export_dir / "area_profiles.json").read_text()) == [{
+        "city": "LA", "area": "Central", "name": "Central", "year": 2023, "population": 150000, "below_poverty": 5002,
+        "poverty_rate": 3.3, "median_household_income": 20001, "median_home_value": 166667,
+        "square_miles": round(export.square_miles(SQUARE), 2),
+    }]
     divisions = json.loads((paths.export_dir / "lapd_divisions.geojson").read_text())
     assert [f["properties"]["area_name"] for f in divisions["features"]] == ["Central"]
     zip_codes = json.loads((paths.export_dir / "zip_codes.geojson").read_text())
     assert sorted(f["properties"]["ZIP_CODE"] for f in zip_codes["features"]) == ["92101", "94110", "94188"]
+    assert {f["properties"]["ZIP_CODE"]: f["properties"]["name"] for f in zip_codes["features"]} == {
+        "92101": "Downtown", "94110": "Mission / Bernal Heights", "94188": "Post office boxes"}
     assert "90001" not in (paths.export_dir / "socioeconomic.csv").read_text()
     metadata = json.loads((paths.export_dir / "metadata.json").read_text())
     assert [city["city"] for city in metadata["cities"]] == ["LA", "SD", "SF"]

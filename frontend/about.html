@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="about.css">
+</head>
+<body>
+  <main class="dashboard-container about-page">
+    <div id="aboutLayout" class="about-layout">
+      <nav id="aboutToc" class="about-toc" aria-label="On this page">
+        <span class="field-label">On this page</span>
+        <ol>
+          <li><a href="#introduction">Introduction</a></li>
+          <li><a href="#motivation">Motivation and objectives</a></li>
+          <li><a href="#methodology">Methodology</a></li>
+          <li><a href="#data-sources">Data sources</a></li>
+          <li><a href="#limitations">Limitations and ethics</a></li>
+          <li><a href="#personnel">Personnel</a></li>
+          <li><a href="#affiliation">Academic affiliation</a></li>
+        </ol>
+      </nav>
+
+      <div class="about-content">
+        <div class="about-picker">
+          <label class="field-label" for="sectionPicker">Jump to section</label>
+          <select id="sectionPicker">
+            <option value="introduction">Introduction</option>
+            <option value="motivation">Motivation and objectives</option>
+            <option value="methodology">Methodology</option>
+            <option value="data-sources">Data sources</option>
+            <option value="limitations">Limitations and ethics</option>
+            <option value="personnel">Personnel</option>
+            <option value="affiliation">Academic affiliation</option>
+          </select>
+        </div>
+
+        <!-- The hero opens the Introduction section, so #introduction lands on it. -->
+        <section id="introduction" class="about-section">
+          <header class="header-card about-hero">
+            <svg id="heroBackdrop" class="hero-backdrop" aria-hidden="true" focusable="false"></svg>
+            <div class="header-text">
+              <div id="heroEyebrow" class="eyebrow"></div>
+              <h1 id="heroTitle"></h1>
+              <p id="heroSubtitle" class="hero-subtitle"></p>
+              <p id="heroDescription" class="meta"></p>
+              <p id="heroAffiliation" class="hero-affiliation"></p>
+            </div>
+            <div class="header-actions">
+              <nav class="header-links" aria-label="Pages">
+                <a class="header-link" href="index.html">Home</a>
+                <a class="header-link" href="dashboard.html">Dashboard</a>
+              </nav>
+              <button id="themeToggle" class="theme-toggle secondary" type="button" title="Switch to light mode">
+                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                <span id="themeToggleText" class="visually-hidden">Light mode</span>
+              </button>
+            </div>
+          </header>
+          <h2>Introduction</h2>
+          <dl id="statsStrip" class="stats-strip"></dl>
+          <p id="statsNote" class="stats-note"></p>
+          <div id="introductionText" class="prose"></div>
+        </section>
+
+        <section id="motivation" class="about-section">
+          <h2>Motivation and objectives</h2>
+          <div id="motivationText" class="prose"></div>
+          <h3>Objectives</h3>
+          <ul id="objectivesList" class="prose-list"></ul>
+          <h3>Research questions</h3>
+          <ol id="researchQuestionsList" class="prose-list"></ol>
+        </section>
+
+        <section id="methodology" class="about-section">
+          <h2>Methodology</h2>
+          <div id="methodologyText" class="prose"></div>
+          <div id="methodologyDiagram" class="method-diagram"></div>
+          <ul id="methodologyLegend" class="method-legend" aria-label="Step colors"></ul>
+          <div id="methodologyDetails" class="method-details" role="region" aria-live="polite" aria-label="Step details" tabindex="0"></div>
+        </section>
+
+        <section id="data-sources" class="about-section">
+          <h2>Data sources</h2>
+          <div id="datasetGroups"></div>
+        </section>
+
+        <section id="limitations" class="about-section">
+          <h2>Limitations and ethics</h2>
+          <div id="limitationsList" class="limitations"></div>
+        </section>
+
+        <section id="personnel" class="about-section">
+          <h2>Personnel</h2>
+          <div id="personnelGrid" class="personnel-grid"></div>
+          <div id="sharedResponsibilities" class="shared-responsibilities"></div>
+        </section>
+
+        <section id="affiliation" class="about-section">
+          <h2>Academic affiliation</h2>
+          <dl id="affiliationDetails" class="affiliation-details"></dl>
+          <div id="affiliationLinks"></div>
+          <h3>Acknowledgments</h3>
+          <div id="acknowledgmentsText" class="prose"></div>
+        </section>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+  </main>
+  <script type="module" src="about.js"></script>
+</body>
+</html>
