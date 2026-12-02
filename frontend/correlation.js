@@ -313,7 +313,7 @@ function panelNotes(data, scale) {
 
 /** Everything the drawn charts depend on. Measure is not part of it: the tab is always per 100,000. */
 function drawKey(factorKey, scale) {
-  return JSON.stringify([factorKey, scale, filters.cities, filters.group, filters.category, filters.start, filters.end, currentTheme()]);
+  return JSON.stringify([factorKey, scale, filters.cities, filters.categories, filters.start, filters.end, currentTheme()]);
 }
 
 /** Draws one scatterplot per selected city from the shared filters and the tab's own factor. */
