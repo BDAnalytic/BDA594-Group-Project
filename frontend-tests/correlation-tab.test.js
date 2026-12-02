@@ -166,6 +166,19 @@ describe('the Correlation tab', () => {
     }
   });
 
+  // The Reset zoom button takes room beside the heading, so it can wrap; ρ and the count then break between them.
+  it('keeps ρ and the point count each on one line when a heading wraps', () => {
+    const stats = [...document.querySelectorAll('#correlationCharts .correlation-stat')];
+    assert.equal(stats.length, 3);
+    for (const stat of stats) {
+      const parts = [...stat.querySelectorAll('.correlation-keep')];
+      assert.equal(parts.length, 2, stat.textContent);
+      assert.match(parts[0].textContent, /^ρ = -?\d\.\d\d$/);
+      assert.match(parts[1].textContent, /^\(n = \d+\)$/);
+      for (const part of parts) assert.equal(document.defaultView.getComputedStyle(part).whiteSpace, 'nowrap');
+    }
+  });
+
   it('plots SD and SF offenses, not zeros', () => {
     const [, sd, sf] = latestDraws();
     for (const { traces } of [sd, sf]) {

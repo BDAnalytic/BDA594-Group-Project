@@ -268,6 +268,16 @@ function scatterLayout(theme, factor, log, top) {
   };
 }
 
+/** The heading's statistic. A wrapped heading breaks between ρ and the count, not inside either. */
+function showStat(stat, rho, count) {
+  if (rho === null) {
+    stat.textContent = ' · Spearman ρ not available';
+    return;
+  }
+  const unbroken = (text) => Object.assign(document.createElement('span'), { className: 'correlation-keep', textContent: text });
+  stat.replaceChildren(' · Spearman ', unbroken(`ρ = ${rho.toFixed(2)}`), ' ', unbroken(`(n = ${count})`));
+}
+
 function drawCity(data, city, factor, theme, scale) {
   const block = blockFor(city, data.cities[city].name);
   const log = scale === 'log';
@@ -275,9 +285,7 @@ function drawCity(data, city, factor, theme, scale) {
 
   // Spearman's rho uses ranks, so it is the same on either scale and counts every point.
   const rho = spearman(points.map((point) => point.x), points.map((point) => point.y));
-  block.stat.textContent = rho === null
-    ? ' · Spearman ρ not available'
-    : ` · Spearman ρ = ${rho.toFixed(2)} (n = ${points.length})`;
+  showStat(block.stat, rho, points.length);
 
   // A log axis can't show a rate of 0, so places with no offenses are left off the picture only.
   const shown = log ? points.filter((point) => point.y > 0) : points;

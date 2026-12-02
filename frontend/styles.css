@@ -918,6 +918,10 @@ button.pill.city-toggle[aria-pressed="false"] {
   text-transform: none;
 }
 
+.correlation-keep {
+  white-space: nowrap;
+}
+
 .correlation-head {
   display: flex;
   align-items: center;
