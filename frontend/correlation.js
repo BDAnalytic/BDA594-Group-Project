@@ -2,8 +2,8 @@
 // socioeconomic factor. SD and SF have a point per ZIP code; LA has one per LAPD area, because
 // LAPD reports where crimes happened by area only.
 
-import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from './display.js';
-import { UNRELIABLE_LA_GROUPS, categoryMatches, filters, groupMatches, selectedGroup } from './filters.js';
+import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, joinNames, themeColors } from './display.js';
+import { categoryMatches, filters, unreliableGroupsPicked } from './filters.js';
 import { createPills } from './pills.js';
 
 const PER_RESIDENTS = 100000;
@@ -60,7 +60,7 @@ function zipPoints(data, city, months, factor) {
   for (const row of data.zipMonthly) {
     if (row.city !== city || row.zip === null) continue;
     counts[row.zip] ??= 0;
-    if (inMonths(row, months) && groupMatches(data, row.group)) counts[row.zip] += row.count;
+    if (inMonths(row, months) && categoryMatches(data, row.category)) counts[row.zip] += row.count;
   }
   // properties.city marks ZIPs inside the city's map area; the rest are out-of-area addresses.
   return data.zipShapes.features
@@ -304,12 +304,9 @@ function panelNotes(data, scale) {
   if (filters.cities.includes('LA')) {
     notes.push('An LAPD area\'s population and socioeconomic values are estimated from the ZIP codes that overlap it.');
   }
-  const group = selectedGroup(data);
-  if (filters.category && filters.cities.some((city) => city !== 'LA')) {
-    notes.push(`ZIP counts are kept by crime group, so SD and SF points show all ${group} offenses, not only ${filters.category}.`);
-  }
-  if (filters.cities.includes('LA') && UNRELIABLE_LA_GROUPS.includes(group)) {
-    notes.push(`LA only includes offenses with a victim, so its ${group} rates are unreliable and undercount.`);
+  const unreliable = unreliableGroupsPicked(data);
+  if (filters.cities.includes('LA') && unreliable.length) {
+    notes.push(`LA only includes offenses with a victim, so its ${joinNames(unreliable)} rates are unreliable and undercount.`);
   }
   return notes.join(' ');
 }
