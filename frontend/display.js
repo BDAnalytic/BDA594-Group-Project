@@ -10,6 +10,7 @@
 // its endpoints keep the cell values in `weekdayScale.ink` at 4.5:1 or more along the whole scale.
 // Per-crime map rows take the `mapRows` hues in turn: purple, green and amber, none of them the
 // combined row's blue, each stepped into a light-to-dark ramp by mapRowRamp.
+// `hoverBox` is the opaque fill and border of the Trends hover box, set off from the card behind it.
 export const THEMES = {
   light: {
     cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#1baf7a' },
@@ -19,6 +20,7 @@ export const THEMES = {
     weekdayScale: { low: '#6fada8', high: '#d2986b', ink: '#0b0b0b' },
     mapRows: ['#7c3aed', '#15803d', '#b45309'],
     surface: '#ffffff',
+    hoverBox: { fill: '#ffffff', border: '#9ca3af' },
     text: '#374151',
     grid: '#e5e7eb',
     outline: '#4b5563',
@@ -32,6 +34,7 @@ export const THEMES = {
     weekdayScale: { low: '#0f766e', high: '#b45309', ink: '#ffffff' },
     mapRows: ['#8b5cf6', '#22a35a', '#d97706'],
     surface: '#111827',
+    hoverBox: { fill: '#030712', border: '#6b7280' },
     text: '#e5e7eb',
     grid: '#374151',
     outline: '#d1d5db',

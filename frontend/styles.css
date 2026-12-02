@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 .subtle, .status { color: #6b7280; line-height: 1.45; }
-.eyebrow { font-family: var(--font-title); font-size: 16px; text-transform: uppercase; letter-spacing: .1em; color: #2563eb; font-weight: 400; }
+.eyebrow { font-family: var(--font-heading); font-size: 16px; letter-spacing: .02em; color: #2563eb; font-weight: 600; }
 button, input[type="date"] { width: 100%; border-radius: 9px; border: 1px solid #d1d5db; padding: 10px 11px; font: inherit; background: #fff; }
 button { border-color: #2563eb; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
 button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
@@ -21,8 +21,8 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
 .header-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; border: 1px solid #dbeafe; border-radius: 16px; padding: 22px 24px; margin-bottom: 22px; background: linear-gradient(135deg, #eff6ff 0%, #fff 70%); box-shadow: 0 2px 8px rgba(30,64,175,.08); }
 .meta { color: #374151; line-height: 1.6; }
 .section-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
-.section-card h2 { margin: 0 0 6px; font-family: var(--font-heading); font-size: 26px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
-.section-card h3 { margin: 22px 0 10px; font-family: var(--font-label); font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; }
+.section-card h2 { margin: 0 0 6px; font-family: var(--font-heading); font-size: 26px; font-weight: 600; letter-spacing: .03em; }
+.section-card h3 { margin: 22px 0 10px; font-family: var(--font-label); font-size: 13px; font-weight: 500; letter-spacing: .02em; }
 .chart { width: 100%; min-height: 430px; }
 .map-chart { min-height: 650px; }
 /* leaflet.css loads after this file and sets its own font, so match its specificity plus one class. */
@@ -50,7 +50,6 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   border-radius: 8px;
   font-family: var(--font-heading);
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
 }
 
@@ -80,8 +79,7 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   font-family: var(--font-label);
   font-size: 12px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .02em;
   color: #374151;
 }
 
@@ -357,7 +355,6 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   font-family: var(--font-heading);
   font-size: 17px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
 }
 
@@ -402,9 +399,9 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
 /* Crime dashboard: header, shared filter bar, tabs */
 .header-card h1 {
   margin: 6px 0 8px;
-  font-family: var(--font-title);
+  font-family: var(--font-heading);
   font-size: 40px;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: .03em;
   line-height: 1.05;
 }
@@ -462,7 +459,6 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   font-family: var(--font-heading);
   font-size: 17px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
   color: #1d4ed8;
   text-decoration: none;
@@ -522,7 +518,6 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   font-family: var(--font-heading);
   font-size: 17px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
   text-decoration: none;
 }
@@ -587,8 +582,7 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
 .finding-kicker {
   font-family: var(--font-label);
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .02em;
   color: #2563eb;
 }
 
@@ -617,7 +611,6 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   font-family: var(--font-heading);
   font-size: 15px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
 }
 
@@ -640,7 +633,6 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   font-family: var(--font-heading);
   font-size: 17px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
   color: #1d4ed8;
   text-decoration: none;
@@ -914,10 +906,6 @@ button.pill.city-toggle[aria-pressed="false"] {
   gap: 24px;
 }
 
-.correlation-stat {
-  text-transform: none;
-}
-
 .correlation-keep {
   white-space: nowrap;
 }
@@ -1083,7 +1071,6 @@ button.pill.city-toggle[aria-pressed="false"] {
   font-family: var(--font-heading);
   font-weight: 600;
   font-size: 16px;
-  text-transform: uppercase;
   letter-spacing: .03em;
 }
 
@@ -1182,8 +1169,7 @@ button.pill.city-toggle[aria-pressed="false"] {
   font-family: var(--font-label);
   font-size: 11.5px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .02em;
   color: #374151;
   user-select: none;
 }

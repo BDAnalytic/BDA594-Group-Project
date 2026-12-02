@@ -130,6 +130,7 @@ describe('Plot type with five items', () => {
     }
     assert.equal(traces[1].hovertemplate, 'Los Angeles · Property: %{y:,.0f}<extra></extra>');
     assert.equal(layout.hovermode, 'x unified');
+    assert.deepEqual(layout.hoverlabel, { bgcolor: '#ffffff', bordercolor: '#9ca3af' });
     assert.deepEqual(layout.annotations, []);
     assert.equal(layout.showlegend, false);
     assert.equal(layout.yaxis2, undefined);

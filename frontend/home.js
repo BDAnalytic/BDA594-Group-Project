@@ -174,7 +174,7 @@ function renderCompare(rates) {
   const ratio = (highest.rate / lowest.rate).toFixed(1);
   elements.compareAnswer.textContent = `${highest.name} has the highest rate, ${ratio} times ${lowest.name}'s.`;
   elements.compareCities.replaceChildren(...rates.map((entry) => (
-    cityItem(entry.city, entry.name, formatNumber(entry.rate), 'offenses per 100,000 residents')
+    cityItem(entry.city, entry.name, formatNumber(entry.rate), 'Offenses per 100,000 residents')
   )));
 }
 

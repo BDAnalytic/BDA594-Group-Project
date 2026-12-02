@@ -30,7 +30,7 @@ export const content = {
     pageTitle: 'About · California City Crime Dashboard',
     // The small label above the hero title, matching the dashboard's header.
     eyebrow: 'California Crime Dashboard',
-    title: 'Reported crime in three California cities, on one shared scale.',
+    title: 'Reported crimes across three California cities with one shared scale.',
     subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2025, built for a graduate big-data course.',
     description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto catorgorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
   },
@@ -56,7 +56,7 @@ export const content = {
 
   narratives: {
     introduction: [
-      'This page describes the project behind the dashboard: why it exists, how the data was prepared, where every number comes from, and what the numbers cannot tell you.',
+      // 'This page describes the project behind the dashboard: why it exists, how the data was prepared, where every number comes from, and what the numbers cannot tell you.',
       'The dashboard compares reported offenses in Los Angeles, San Diego and San Francisco. All three cities publish incident-level crime data, but with different columns, codes and reporting practices. The project standardizes the three sources into one database, exports small pre-aggregated files, and renders them as trends, comparisons, maps and descriptive statistics.',
     ],
     motivation: [
@@ -140,7 +140,7 @@ export const content = {
         kind: 'pipeline',
         title: 'Clean',
         short: 'Each city parsed and typed into a schema of its own; cities are not yet combined.',
-        description: 'crime-pipeline clean reads each raw export and parses and types its dates, times, codes and coordinates into columns specific to that city. The shared layout comes later, in Standardize. San Diego and San Francisco get one cleaned file each. Los Angeles gets two: one row per case and offense, and one row per victim.',
+        description: 'The crime-pipeline clean command reads each raw export and parses and types its dates, times, codes and coordinates into columns specific to that city. The shared layout comes later, in Standardize. San Diego and San Francisco get one cleaned file each. Los Angeles gets two: one row per case and offense, and one row per victim.',
         technologies: ['Python 3.11+', 'pandas'],
         inputs: ['backend/data/raw/'],
         outputs: ['backend/data/cleaned/', 'la_offenses.csv and la_victims.csv for Los Angeles'],
@@ -151,7 +151,7 @@ export const content = {
         kind: 'pipeline',
         title: 'Standardize',
         short: 'One shared layout, shared crime categories, LAPD area details, SF districts and ZIPs.',
-        description: 'crime-pipeline standardize rewrites every city into one column layout, assigns each row a shared crime category and group, adds LAPD area numbers and bureaus, and matches San Francisco coordinates twice: against the SFPD district map in effect on each row\'s occurrence date for the police district, and against the 2020 Census ZIP Code Tabulation Areas for the ZIP.',
+        description: 'The crime-pipeline standardize command rewrites every city into one column layout, assigns each row a shared crime category and group, adds LAPD area numbers and bureaus, and matches San Francisco coordinates twice: against the SFPD district map in effect on each row\'s occurrence date for the police district, and against the 2020 Census ZIP Code Tabulation Areas for the ZIP.',
         technologies: ['Python', 'pandas', 'Shapely'],
         inputs: ['backend/data/cleaned/', 'Reference lookups', 'SF boundary files'],
         outputs: ['backend/data/standardized/'],
@@ -162,7 +162,7 @@ export const content = {
         kind: 'pipeline',
         title: 'Check',
         short: 'About 85 quality checks against the raw data.',
-        description: 'crime-pipeline check compares the standardized files with the raw exports and the lookups, and checks that each cleaned file has the same number of rows as its standardized file. It exits with an error if any check fails, and crime-pipeline all stops there.',
+        description: 'The crime-pipeline check command compares the standardized files with the raw exports and the lookups, and checks that each cleaned file has the same number of rows as its standardized file. It exits with an error if any check fails, and crime-pipeline all stops there.',
         technologies: ['Python', 'pytest for the pipeline\'s own tests'],
         inputs: ['backend/data/raw/', 'backend/data/cleaned/', 'backend/data/standardized/', 'Reference lookups'],
         outputs: ['Pass or fail, with warnings for unmapped codes'],
@@ -173,7 +173,7 @@ export const content = {
         kind: 'pipeline',
         title: 'Load',
         short: 'SQLite crime.db with indexes, summary tables and lookup tables.',
-        description: 'crime-pipeline load builds backend/data/crime.db from scratch: an offenses table, pre-aggregated daily_counts, crime_categories, lapd_areas, la_victims, nibrs_offenses and metadata, plus the comparable_offenses view.',
+        description: 'The crime-pipeline load command builds backend/data/crime.db from scratch: an offenses table, pre-aggregated daily_counts, crime_categories, lapd_areas, la_victims, nibrs_offenses and metadata, plus the comparable_offenses view.',
         technologies: ['SQLite'],
         inputs: ['backend/data/standardized/', 'Reference lookups'],
         outputs: ['backend/data/crime.db (about 1.3 GB, not in git)'],
@@ -184,7 +184,7 @@ export const content = {
         kind: 'pipeline',
         title: 'Export',
         short: 'Pre-aggregated JSON and GeoJSON for the website, plus the compatibility report.',
-        description: 'crime-pipeline export writes the small files in frontend/data/: daily, hourly, monthly ZIP and monthly division counts, city populations, lookups, ZIP socioeconomic rows and map shapes. It calculates project-derived socioeconomic estimates for each LAPD area from the ZIP-level socioeconomic data of the ZIP polygons that overlap it. Population and below-poverty counts are split by the share of each ZIP\'s area inside the LAPD area. Median income and home value are averages of the ZIP medians, weighted by the population each ZIP contributes. The poverty rate divides the below-poverty count by the population, over ZIPs that have both. Export also writes a report on how the crime data joins to the boundary and socioeconomic files.',
+        description: 'The crime-pipeline export command writes the small files in frontend/data/: daily, hourly, monthly ZIP and monthly division counts, city populations, lookups, ZIP socioeconomic rows and map shapes. It calculates project-derived socioeconomic estimates for each LAPD area from the ZIP-level socioeconomic data of the ZIP polygons that overlap it. Population and below-poverty counts are split by the share of each ZIP\'s area inside the LAPD area. Median income and home value are averages of the ZIP medians, weighted by the population each ZIP contributes. The poverty rate divides the below-poverty count by the population, over ZIPs that have both. Export also writes a report on how the crime data joins to the boundary and socioeconomic files.',
         technologies: ['Python', 'Shapely'],
         inputs: ['backend/data/crime.db', 'Boundary files', 'Census and population data'],
         outputs: ['frontend/data/ (about 8.5 MB)', 'frontend/data/compatibility_report.md'],

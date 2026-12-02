@@ -1551,7 +1551,7 @@ window.addEventListener('resize', () => redrawConnectors());
  */
 // What each step kind's stripe color stands for, in the legend's order.
 const STEP_KIND_LABELS = [
-  ['source', 'Source data'], ['pipeline', 'crime-pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
+  ['source', 'Source data'], ['pipeline', 'Pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
 ];
 
 /** The legend of step colors: one entry for each kind the diagram uses. */

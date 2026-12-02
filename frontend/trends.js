@@ -365,6 +365,8 @@ export function renderTrends(data) {
     height,
     margin,
     hovermode: 'x unified',
+    // Plotly fills the unified box from the transparent paper, so lines would show through it.
+    hoverlabel: { bgcolor: theme.hoverBox.fill, bordercolor: theme.hoverBox.border },
     // The hover box names every line, so the legend is only needed where end labels can't be shown.
     showlegend: layout.cityOnly && singlePanel && !showEndLabels,
     legend: { orientation: 'h', x: 0, y: 1.1 },

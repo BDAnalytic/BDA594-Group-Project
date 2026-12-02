@@ -165,13 +165,13 @@ describe('the Correlation tab', () => {
     }
   });
 
-  // The page uppercases h3 headings, which turns the lowercase ρ into a capital Ρ that reads as a P.
-  it('keeps the correlation out of the heading’s uppercase so ρ stays lowercase', () => {
+  // Uppercasing a heading would turn the lowercase ρ into a capital Ρ that reads as a P.
+  it('leaves the heading’s case alone so ρ stays lowercase', () => {
     const computed = (element) => document.defaultView.getComputedStyle(element).textTransform;
     for (const heading of document.querySelectorAll('#correlationCharts h3')) {
       const stat = heading.querySelector('.correlation-stat');
       assert.match(stat.textContent, /^ · Spearman ρ = -?\d\.\d\d \(n = \d+\)$/);
-      assert.equal(computed(heading), 'uppercase');
+      assert.equal(computed(heading), 'none');
       assert.equal(computed(stat), 'none');
     }
   });

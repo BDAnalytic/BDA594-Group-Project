@@ -1819,7 +1819,7 @@ describe('the methodology diagram', () => {
     const { content } = await importFrontend('about-content.js');
     const entries = [...document.querySelectorAll('#methodologyLegend li')].map((item) => [item.dataset.kind, item.textContent]);
     assert.deepEqual(entries, [
-      ['source', 'Source data'], ['pipeline', 'crime-pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
+      ['source', 'Source data'], ['pipeline', 'Pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
     ]);
     const kinds = new Set(content.methodology.steps.map((step) => step.kind));
     assert.deepEqual(new Set(entries.map(([kind]) => kind)), kinds);

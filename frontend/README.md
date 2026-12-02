@@ -24,12 +24,12 @@ A static web page that compares crime in Los Angeles, San Diego and San Francisc
 
 The JavaScript files are native ES modules (`<script type="module">`), so they need no bundler. The page reads only the files in `data/`. It loads [Leaflet](https://leafletjs.com/) 1.9.4 and [Plotly](https://plotly.com/javascript/) 3.1.0 from CDNs, its fonts from Google Fonts, and Esri map tiles, so viewing it needs an internet connection. Without one, the text falls back to system fonts.
 
-The page opens in dark mode. The fonts are set once, as `--font-*` variables at the top of `styles.css`:
+The page opens in dark mode. Titles and labels keep their written case; nothing is set in all capitals. The fonts are set once, as `--font-*` variables at the top of `styles.css`:
 
 | Variable | Font | Used for |
 |---|---|---|
-| `--font-title` | Bebas Neue | Page title and the eyebrow above it |
-| `--font-heading` | Barlow Condensed | Section titles, tabs, map panel titles, city card names |
+| `--font-title` | Bebas Neue | Member initials on the About page; it has capital letters only |
+| `--font-heading` | Barlow Condensed | Page title and the eyebrow above it, section titles, tabs, map panel titles, city card names |
 | `--font-label` | JetBrains Mono | Chart titles, filter labels, table headers |
 | `--font-body` | Source Sans 3 | Everything else, including chart text (`display.js` reads this variable for Plotly) |
 | `--font-data` | JetBrains Mono | Totals and statistics on the city cards, number columns in the records table |

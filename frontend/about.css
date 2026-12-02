@@ -62,8 +62,7 @@
   margin: 0;
   font-family: var(--font-label);
   font-size: 12px;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #4b5563;
 }
 
@@ -208,7 +207,6 @@
   font-family: var(--font-heading);
   font-size: 30px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: .03em;
 }
 
@@ -217,8 +215,7 @@
   font-family: var(--font-label);
   font-size: 13px;
   font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .02em;
   color: #374151;
 }
 
@@ -276,8 +273,9 @@
 .stat-value {
   order: -1;
   margin: 0;
-  font-family: var(--font-title);
+  font-family: var(--font-heading);
   font-size: 30px;
+  font-weight: 600;
   line-height: 1.05;
   letter-spacing: .02em;
   color: #1d4ed8;
@@ -304,7 +302,6 @@
   font-family: var(--font-label);
   font-size: 11px;
   letter-spacing: .04em;
-  text-transform: uppercase;
   color: #6b7280;
 }
 
@@ -403,8 +400,7 @@
   font-family: var(--font-label);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #6b7280;
 }
 
@@ -717,8 +713,7 @@
   padding-top: 2px;
   font-family: var(--font-label);
   font-size: 12px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #6b7280;
 }
 
@@ -845,8 +840,7 @@
   padding-top: 1px;
   font-family: var(--font-label);
   font-size: 11px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #6b7280;
 }
 
@@ -946,8 +940,7 @@
   margin: 0;
   font-family: var(--font-label);
   font-size: 12px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #2563eb;
 }
 
@@ -1002,8 +995,7 @@
   font-family: var(--font-label);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #6b7280;
 }
 
@@ -1058,8 +1050,7 @@
   padding-top: 3px;
   font-family: var(--font-label);
   font-size: 12px;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .02em;
   color: #6b7280;
 }
 

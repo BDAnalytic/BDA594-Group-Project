@@ -184,11 +184,10 @@ function blockFor(city, name) {
     const head = document.createElement('div');
     head.className = 'correlation-head';
     const title = document.createElement('h3');
-    // Headings are uppercased by the page, which would turn ρ into a capital Ρ, so the statistic opts out.
     const stat = document.createElement('span');
     stat.className = 'correlation-stat';
     title.append(name, stat);
-    // Beside the heading, not in it: the heading is the chart's name and is uppercased.
+    // Beside the heading, not in it: the heading is the chart's name.
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.className = 'pill secondary correlation-reset';
