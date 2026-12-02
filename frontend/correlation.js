@@ -2,8 +2,8 @@
 // socioeconomic factor. SD and SF have a point per ZIP code; LA has one per LAPD area, because
 // LAPD reports where crimes happened by area only.
 
-import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, joinNames, themeColors } from './display.js';
-import { categoryMatches, filters, unreliableGroupsPicked } from './filters.js';
+import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from './display.js';
+import { categoryMatches, filters } from './filters.js';
 import { createPills } from './pills.js';
 
 const PER_RESIDENTS = 100000;
@@ -292,7 +292,7 @@ function drawCity(data, city, factor, theme, scale) {
   block.plotted = true;
 }
 
-function panelNotes(data, scale) {
+function panelNotes(scale) {
   const months = selectedMonths();
   const notes = [
     'Each point is a ZIP code (San Diego, San Francisco) or an LAPD area (Los Angeles). Each chart has its own vertical scale.',
@@ -305,10 +305,6 @@ function panelNotes(data, scale) {
   ];
   if (filters.cities.includes('LA')) {
     notes.push('An LAPD area\'s population and socioeconomic values are estimated from the ZIP codes that overlap it.');
-  }
-  const unreliable = unreliableGroupsPicked(data);
-  if (filters.cities.includes('LA') && unreliable.length) {
-    notes.push(`LA only includes offenses with a victim, so its ${joinNames(unreliable)} rates are unreliable and undercount.`);
   }
   return notes.join(' ');
 }
@@ -350,5 +346,5 @@ export function renderCorrelation(data) {
   }
   elements.correlationCharts.replaceChildren(...filters.cities.map((city) => blockFor(city, data.cities[city].name).wrapper));
   for (const city of filters.cities) drawCity(data, city, factor, theme, scale);
-  elements.correlationNote.textContent = panelNotes(data, scale);
+  elements.correlationNote.textContent = panelNotes(scale);
 }

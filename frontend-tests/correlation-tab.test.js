@@ -153,12 +153,14 @@ describe('the Correlation tab', () => {
     for (const [i, color] of before.entries()) assert.notEqual(after[i], color);
   });
 
-  it('warns about LA’s undercount only when a group LA undercounts is picked, and never about ZIP groups', () => {
+  it('leaves LA’s undercount warning to the filter bar and never mentions ZIP groups', () => {
     clickPill(document, 'groupPills', 'All');
     clickPill(document, 'groupPills', 'Violent');
-    assert.doesNotMatch(notes(), /victim/);
     clickPill(document, 'groupPills', 'Society');
-    assert.match(notes(), /LA only includes offenses with a victim, so its Society rates are unreliable and undercount\./);
+    const warning = document.getElementById('filterNote');
+    assert.equal(warning.hidden, false);
+    assert.match(warning.textContent, /LA only includes offenses with a victim, so its Society numbers are unreliable and undercount\./);
+    assert.doesNotMatch(notes(), /victim|undercount/);
     assert.doesNotMatch(notes(), /kept by crime group/);
   });
 });
