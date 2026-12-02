@@ -179,19 +179,57 @@ function trendEnds(xs, fit) {
 function blockFor(city, name) {
   if (!blocks.has(city)) {
     const wrapper = document.createElement('div');
+    const head = document.createElement('div');
+    head.className = 'correlation-head';
     const title = document.createElement('h3');
     // Headings are uppercased by the page, which would turn ρ into a capital Ρ, so the statistic opts out.
     const stat = document.createElement('span');
     stat.className = 'correlation-stat';
     title.append(name, stat);
+    // Beside the heading, not in it: the heading is the chart's name and is uppercased.
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'pill secondary correlation-reset';
+    reset.textContent = 'Reset zoom';
+    reset.setAttribute('aria-label', `Reset zoom: ${name}`);
+    reset.hidden = true;
+    head.append(title, reset);
     const chart = document.createElement('div');
     chart.className = 'chart';
     const note = document.createElement('p');
     note.className = 'subtle chart-note';
-    wrapper.append(title, chart, note);
-    blocks.set(city, { wrapper, stat, chart, note, plotted: false });
+    wrapper.append(head, chart, note);
+    const block = { wrapper, stat, chart, note, reset, plotted: false, listening: false, drawnYRange: null };
+    reset.addEventListener('click', () => resetZoom(block));
+    blocks.set(city, block);
   }
   return blocks.get(city);
+}
+
+/** Whether either axis has moved from how the chart was drawn. Reads the layout, not the relayout event. */
+function isZoomed(chart, drawnYRange) {
+  const { xaxis, yaxis } = chart.layout;
+  if (xaxis.autorange === false) return true;
+  if (drawnYRange) return yaxis.range[0] !== drawnYRange[0] || yaxis.range[1] !== drawnYRange[1];
+  return yaxis.autorange === false;
+}
+
+function syncReset(block) {
+  block.reset.hidden = !isZoomed(block.chart, block.drawnYRange);
+}
+
+/** Plotly keeps listeners across a redraw, so each chart gets one. Purging the chart removes it. */
+function watchZoom(block) {
+  if (block.listening) return;
+  block.chart.on('plotly_relayout', () => syncReset(block));
+  block.listening = true;
+}
+
+/** Sends what a double-click sends. Plotly keeps the array it is given and changes it on the next drag, so it gets a copy. */
+function resetZoom(block) {
+  Plotly.relayout(block.chart, block.drawnYRange
+    ? { 'xaxis.autorange': true, 'yaxis.range': [...block.drawnYRange] }
+    : { 'xaxis.autorange': true, 'yaxis.autorange': true });
 }
 
 /** Tick marks for a linear y-axis from 0 up to `top`, stepping by a round number (1, 2 or 5 times a power of ten). */
@@ -253,6 +291,8 @@ function drawCity(data, city, factor, theme, scale) {
   if (!shown.length) {
     Plotly.purge(block.chart);
     block.plotted = false;
+    block.listening = false;
+    block.reset.hidden = true;
     block.chart.style.height = '';
     block.chart.style.minHeight = '0';
     block.chart.textContent = 'No data to plot for these filters.';
@@ -288,14 +328,20 @@ function drawCity(data, city, factor, theme, scale) {
       hoverinfo: 'skip',
     });
   }
-  drawChart(block.chart, traces, scatterLayout(theme, factor, log, top));
+  const layout = scatterLayout(theme, factor, log, top);
+  // A copy: Plotly changes the layout's own range array when the chart is zoomed.
+  block.drawnYRange = layout.yaxis.range ? [...layout.yaxis.range] : null;
+  drawChart(block.chart, traces, layout);
   block.plotted = true;
+  watchZoom(block);
+  syncReset(block);
 }
 
 function panelNotes(scale) {
   const months = selectedMonths();
   const notes = [
     'Each point is a ZIP code (San Diego, San Francisco) or an LAPD area (Los Angeles). Each chart has its own vertical scale.',
+    'Drag a box on a chart to zoom in; Reset zoom, or a double-click, brings it back.',
     `Offenses use whole months, ${formatMonth(months.start)} – ${formatMonth(months.end)}, over each place's most recent population estimate.`,
     'The Measure filter does not apply here: the vertical axis is always offenses per 100,000 residents.',
     scale === 'log'

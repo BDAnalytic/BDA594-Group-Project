@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { before, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 import { clickPill, loadPage } from './helpers/page.js';
@@ -11,6 +11,8 @@ import { FRONTEND } from './helpers/paths.js';
 // each filter changed with real pill clicks. Plotly is a stub that records every draw.
 
 const draws = [];
+// Every Plotly.relayout call, as { element, attrs }.
+const relayouts = [];
 let document;
 
 async function waitFor(ready) {
@@ -34,6 +36,49 @@ function latestDraws() {
   return charts.map((chart) => draws.findLast((entry) => entry.element === chart));
 }
 
+const charts = () => [...document.querySelectorAll('#correlationCharts .chart')];
+const resetButtons = () => [...document.querySelectorAll('#correlationCharts .correlation-reset')];
+// jsdom has no layout, so "shown" means the stylesheet does not hide it.
+const resetButton = (index) => {
+  const button = resetButtons()[index];
+  assert.ok(button, `chart ${index} has a Reset zoom button`);
+  return button;
+};
+const visible = (button) => document.defaultView.getComputedStyle(button).visibility !== 'hidden';
+const shown = () => resetButtons().map(visible);
+
+function fire(chart, event) {
+  for (const handler of chart.handlers?.plotly_relayout ?? []) handler(event);
+}
+
+/** Zooms the chart the way a drag does: sets the axis ranges Plotly would, then sends the relayout event. */
+function zoom(chart, { x = null, y = null }) {
+  const event = {};
+  const setRange = (axis, range) => {
+    if (axis.range) [axis.range[0], axis.range[1]] = range;
+    else axis.range = [...range];
+  };
+  if (x) {
+    chart.layout.xaxis.autorange = false;
+    setRange(chart.layout.xaxis, x);
+    Object.assign(event, { 'xaxis.range[0]': x[0], 'xaxis.range[1]': x[1] });
+  }
+  if (y) {
+    chart.layout.yaxis.autorange = false;
+    setRange(chart.layout.yaxis, y);
+    Object.assign(event, { 'yaxis.range[0]': y[0], 'yaxis.range[1]': y[1] });
+  }
+  fire(chart, event);
+}
+
+const drawnYRange = (index) => latestDraws()[index].drawnYRange;
+
+function setDate(id, value) {
+  const input = document.getElementById(id);
+  input.value = value;
+  input.dispatchEvent(new document.defaultView.Event('change'));
+}
+
 /** Runs `change` and returns how many Correlation charts Plotly drew because of it. */
 function drawsDuring(change) {
   const before = draws.length;
@@ -48,10 +93,37 @@ before(async () => {
   styles.textContent = readFileSync(join(FRONTEND, 'styles.css'), 'utf8');
   document.head.append(styles);
   window.matchMedia = () => ({ matches: false });
+  // Like Plotly: the layout object passed in stays on the element, and a drag changes its range arrays
+  // in place (an axis without a range autoranges). Listeners added with .on survive a redraw, relayout
+  // updates the layout and then tells the listeners, and purge removes them.
   globalThis.Plotly = {
-    react(element, traces, layout) { draws.push({ element, traces, layout }); },
-    relayout() {},
-    purge() {},
+    react(element, traces, layout) {
+      draws.push({ element, traces, layout, drawnYRange: layout.yaxis?.range ? [...layout.yaxis.range] : null });
+      element.layout = layout;
+      for (const axis of ['xaxis', 'yaxis']) {
+        element.layout[axis] ??= {};
+        if (!element.layout[axis].range) element.layout[axis].autorange = true;
+      }
+      if (!element.on) {
+        element.handlers = {};
+        element.on = (name, handler) => { (element.handlers[name] ??= []).push(handler); };
+      }
+    },
+    relayout(element, attrs) {
+      relayouts.push({ element, attrs });
+      for (const [path, value] of Object.entries(attrs)) {
+        const [, axis, attr, index] = /^([xy]axis)\.(\w+)(?:\[(\d)\])?$/.exec(path);
+        const layout = element.layout[axis];
+        if (index === undefined) layout[attr] = value;
+        else (layout[attr] ??= [])[index] = value;
+        if (attr === 'range') layout.autorange = false;
+      }
+      for (const handler of element.handlers?.plotly_relayout ?? []) handler(attrs);
+    },
+    purge(element) {
+      delete element.on;
+      delete element.handlers;
+    },
     Plots: { resize() {} },
   };
   globalThis.fetch = async (url) => {
@@ -162,5 +234,135 @@ describe('the Correlation tab', () => {
     assert.match(warning.textContent, /LA only includes offenses with a victim, so its Society numbers are unreliable and undercount\./);
     assert.doesNotMatch(notes(), /victim|undercount/);
     assert.doesNotMatch(notes(), /kept by crime group/);
+  });
+});
+
+describe('Reset zoom', () => {
+  const CITIES = ['Los Angeles', 'San Diego', 'San Francisco'];
+
+  before(() => {
+    clickPill(document, 'groupPills', 'All');
+    clickPill(document, 'correlationScale', 'Linear');
+    assert.equal(charts().length, 3);
+  });
+  // Each test starts from three unzoomed charts, using the button itself to get them there.
+  beforeEach(() => {
+    for (const button of resetButtons()) if (visible(button)) button.click();
+    relayouts.length = 0;
+  });
+  afterEach(() => {
+    clickPill(document, 'correlationScale', 'Linear');
+    clickPill(document, 'groupPills', 'All');
+    clickPill(document, 'rangePills', 'Last 90 days');
+  });
+
+  it('starts hidden, beside the heading rather than inside it', () => {
+    assert.equal(resetButtons().length, 3);
+    for (const [i, button] of resetButtons().entries()) {
+      assert.equal(visible(button), false);
+      assert.equal(button.closest('h3'), null);
+      assert.equal(button.textContent, 'Reset zoom');
+      assert.equal(button.getAttribute('aria-label'), `Reset zoom: ${CITIES[i]}`);
+    }
+    for (const heading of document.querySelectorAll('#correlationCharts h3')) assert.doesNotMatch(heading.textContent, /Reset/);
+  });
+
+  it('shows only the zoomed chart’s button', () => {
+    zoom(charts()[1], { x: [5, 15], y: [0, 20000] });
+    assert.deepEqual(shown(), [false, true, false]);
+  });
+
+  it('puts only that chart back and hides its button when Reset zoom is clicked', () => {
+    zoom(charts()[1], { x: [5, 15], y: [0, 20000] });
+    zoom(charts()[2], { x: [5, 15], y: [0, 20000] });
+    resetButton(1).click();
+    const chart = charts()[1];
+    assert.equal(chart.layout.xaxis.autorange, true);
+    assert.deepEqual(chart.layout.yaxis.range, drawnYRange(1));
+    assert.deepEqual(relayouts.at(-1).attrs, { 'xaxis.autorange': true, 'yaxis.range': drawnYRange(1) });
+    assert.deepEqual(shown(), [false, false, true]);
+  });
+
+  it('shows the button when only one axis, or only one end of the y axis, is zoomed', () => {
+    const [bottom, top] = drawnYRange(0);
+    for (const axes of [{ x: [5, 15] }, { y: [0, 20000] }, { y: [bottom, 20000] }, { y: [0, top] }]) {
+      zoom(charts()[0], axes);
+      assert.equal(visible(resetButton(0)), true, JSON.stringify(axes));
+      resetButton(0).click();
+      assert.equal(visible(resetButton(0)), false, JSON.stringify(axes));
+    }
+  });
+
+  it('hides the button after a double-click reset, but not after resetting only the x axis', () => {
+    const chart = charts()[1];
+    zoom(chart, { x: [5, 15], y: [0, 20000] });
+    chart.layout.xaxis.autorange = true;
+    fire(chart, { 'xaxis.autorange': true });
+    assert.equal(visible(resetButton(1)), true);
+    chart.layout.yaxis.range = [...drawnYRange(1)];
+    fire(chart, { 'xaxis.autorange': true, 'yaxis.range': drawnYRange(1) });
+    assert.equal(visible(resetButton(1)), false);
+  });
+
+  it('hides every button when the charts redraw', () => {
+    const triggers = [
+      [() => clickPill(document, 'correlationScale', 'Log'), () => clickPill(document, 'correlationScale', 'Linear')],
+      [() => document.getElementById('themeToggle').click(), () => document.getElementById('themeToggle').click()],
+      [() => clickPill(document, 'cityToggles', 'San Diego'), () => clickPill(document, 'cityToggles', 'San Diego')],
+    ];
+    for (const [redraw, undo] of triggers) {
+      zoom(charts()[0], { x: [5, 15], y: [0, 20000] });
+      assert.equal(visible(resetButton(0)), true);
+      redraw();
+      assert.ok(shown().every((isShown) => !isShown), `${redraw}`);
+      undo();
+    }
+  });
+
+  it('on the log scale, shows the button on zoom and resets both axes by autorange', () => {
+    clickPill(document, 'correlationScale', 'Log');
+    const chart = charts()[1];
+    assert.equal(chart.layout.yaxis.autorange, true);
+    zoom(chart, { y: [0.5, 3] });
+    assert.equal(visible(resetButton(1)), true);
+    resetButton(1).click();
+    assert.equal(visible(resetButton(1)), false);
+    zoom(chart, { x: [5, 15], y: [0.5, 3] });
+    assert.equal(visible(resetButton(1)), true);
+    resetButton(1).click();
+    assert.deepEqual(relayouts.at(-1).attrs, { 'xaxis.autorange': true, 'yaxis.autorange': true });
+    assert.equal(chart.layout.yaxis.autorange, true);
+    assert.equal(visible(resetButton(1)), false);
+  });
+
+  it('still works after a redraw, with one listener on each chart', () => {
+    clickPill(document, 'correlationScale', 'Log');
+    clickPill(document, 'correlationScale', 'Linear');
+    zoom(charts()[0], { x: [5, 15] });
+    assert.deepEqual(shown(), [true, false, false]);
+    for (const chart of charts()) assert.equal(chart.handlers.plotly_relayout.length, 1);
+  });
+
+  it('gets its listener back after a chart was emptied and drawn again', () => {
+    clickPill(document, 'correlationScale', 'Log');
+    const chart = charts()[2];
+    setDate('startDate', '2026-09-01');
+    setDate('endDate', '2026-09-30');
+    zoom(chart, { x: [5, 15] });
+    assert.equal(visible(resetButton(2)), true);
+    clickPill(document, 'categoryPills', 'Homicide');
+    // San Francisco had no Homicide in September 2026, and a log axis can't show a rate of 0.
+    assert.match(chart.textContent, /No data to plot/);
+    assert.equal(chart.on, undefined);
+    assert.equal(visible(resetButton(2)), false);
+    clickPill(document, 'rangePills', 'All data');
+    assert.equal(typeof chart.on, 'function');
+    zoom(chart, { x: [5, 15] });
+    assert.equal(visible(resetButton(2)), true);
+  });
+
+  it('says how to zoom in the tab’s note', () => {
+    assert.match(notes(), /Drag a box on a chart to zoom in/);
+    assert.match(notes(), /Reset zoom/);
   });
 });
