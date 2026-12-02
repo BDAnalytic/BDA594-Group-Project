@@ -152,7 +152,8 @@ describe('the home page on the checked-in data', () => {
 
   it('loads without errors and skips the map shapes and the files only the dashboard needs', () => {
     assert.match(text('status'), /^Data exported \d{4}-\d{2}-\d{2} from crime\.db built \d{4}-\d{2}-\d{2}\.$/);
-    assert.ok(requested.every((url) => !/geojson|hourly|socioeconomic/.test(url)), requested.join(', '));
+    const skipped = requested.filter((url) => url !== 'data/county_outlines.geojson');
+    assert.ok(skipped.every((url) => !/geojson|hourly|socioeconomic/.test(url)), requested.join(', '));
   });
 
   it('fills each card with an answer and a line per city, rates highest first', () => {

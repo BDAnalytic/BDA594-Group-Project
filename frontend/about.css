@@ -1,4 +1,4 @@
-/* About page only. Shared classes (header card, eyebrow, pills, dark mode) come from styles.css.
+/* About page only. Shared classes (banner, pills, dark mode) come from styles.css.
    Every rule here that sets a color has a :root[data-theme="dark"] counterpart below it. */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -7,41 +7,20 @@
   }
 }
 
-/* Hero: the header card with a decorative outline map behind the text. */
-.about-hero {
-  position: relative;
-  overflow: hidden;
-  align-items: flex-start;
+/* The Introduction opens with the project's title, subtitle, description and course line. */
+.about-intro {
+  margin-bottom: 20px;
 }
 
-/* Body text widens with the window: the full column on a phone, about 77 characters a line at 1000 px,
-   up to 100 characters on wide screens, where longer lines get hard to follow. */
-.about-page {
-  --reading-width: clamp(60ch, 30ch + 40vw, 100ch);
+.intro-title {
+  margin: 0 0 8px;
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.about-hero .header-text {
-  position: relative;
-  max-width: var(--reading-width);
-}
-
-.hero-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  fill: none;
-  stroke: #1d4ed8;
-  stroke-width: 1;
-  opacity: .12;
-}
-
-:root[data-theme="dark"] .hero-backdrop {
-  stroke: #93c5fd;
-}
-
-.hero-subtitle {
+.intro-subtitle {
   margin: 0 0 10px;
   font-family: var(--font-heading);
   font-size: 20px;
@@ -50,15 +29,15 @@
   color: #1f2937;
 }
 
-:root[data-theme="dark"] .hero-subtitle {
+:root[data-theme="dark"] .intro-subtitle {
   color: #e5e7eb;
 }
 
-.about-hero .meta {
+.about-intro .meta {
   margin: 0 0 12px;
 }
 
-.hero-affiliation {
+.intro-affiliation {
   margin: 0;
   font-family: var(--font-label);
   font-size: 12px;
@@ -66,12 +45,8 @@
   color: #4b5563;
 }
 
-:root[data-theme="dark"] .hero-affiliation {
+:root[data-theme="dark"] .intro-affiliation {
   color: #d1d5db;
-}
-
-.about-hero .header-actions {
-  position: relative;
 }
 
 /* Two columns: a sticky table of contents and the sections. */
@@ -134,7 +109,6 @@
 
 .about-toc a:focus-visible,
 .about-picker select:focus-visible,
-.header-link:focus-visible,
 .about-page button:focus-visible,
 .about-page summary:focus-visible {
   outline: 2px solid #2563eb;
@@ -143,7 +117,6 @@
 
 :root[data-theme="dark"] .about-toc a:focus-visible,
 :root[data-theme="dark"] .about-picker select:focus-visible,
-:root[data-theme="dark"] .header-link:focus-visible,
 :root[data-theme="dark"] .about-page button:focus-visible,
 :root[data-theme="dark"] .about-page summary:focus-visible {
   outline-color: #93c5fd;
@@ -224,7 +197,6 @@
 }
 
 .prose {
-  max-width: var(--reading-width);
   font-size: 17px;
   line-height: 1.6;
 }
@@ -234,7 +206,6 @@
 }
 
 .prose-list {
-  max-width: var(--reading-width);
   margin: 0;
   padding-left: 22px;
   font-size: 17px;
@@ -696,7 +667,6 @@
 }
 
 .method-details p {
-  max-width: var(--reading-width);
   margin: 0 0 12px;
   line-height: 1.55;
 }
@@ -1041,7 +1011,6 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 24px;
-  max-width: var(--reading-width);
   margin: 0 0 18px;
   font-size: 16px;
 }

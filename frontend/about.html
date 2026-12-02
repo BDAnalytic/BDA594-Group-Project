@@ -12,6 +12,8 @@
 </head>
 <body>
   <main class="dashboard-container about-page">
+    <header id="siteBanner" data-page="about"></header>
+
     <div id="aboutLayout" class="about-layout">
       <nav id="aboutToc" class="about-toc" aria-label="On this page">
         <span class="field-label">On this page</span>
@@ -40,30 +42,14 @@
           </select>
         </div>
 
-        <!-- The hero opens the Introduction section, so #introduction lands on it. -->
         <section id="introduction" class="about-section">
-          <header class="header-card about-hero">
-            <svg id="heroBackdrop" class="hero-backdrop" aria-hidden="true" focusable="false"></svg>
-            <div class="header-text">
-              <div id="heroEyebrow" class="eyebrow"></div>
-              <h1 id="heroTitle"></h1>
-              <p id="heroSubtitle" class="hero-subtitle"></p>
-              <p id="heroDescription" class="meta"></p>
-              <p id="heroAffiliation" class="hero-affiliation"></p>
-            </div>
-            <div class="header-actions">
-              <nav class="header-links" aria-label="Pages">
-                <a class="header-link" href="index.html">Home</a>
-                <a class="header-link" href="dashboard.html">Dashboard</a>
-              </nav>
-              <button id="themeToggle" class="theme-toggle secondary" type="button" title="Switch to light mode">
-                <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-                <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                <span id="themeToggleText" class="visually-hidden">Light mode</span>
-              </button>
-            </div>
-          </header>
           <h2>Introduction</h2>
+          <div class="about-intro">
+            <p id="introTitle" class="intro-title"></p>
+            <p id="introSubtitle" class="intro-subtitle"></p>
+            <p id="introDescription" class="meta"></p>
+            <p id="introAffiliation" class="intro-affiliation"></p>
+          </div>
           <dl id="statsStrip" class="stats-strip"></dl>
           <p id="statsNote" class="stats-note"></p>
           <div id="introductionText" class="prose"></div>
@@ -113,6 +99,7 @@
     </div>
 
     <div id="status" class="status"></div>
+    <footer id="siteFooter"></footer>
   </main>
   <script type="module" src="about.js"></script>
 </body>

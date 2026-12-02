@@ -448,68 +448,99 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   border: 0;
 }
 
-/* Page links beside the theme toggle: Dashboard and About point at each other. */
+/* The banner's top-right corner, holding the theme toggle. */
 .header-actions {
   display: flex;
   align-items: center;
   gap: 16px;
 }
 
-.header-link {
-  font-family: var(--font-heading);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: .03em;
-  color: #1d4ed8;
-  text-decoration: none;
-}
-
-.header-link:hover {
-  text-decoration: underline;
-}
-
-.header-link:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
-}
-
-:root[data-theme="dark"] .header-link {
-  color: #93c5fd;
-}
-
-.header-links {
-  display: flex;
-  gap: 16px;
-}
-
-/* Home page: an intro, a link to the dashboard, and one finding card per tab. */
-.home-intro {
-  max-width: 62ch;
+/* The banner every page shares (banner.js): title, intro, buttons to the other pages, the cities'
+   emblems and California's counties behind it. */
+/* Widens with the window: the full column on a phone, about 85 characters a line at 1000 px,
+   up to 130 on wide screens, so the two sentences take about two lines on a desktop. */
+.banner-intro {
+  max-width: clamp(60ch, 10ch + 60vw, 130ch);
   margin: 10px 0 16px;
 }
 
-/* The theme button sits in the hero's corner, so on a phone it does not take a row of its own. */
-.home-hero {
+/* The theme button sits in the banner's corner, so on a phone it does not take a row of its own. */
+.site-banner {
   position: relative;
+  overflow: hidden;
 }
 
-.home-hero .header-actions {
+.site-banner .header-text {
+  position: relative;
+  flex: 1 1 420px;
+}
+
+/* The cities' emblems sit right of the text at one shared height, clear of the theme button.
+   They wrap below the text when the banner gets narrow. */
+.banner-emblems {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-right: 52px;
+}
+
+.banner-emblems img {
+  width: auto;
+  height: clamp(72px, 9vw, 120px);
+}
+
+@media (max-width: 800px) {
+  .banner-emblems {
+    margin-right: 0;
+  }
+
+  .banner-emblems img {
+    height: 64px;
+  }
+}
+
+/* California's counties sit behind the banner's text, turned so the coast runs along the bottom edge.
+   The map is fitted, bottom-aligned, to a box this much taller than the banner, so the height is the
+   zoom: at 100% the whole state shows, and taller boxes zoom in and crop inland counties at the top. */
+.county-outlines {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 50%;
+  height: 150%;
+  pointer-events: none;
+  fill: none;
+  stroke: #1d4ed8;
+  stroke-width: 1;
+  opacity: .24;
+}
+
+.county-outlines path {
+  vector-effect: non-scaling-stroke;
+}
+
+:root[data-theme="dark"] .county-outlines {
+  stroke: #93c5fd;
+}
+
+.site-banner .header-actions {
   position: absolute;
   top: 16px;
   right: 16px;
 }
 
-.home-hero h1 {
+.site-banner h1 {
   padding-right: 48px;
 }
 
-.home-actions {
+.banner-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
 
-.home-cta {
+.banner-cta {
   display: inline-block;
   padding: 10px 18px;
   border-radius: 9px;
@@ -522,35 +553,36 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
   text-decoration: none;
 }
 
-.home-cta:hover {
+.banner-cta:hover {
   background: #1d4ed8;
 }
 
-.home-cta.secondary {
+.banner-cta.secondary {
   color: #1d4ed8;
   background: transparent;
   box-shadow: inset 0 0 0 2px currentColor;
 }
 
-.home-cta.secondary:hover {
+.banner-cta.secondary:hover {
   background: rgba(37, 99, 235, .1);
 }
 
-:root[data-theme="dark"] .home-cta.secondary {
+:root[data-theme="dark"] .banner-cta.secondary {
   color: #93c5fd;
 }
 
-:root[data-theme="dark"] .home-cta.secondary:hover {
+:root[data-theme="dark"] .banner-cta.secondary:hover {
   background: rgba(147, 197, 253, .12);
 }
 
-.home-cta:focus-visible,
+.banner-cta:focus-visible,
 .finding-link:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
 
-/* Compare and Statistics side by side; the Map and poverty cards span the width, one column per city. */
+/* Home page: one finding card per tab. Compare and Statistics side by side; the Map and poverty
+   cards span the width, one column per city. */
 .home-findings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -653,6 +685,38 @@ button.secondary { background: #fff; color: #374151; border-color: #d1d5db; }
 
 :root[data-theme="dark"] .finding-city-detail {
   color: #9ca3af;
+}
+
+/* The footer every page shares (footer.js): the not-official note, the data disclaimer and the copyright line. */
+.site-footer {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+  color: #6b7280;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.site-footer p {
+  margin: 0 0 8px;
+}
+
+.site-footer a {
+  color: #1d4ed8;
+}
+
+:root[data-theme="dark"] .site-footer {
+  border-top-color: #374151;
+  color: #9ca3af;
+}
+
+:root[data-theme="dark"] .site-footer a {
+  color: #93c5fd;
+}
+
+/* The dashboard's live summary of the selection, first in the filter card. */
+.filter-summary {
+  margin: 0;
 }
 
 .filter-bar {

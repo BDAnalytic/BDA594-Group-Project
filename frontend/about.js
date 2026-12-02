@@ -1,14 +1,16 @@
 // About page entry point: checks about-content.js, which holds all of the page's text, reports its
-// problems to the console, wires the theme toggle and the section navigation, and renders every
-// section: hero, statistics, narratives, methodology diagram, datasets, limitations, personnel and
-// affiliation. Text is always inserted as text.
+// problems to the console, sets up the shared banner, footer and section navigation, and renders every
+// section: introduction, statistics, narratives, methodology diagram, datasets, limitations, personnel
+// and affiliation. Text is always inserted as text.
 
 import { content } from './about-content.js';
+import { setUpBanner } from './banner.js';
+import { setUpFooter } from './footer.js';
 
 // Required fields and their types: 'text' is a non-blank string, 'number' a finite number and 'list'
 // a non-empty array.
 const REQUIRED_FIELDS = {
-  project: { groupName: 'text', pageTitle: 'text', eyebrow: 'text', title: 'text', subtitle: 'text', description: 'text' },
+  project: { groupName: 'text', pageTitle: 'text', title: 'text', subtitle: 'text', description: 'text' },
   stats: { note: 'text', total: 'number' },
   statsFigure: { label: 'text', unit: 'text' },
   statsCities: { city: 'text', name: 'text', offenses: 'number' },
@@ -357,17 +359,10 @@ export function validateContent(source, sectionIds = []) {
 }
 
 const elements = Object.fromEntries([
-  'themeToggle', 'themeToggleText', 'aboutLayout', 'aboutToc', 'sectionPicker', 'status',
+  'aboutLayout', 'aboutToc', 'sectionPicker', 'status',
 ].map((id) => [id, document.getElementById(id)]));
 
 const shellSections = [...document.querySelectorAll('.about-section')];
-
-/** Applies a theme. The toggle's label names the action it offers, so it carries no pressed state. */
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
-  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
-}
 
 /** Marks one section current in the table of contents and the picker. */
 function markCurrent(id) {
@@ -788,142 +783,18 @@ async function fetchData(name, isUsable) {
 
 // The structure each renderer needs; anything else falls back as if the file were missing.
 const isMetadata = (data) => isObject(data) && typeof data.shared_window_start === 'string' && Array.isArray(data.cities);
-// The outline file is usable only when its projection, at the precision it is drawn with, has size.
-const hasUsableOutline = (data) => isObject(data) && Array.isArray(data.features) && projectOutline(outlineAreas(data)) !== null;
 
 // The tab title about.html carries before the content sets its own, or when that is missing.
 const FALLBACK_TITLE = 'About';
 
-/** The tab title from `project.pageTitle`, then the hero's eyebrow, title, subtitle, description and course line. */
-function renderHero(project, affiliation) {
+/** The tab title from `project.pageTitle`, then the Introduction's opening: title, subtitle, description and course line. */
+function renderIntro(project, affiliation) {
   document.title = project.pageTitle ?? FALLBACK_TITLE;
-  setText('heroEyebrow', project.eyebrow);
-  setText('heroTitle', project.title);
-  setText('heroSubtitle', project.subtitle);
-  setText('heroDescription', project.description);
+  setText('introTitle', project.title);
+  setText('introSubtitle', project.subtitle);
+  setText('introDescription', project.description);
   const course = [affiliation.courseCode, affiliation.courseTitle].filter(Boolean).join(': ');
-  setText('heroAffiliation', [affiliation.institution, course, affiliation.semester].filter(Boolean).join(' · '));
-}
-
-const isPoint = (point) => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]);
-
-// A shoelace sum this small relative to the products it adds up is floating-point error, not area.
-const AREA_TOLERANCE = 1e-9;
-
-/**
- * The area a ring of [x, y] points encloses (the shoelace formula). A closed ring, which repeats its
- * first point as its last, is normal and measures correctly. The result is 0 for degenerate
- * geometry: when every point is the same or all lie on one line. Coordinates are taken relative to
- * the ring's first point, so large values such as longitudes near -118 do not cancel into a spurious
- * remainder, and a remainder within AREA_TOLERANCE of the summed products' size counts as no area.
- */
-function ringArea(ring) {
-  const [originX, originY] = ring[0];
-  let twiceArea = 0;
-  let size = 0;
-  ring.forEach(([x, y], index) => {
-    const [nextX, nextY] = ring[(index + 1) % ring.length];
-    const across = (x - originX) * (nextY - originY);
-    const back = (nextX - originX) * (y - originY);
-    twiceArea += across - back;
-    size += Math.abs(across) + Math.abs(back);
-  });
-  return Math.abs(twiceArea) <= size * AREA_TOLERANCE ? 0 : Math.abs(twiceArea) / 2;
-}
-
-// A ring the backdrop can draw: well-formed points that enclose some area (a repeated closing point
-// is fine). A degenerate ring, with every point the same or all on one line, even a diagonal one,
-// encloses none within the tolerance and is dropped.
-const isRing = (ring) => Array.isArray(ring) && ring.length > 2 && ring.every(isPoint) && ringArea(ring) > 0;
-
-/**
- * The rings of a Polygon or MultiPolygon geometry, as arrays of [longitude, latitude] points.
- * Malformed rings, and rings that enclose no area, are dropped; any other geometry yields none.
- */
-function ringsOf(geometry) {
-  const coordinates = Array.isArray(geometry?.coordinates) ? geometry.coordinates : [];
-  if (geometry.type === 'Polygon') return coordinates.filter(isRing);
-  if (geometry.type === 'MultiPolygon') return coordinates.filter(Array.isArray).flat().filter(isRing);
-  return [];
-}
-
-/** Each feature's drawable rings, leaving out features that have none. */
-function outlineAreas(featureCollection) {
-  const features = (featureCollection?.features ?? []).filter((feature) => isObject(feature?.geometry));
-  return features.map((feature) => ringsOf(feature.geometry)).filter((rings) => rings.length);
-}
-
-/**
- * The longitude and latitude extent of a set of areas, or null when there are no points or they lie
- * on one horizontal or vertical line. Rings that enclose no area are already gone (see `isRing`).
- */
-function outlineBounds(areas) {
-  const points = areas.flat(2);
-  if (!points.length) return null;
-  const longitudes = points.map(([longitude]) => longitude);
-  const latitudes = points.map(([, latitude]) => latitude);
-  const bounds = {
-    minLongitude: Math.min(...longitudes), maxLongitude: Math.max(...longitudes),
-    minLatitude: Math.min(...latitudes), maxLatitude: Math.max(...latitudes),
-  };
-  const spansArea = bounds.maxLongitude > bounds.minLongitude && bounds.maxLatitude > bounds.minLatitude;
-  return spansArea ? bounds : null;
-}
-
-// Backdrop units per degree of latitude, and the decimals each projected coordinate keeps.
-const OUTLINE_SCALE = 1000;
-const OUTLINE_DIGITS = 1;
-
-/**
- * Projects outline areas the way the backdrop draws them: equirectangular, with longitude scaled by
- * the cosine of the middle latitude, OUTLINE_SCALE units per degree, every coordinate rounded to
- * OUTLINE_DIGITS decimals. A ring that no longer encloses any area once rounded is dropped, and so
- * is an area left with no ring. Returns `{ width, height, paths }` as the strings to draw, one path
- * per remaining area, or null when nothing drawable is left at that precision: no points, a width or
- * height that rounds to zero (as for a polygon a few metres across), or no ring with area.
- */
-function projectOutline(areas) {
-  const bounds = outlineBounds(areas);
-  if (!bounds) return null;
-  const { minLongitude, maxLongitude, minLatitude, maxLatitude } = bounds;
-  const stretch = Math.cos(((maxLatitude + minLatitude) / 2) * (Math.PI / 180));
-  const round = (value) => value.toFixed(OUTLINE_DIGITS);
-  const width = round((maxLongitude - minLongitude) * stretch * OUTLINE_SCALE);
-  const height = round((maxLatitude - minLatitude) * OUTLINE_SCALE);
-  if (Number(width) <= 0 || Number(height) <= 0) return null;
-  const project = ([longitude, latitude]) => [
-    round((longitude - minLongitude) * stretch * OUTLINE_SCALE),
-    round((maxLatitude - latitude) * OUTLINE_SCALE),
-  ];
-  const stillEnclosesArea = (ring) => ringArea(ring.map(([x, y]) => [Number(x), Number(y)])) > 0;
-  const projectedAreas = areas
-    .map((rings) => rings.map((ring) => ring.map(project)).filter(stillEnclosesArea))
-    .filter((rings) => rings.length);
-  if (!projectedAreas.length) return null;
-  const outline = (ring) => `M${ring.map((point) => point.join(',')).join('L')}Z`;
-  return { width, height, paths: projectedAreas.map((rings) => rings.map(outline).join('')) };
-}
-
-/**
- * Draws the area outlines as a decorative backdrop, strokes only, so nothing in it reads as data.
- * Does nothing when the page has no backdrop element; draws nothing when `projectOutline` finds
- * the outline too small to draw.
- */
-function renderBackdrop(featureCollection) {
-  const svg = byId('heroBackdrop');
-  if (!svg) return;
-  const projected = projectOutline(outlineAreas(featureCollection));
-  if (!projected) {
-    svg.replaceChildren();
-    return;
-  }
-  svg.setAttribute('viewBox', `0 0 ${projected.width} ${projected.height}`);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  svg.replaceChildren(...projected.paths.map((d) => {
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', d);
-    return path;
-  }));
+  setText('introAffiliation', [affiliation.institution, course, affiliation.semester].filter(Boolean).join(' · '));
 }
 
 /**
@@ -1739,16 +1610,14 @@ function renderPersonnel(personnel, sharedResponsibilities) {
 }
 
 /**
- * Renders every section from validated content: the hero, the statistics strip and its note, the
- * narratives, the methodology diagram and its details panel, the dataset cards, the limitations,
- * the personnel grid and the affiliation. The optional fetched assets fill in the coverage dates
- * (`metadata`) and the hero backdrop (`lapdDivisions`); either may be null. Sections that
- * validation removed are skipped. Rendering is idempotent, so it can run again on the same page
- * with other content.
+ * Renders every section from validated content: the Introduction's opening, the statistics strip
+ * and its note, the narratives, the methodology diagram and its details panel, the dataset cards,
+ * the limitations, the personnel grid and the affiliation. The optional fetched `metadata` fills in
+ * the coverage dates and may be null. Sections that validation removed are skipped. Rendering is
+ * idempotent, so it can run again on the same page with other content.
  */
-export function renderPage(valid, { metadata = null, lapdDivisions = null } = {}) {
-  renderHero(valid.project, valid.affiliation);
-  renderBackdrop(lapdDivisions);
+export function renderPage(valid, { metadata = null } = {}) {
+  renderIntro(valid.project, valid.affiliation);
   renderStatistics(valid.stats, valid.datasets.length, metadata);
   fillParagraphs('introductionText', valid.narratives.introduction);
   fillParagraphs('motivationText', valid.narratives.motivation);
@@ -1764,23 +1633,21 @@ export function renderPage(valid, { metadata = null, lapdDivisions = null } = {}
 }
 
 async function init() {
-  setTheme('dark');
-  elements.themeToggle.addEventListener('click', () => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-  });
+  const outlinesDrawn = setUpBanner();
+  setUpFooter();
 
   const { content: valid, sectionIds, problems } = validateContent(content, shellSections.map((section) => section.id));
   for (const { message } of problems) console.warn(message);
   setUpNavigation(sectionIds);
 
-  // The text renders at once. The coverage dates and the backdrop each follow when their own file
-  // arrives, so one unusable file never holds back the other.
+  // The text renders at once. The coverage dates and the banner's outlines each follow when their own
+  // file arrives, so one unusable file never holds back the other.
   renderPage(valid);
   // Web fonts can change the steps' sizes after this first layout; redraw the connectors when they load.
   document.fonts?.ready?.then(() => redrawConnectors());
   const assets = [
     fetchData('metadata.json', isMetadata).then((metadata) => renderStatistics(valid.stats, valid.datasets.length, metadata)),
-    fetchData('lapd_divisions.geojson', hasUsableOutline).then(renderBackdrop),
+    outlinesDrawn,
   ];
   for (const result of await Promise.allSettled(assets)) {
     if (result.status === 'rejected') console.warn(`A data file could not be shown (${result.reason})`);
@@ -1788,7 +1655,7 @@ async function init() {
 }
 
 /**
- * Resolves once the page has rendered, including the fetched coverage dates and backdrop. It
- * resolves even when a data file is missing or unusable; those parts keep their fallback.
+ * Resolves once the page has rendered, including the fetched coverage dates and the banner's outlines.
+ * It resolves even when a data file is missing or unusable; those parts keep their fallback.
  */
 export const ready = init();

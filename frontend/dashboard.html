@@ -13,26 +13,10 @@
 </head>
 <body>
   <main class="dashboard-container">
-    <section class="header-card">
-      <div class="header-text">
-        <div class="eyebrow">California Crime Dashboard</div>
-        <h1>Los Angeles, San Diego and San Francisco compared</h1>
-        <div id="dashboardMeta" class="meta"></div>
-      </div>
-      <div class="header-actions">
-        <nav class="header-links" aria-label="Pages">
-          <a class="header-link" href="index.html">Home</a>
-          <a class="header-link" href="about.html">About</a>
-        </nav>
-        <button id="themeToggle" class="theme-toggle secondary" type="button" aria-pressed="true" title="Switch to light mode">
-          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <span id="themeToggleText" class="visually-hidden">Light mode</span>
-        </button>
-      </div>
-    </section>
+    <header id="siteBanner" data-page="dashboard"></header>
 
     <section class="filter-bar" aria-label="Filters">
+      <p id="dashboardMeta" class="meta filter-summary"></p>
       <div class="filter-row">
         <div class="filter-field">
           <span class="field-label" id="citiesLabel">Cities</span>
@@ -228,6 +212,7 @@
     </section>
 
     <div id="status" class="status">Loading data…</div>
+    <footer id="siteFooter"></footer>
   </main>
   <script type="module" src="app.js"></script>
 </body>

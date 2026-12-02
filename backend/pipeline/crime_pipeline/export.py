@@ -1,6 +1,6 @@
 """Write the website's data bundle from crime.db and check how it joins to the ZIP data.
 
-`crime-pipeline export` reads crime.db, the ZIP files and the SF and LA boundary files in
+`crime-pipeline export` reads crime.db, the ZIP files and the SF, LA and county boundary files in
 the data folder, and writes small pre-aggregated files to Paths.export_dir (frontend/data/):
 
     zip_monthly.json          offenses per city, month, ZIP and crime category
@@ -20,6 +20,7 @@ the data folder, and writes small pre-aggregated files to Paths.export_dir (fron
     lapd_area_socioeconomic.json  census estimates per LAPD area, from the ZIPs that overlap it
     area_profiles.json        census figures and square miles of each city's own ZIPs (SD, SF) and
                               LAPD areas (LA), for the home page's comparisons
+    county_outlines.geojson   California's 58 counties, simplified, for the home page's backdrop
     compatibility_report.md   how the crime data's ZIPs and divisions join to the files above
 
 Counts cover comparable offenses only: the three default filters in DATA_CONTRACT.md.
@@ -47,6 +48,11 @@ CURRENT_SF_DISTRICTS = geo.SF_DISTRICT_MAPS[-1][0]  # the map with no end date
 # this size: under a pixel at neighborhood zoom. The web file stays under 0.1 MB.
 LA_SIMPLIFY_TOLERANCE = 0.0001
 COORDINATE_DECIMALS = 5  # about 1 m
+
+# The home page backdrop draws California about 1,400 px across, so about 1 km (a pixel) of detail
+# is enough, and the file stays under 50 KB.
+OUTLINE_SIMPLIFY_TOLERANCE = 0.01
+OUTLINE_DECIMALS = 3  # about 100 m
 
 SOCIOECONOMIC_VALUES = ["Total_Population", "Median_Household_Income", "Median_Home_Value", "Below_Poverty_Level"]
 
@@ -199,12 +205,12 @@ def zcta_polygons(zcta, zips):
             for feature in zcta["features"] if feature["properties"]["ZCTA5"] in zips]
 
 
-def simplify_features(features, tolerance):
-    """Copies of the features with geometry simplified to tolerance (degrees) and coordinates rounded."""
+def simplify_features(features, tolerance, decimals=COORDINATE_DECIMALS):
+    """Copies of the features with geometry simplified to tolerance (degrees) and coordinates rounded to decimals."""
     simplified = []
     for feature in features:
         polygon = shapely.geometry.shape(feature["geometry"]).simplify(tolerance)
-        rounded = shapely.transform(polygon, lambda coordinates: coordinates.round(COORDINATE_DECIMALS))
+        rounded = shapely.transform(polygon, lambda coordinates: coordinates.round(decimals))
         simplified.append({**feature, "geometry": shapely.geometry.mapping(rounded)})
     return simplified
 
@@ -290,6 +296,15 @@ def area_socioeconomic(divisions, zip_features, socio):
         estimates.append({"area_number": properties["area_number"], "area_name": properties["area_name"],
                           **area_estimate(contributions)})
     return estimates
+
+
+def county_outlines(counties):
+    """FeatureCollection of the counties for the home page backdrop, each with only properties.name,
+    simplified to OUTLINE_SIMPLIFY_TOLERANCE and rounded to OUTLINE_DECIMALS."""
+    simplified = simplify_features(counties, OUTLINE_SIMPLIFY_TOLERANCE, OUTLINE_DECIMALS)
+    features = [{"type": "Feature", "properties": {"name": county["properties"]["NAME"]}, "geometry": outline["geometry"]}
+                for county, outline in zip(counties, simplified)]
+    return {"type": "FeatureCollection", "features": features}
 
 
 def square_miles(geometry):
@@ -478,6 +493,8 @@ def run(paths):
     area_estimates = area_socioeconomic(divisions, statewide["features"], socio)
     write_json(out / "lapd_area_socioeconomic.json", area_estimates)
     write_json(out / "area_profiles.json", area_profiles(zip_polygons["features"], socio, divisions, area_estimates))
+    counties = json.loads((geo.ca_boundary_dir(paths) / geo.CA_COUNTIES_FILE).read_text())["features"]
+    write_json(out / "county_outlines.geojson", county_outlines(counties))
     population_note = population_comparison(area_estimates, city_populations())
 
     division_boundaries = {

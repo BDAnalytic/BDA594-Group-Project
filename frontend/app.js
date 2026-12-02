@@ -1,5 +1,7 @@
-// Page entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab.
+// Page entry point: loads the data, sets up the banner and footer, wires the filter bar and tabs, and renders the active tab.
 
+import { setUpBanner } from './banner.js';
+import { setUpFooter } from './footer.js';
 import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { renderCorrelation } from './correlation.js';
 import { loadData } from './data.js';
@@ -10,7 +12,7 @@ import { renderTrends, setUpTrends } from './trends.js';
 import { renderStatistics, setUpStatistics } from './statistics.js';
 
 const elements = Object.fromEntries([
-  'themeToggle', 'themeToggleText', 'status', 'dashboardMeta', 'tabBar',
+  'status', 'dashboardMeta', 'tabBar',
 ].map((id) => [id, document.getElementById(id)]));
 
 const RENDERERS = {
@@ -67,22 +69,16 @@ function showTab(name) {
   }
 }
 
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  elements.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
-  elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
-  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
-  setMapTheme(theme);
-}
-
 async function init() {
-  setTheme('dark');
-  elements.themeToggle.addEventListener('click', () => {
-    setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
-    if (!data) return;
-    paintCityToggles();
-    render();
+  setUpBanner({
+    onThemeChange: () => {
+      setMapTheme(currentTheme());
+      if (!data) return;
+      paintCityToggles();
+      render();
+    },
   });
+  setUpFooter();
   // The home page links straight to a tab, such as dashboard.html#map.
   const linkedTab = window.location.hash.slice(1);
   if (linkedTab in RENDERERS) showTab(linkedTab);

@@ -1,4 +1,4 @@
-// The editable copy and data of the About page: hero text, statistics, narratives, methodology steps,
+// The editable copy and data of the About page: introduction text, statistics, narratives, methodology steps,
 // datasets, limitations, personnel and course details. Edit this file to change what the page says.
 //
 // Prose that was drafted by an AI assistant ends with " -AI". The page shows the suffix exactly as
@@ -28,8 +28,6 @@ export const content = {
     groupName: 'Bad Data Analytics',
     // The browser tab title. about.html's own <title> is a generic "About" until this is set.
     pageTitle: 'About · California City Crime Dashboard',
-    // The small label above the hero title, matching the dashboard's header.
-    eyebrow: 'California Crime Dashboard',
     title: 'Reported crimes across three California cities with one shared scale.',
     subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2025, built for a graduate big-data course.',
     description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto catorgorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
@@ -597,21 +595,21 @@ export const content = {
       primaryRole: 'Team Coordinator',
       secondaryResponsibilities: [
         'Project Management',
-        'Web Application Development',
-        'Data Engineering',
-        'Dataset Standardization',
+        'Web App Development',
         'Feature Engineering',
-        'Dashboard Development',
+        'Dashboard Design',
         'Data Collection & Preprocessing',
+        'Dataset Standardization',
         'Statistical Analysis Support',
-        'Software Testing & Validation',
+        'Software Testing & Validation'
       ],
       biography: 'Background in applied mathematics, statistics, GIS, and spatial data analysis. Experienced in developing interactive analytical platforms, geospatial visualizations, and data-driven web applications. Research interests include scientific visualization, computational modeling, and big data analytics.',
       contributions: 'Coordinates team operations, facilitates meetings, tracks individual assignments, and oversees project deliverables. Established the foundational architecture and application shell of the research platform, developed the About page, and designed and implemented the exploratory data analysis dashboard and its interactive analytical panels. Standardized disparate datasets to facilitate consistent data integration, analysis, and visualization across the platform. Additionally supports data collection, statistical analysis, feature development, and application testing.',
       profileImage: null,
-      socialLinks: [ {label: 'LinkedIn', url: 'https://www.linkedin.com/in/matthew-tu-5b34871b5/'} ,
-                     {label: 'GitHub', url: 'https://github.com/T-Matt'}
-                  ],
+      socialLinks: [
+                     {label: 'GitHub', url: 'https://github.com/T-Matt'},
+                     {label: 'LinkedIn', url: 'https://www.linkedin.com/in/matthew-tu-5b34871b5/'} ,
+                   ],
     },
     {
       id: 'member-2',
@@ -620,6 +618,8 @@ export const content = {
       primaryRole: 'Data Engineer',
       secondaryResponsibilities: [
         'Feature Engineering',
+        'Web App Development',
+        'Dashboard Design',
         'Data Preprocessing',
         'Exploratory Data Analysis',
         'Statistical Analysis',
@@ -643,10 +643,12 @@ export const content = {
         'GIS Development',
         'Spatial Data Analysis',
         'Data Collection',
+        'Data Preprocessing',
         'Statistical Analysis',
-        'Web Application Development',
+        'Web App Development',
         'Dashboard Design',
         'Video Production & Editing',
+        'Software Testing & Validation'
       ],
       biography: 'Background in statistics with extensive experience in geographic information systems, spatial data analysis, and database management. Currently pursuing a master’s degree in Big Data Analytics at San Diego State University and working with geospatial data at the SDSU Climate Informatics Lab.',
       contributions: 'Established the foundational Leaflet map framework for the interactive geospatial dashboard and developed the initial statistics tab. Led the collection of geographic boundary data in GeoJSON format and census datasets to support spatial and statistical analysis. Additionally contributes to dashboard development, geospatial visualization, and research analysis.',
@@ -667,7 +669,9 @@ export const content = {
         'Web Development', 
         'Dashboard design', 
         'Frontend testing', 
-        'Per-capita rate analysis'
+        'Per-capita rate analysis',
+        'GIS Development',
+        'Software Testing & Validation'
       ],
       biography: 'Built and tested the crime dashboard that compares Los Angeles, San Diego and San Francisco. Focused on turning city crime data into clear, per-capita views people can filter and explore, and on keeping the site reliable and maintainable.',
       contributions: 'Built the per-100,000 population rates used across the Map tab, with a per-capita analysis notebook behind them. Designed the pill-style filter bar that replaced the dropdowns. Added one map panel per selected city, with SD and SF broken down by crime category. Hardened the Statistics tab: safe rendering, handling of cities with no data, counting days with no offenses, and small rates no longer shown as 0.0. Wrote the frontend test suite for the filters, pills and map rates. Fixed the LA date parsing so both LAPD export formats load. Moved the ZIP monthly export from crime groups to crime categories.',

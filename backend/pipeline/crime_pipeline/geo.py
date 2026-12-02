@@ -8,6 +8,8 @@ Boundary files live in <data folder>/boundaries/ and are downloaded once with
     sf/sf_zcta_2020.geojson              2020 Census ZIP Code Tabulation Areas around SF (Census TIGERweb)
     la/lapd_divisions.geojson            LAPD's 21 areas, merged from the reporting districts in the
                                          City of Los Angeles LAPD map service (LAPD_DIVISIONS_LAYER)
+    ca/ca_counties.geojson               California's 58 counties, generalized to 1:5,000,000 and
+                                         clipped to the shoreline (Census TIGERweb, CA_COUNTIES_QUERY)
 
 SFPD redrew its district boundaries on 2026-10-01, so each crime is matched
 against the district map in effect on its occurred_date. LA crimes have no
@@ -52,6 +54,14 @@ BOUNDARY_SOURCES = {
     SF_ZCTA_FILE: TIGERWEB_ZCTA_QUERY,
 }
 
+# The generalized (cartographic) counties follow the shoreline; TIGERweb's standard county layer
+# follows the legal boundaries, which run out to sea and across San Francisco Bay.
+CA_COUNTIES_QUERY = (
+    "https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/12/query?"
+    + urllib.parse.urlencode({"where": "STATE='06'", "outFields": "GEOID,NAME", "outSR": 4326, "f": "geojson"})
+)
+CA_COUNTIES_FILE = "ca_counties.geojson"
+
 # LAPD reporting districts (about 1,135), each with its area number (1-21) in PREC.
 LAPD_DIVISIONS_LAYER = "https://maps.lacity.org/lahub/rest/services/LAPD/MapServer/3"
 LAPD_DIVISIONS_FILE = "lapd_divisions.geojson"
@@ -65,6 +75,10 @@ def sf_boundary_dir(paths):
 
 def la_boundary_dir(paths):
     return paths.boundaries_dir / "la"
+
+
+def ca_boundary_dir(paths):
+    return paths.boundaries_dir / "ca"
 
 
 def download_json(url, context):
@@ -126,7 +140,7 @@ def dissolve_lapd_divisions(features, areas):
 
 
 def fetch_boundaries(paths):
-    """Download the SF boundary files and the LAPD division polygons into the data folder."""
+    """Download the SF boundary files, the LAPD division polygons and the California counties into the data folder."""
     # certifi's certificates: uv-installed Pythons on macOS don't see the system ones.
     context = ssl.create_default_context(cafile=certifi.where())
 
@@ -146,6 +160,14 @@ def fetch_boundaries(paths):
     (folder / LAPD_DIVISIONS_FILE).write_text(json.dumps(divisions))
     print(f"Saved {len(divisions['features']):>3} areas, merged from {len(districts):,} reporting districts, "
           f"to {folder.relative_to(paths.data_dir)}/{LAPD_DIVISIONS_FILE}")
+
+    counties = download_json(CA_COUNTIES_QUERY, context)
+    if not counties.get("features"):
+        raise RuntimeError(f"{CA_COUNTIES_FILE}: download returned no features ({CA_COUNTIES_QUERY})")
+    folder = ca_boundary_dir(paths)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / CA_COUNTIES_FILE).write_text(json.dumps(counties))
+    print(f"Saved {len(counties['features']):>3} areas to {folder.relative_to(paths.data_dir)}/{CA_COUNTIES_FILE}")
 
 
 def read_areas(path, name_field):

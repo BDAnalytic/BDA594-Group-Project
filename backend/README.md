@@ -42,7 +42,7 @@ crime-pipeline all      # clean → standardize → check → load → export (~
 | `crime-pipeline check` | Quality checks. Exits with code 1 if any fail. |
 | `crime-pipeline load` | `data/standardized/` → `data/crime.db` |
 | `crime-pipeline export` | `data/crime.db` → `../frontend/data/`. Exits with code 1 if a San Francisco ZIP or police district, or an LAPD area, has no polygon. |
-| `crime-pipeline fetch-boundaries` | Re-downloads the SF boundary files and the LAPD division polygons. They're already in git, so only needed to refresh them. |
+| `crime-pipeline fetch-boundaries` | Re-downloads the SF boundary files, the LAPD division polygons and the California counties. They're already in git, so only needed to refresh them. |
 
 `clean` and `standardize` accept `--cities LA SD SF` to run only some cities. To use a different data folder, pass `--data-dir <folder>` or set `CRIME_DATA_DIR`.
 
@@ -92,6 +92,7 @@ LAPD reports each crime's area only, with no address or coordinates. For the web
 | `socioeconomic.csv`, `zip_codes.geojson`, `sfpd_districts.geojson` | ZIP socioeconomic rows and map shapes |
 | `lapd_divisions.geojson`, `lapd_area_socioeconomic.json` | Simplified LAPD area shapes, and population, income, home value and poverty estimated per area from the ZIPs that overlap it |
 | `area_profiles.json` | Census figures and square miles for each ZIP inside San Diego and San Francisco (by postal name) and each LAPD area, for the home page |
+| `county_outlines.geojson` | California's 58 counties, simplified to about 1 km, for the home page banner |
 
 It also writes `frontend/data/compatibility_report.md`. For each city it shows how many ZIPs and police divisions in the crime data match the socioeconomic CSV, the ZIP polygons and the division boundaries, and how many offenses have no usable geography. It names the San Diego ZIPs that have no polygon; those are PO boxes and out-of-area addresses, so they are reported but don't fail the step.
 
@@ -103,6 +104,7 @@ The LAPD area estimates weight each overlapping ZIP by the share of its area ins
 | `data/census/ca_socioeconomic_2018_present.csv` | Population, income, home value and poverty by ZIP and year, 2018 onward |
 | `data/boundaries/sf/sf_zcta_2020.geojson` | Fills SF ZIPs missing from the statewide file (currently 94188) |
 | `data/boundaries/sf/sfpd_districts_current.geojson` | Copied unchanged for the SF district layer |
+| `data/boundaries/ca/ca_counties.geojson` | California's 58 counties, generalized and clipped to the shoreline. Simplified for the home page banner. |
 | `data/boundaries/la/lapd_divisions.geojson` | LAPD area polygons, simplified for the LA map and overlaid on the ZIP polygons for the area estimates |
 | `pipeline/crime_pipeline/lookups/city_population.csv` | City populations, 2020–2025, from the Census Bureau's Vintage 2025 city estimates (`sub-est2025_6.csv`, the file the per-capita notebook downloads). Update it when a new vintage is published. |
 
@@ -122,6 +124,7 @@ Datasets and services the pipeline and notebooks read. Publishers, links and dat
 | lapdonline.org | LAPD bureau assignments in `lapd_areas.csv` |
 | FBI National Incident-Based Reporting System (NIBRS) offense definitions | Codes, descriptions, categories and flags in `nibrs_offenses.csv` |
 | City of Los Angeles LAPD map service, reporting districts | The 21 LAPD area polygons; `fetch-boundaries` downloads and merges them |
+| Census TIGERweb generalized counties, 1:5,000,000 (`Generalized_ACS2025/State_County`) | California's county outlines for the home page banner; `fetch-boundaries` downloads them |
 | `ca_zip_codes.geojson` (source to be confirmed) | ZIP polygons for the web export and the LAPD area overlay |
 | `ca_socioeconomic_2018_present.csv` (source to be confirmed) | ZIP socioeconomic rows for the web export and the LAPD area estimates |
 

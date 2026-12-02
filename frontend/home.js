@@ -1,13 +1,15 @@
 // Home page: one headline finding each from the Compare, Statistics and Map tabs, plus how offense rates
 // differ with poverty, worked out from the dashboard's data over the dates all three cities cover.
 
+import { setUpBanner } from './banner.js';
+import { setUpFooter } from './footer.js';
 import { PER_RESIDENTS, fetchData, populationFor, populationsByCity } from './data.js';
 import { formatDate, formatNumber, joinNames, themeColors } from './display.js';
 import { UNRELIABLE_LA_GROUPS } from './filters.js';
 import { describe, fillZeroDays } from './statistics.js';
 
 const elements = Object.fromEntries([
-  'themeToggle', 'themeToggleText', 'status', 'findingsScope',
+  'status', 'findingsScope',
   'compareAnswer', 'compareCities', 'statisticsAnswer', 'statisticsCities', 'mapAnswer', 'mapCities',
   'povertyAnswer', 'povertyCities', 'censusScope',
 ].map((id) => [id, document.getElementById(id)]));
@@ -249,19 +251,9 @@ function render() {
   renderPoverty(findings.quarters);
 }
 
-/** Applies a theme. The toggle's label names the action it offers. */
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  elements.themeToggleText.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
-  elements.themeToggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
-}
-
 async function init() {
-  setTheme('dark');
-  elements.themeToggle.addEventListener('click', () => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-    render();
-  });
+  const outlinesDrawn = setUpBanner({ onThemeChange: render });
+  setUpFooter();
 
   try {
     const files = ['metadata.json', 'crime_categories.json', 'daily_counts.json', 'city_population.json', 'zip_monthly.json',
@@ -310,6 +302,7 @@ async function init() {
     elements.status.textContent = `Error loading data: ${error.message}`;
     elements.status.classList.add('error');
   }
+  await outlinesDrawn;
 }
 
 export const ready = init();

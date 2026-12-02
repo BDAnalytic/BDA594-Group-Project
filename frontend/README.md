@@ -5,10 +5,13 @@ A static web page that compares crime in Los Angeles, San Diego and San Francisc
 | File | What it is |
 |---|---|
 | `index.html`, `home.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
-| `dashboard.html` | Dashboard layout: header, shared filter bar, tab bar and one panel per tab |
+| `banner.js` | The banner every page shares: title, intro, buttons to the other two pages, the cities' emblems, the county outlines and the theme toggle (see [Banner](#banner)) |
+| `footer.js` | The footer every page shares: the not-official note, the data disclaimer, a link to the sources and the copyright line (see [Footer](#footer)) |
+| `dashboard.html` | Dashboard layout: banner, shared filter bar, tab bar and one panel per tab |
 | `about.html`, `about.js`, `about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
-| `about-content.js` | Everything the About page says: hero text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
-| `app.js` | Dashboard entry point: loads the data, wires the filter bar, theme toggle and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
+| `outlines.js` | Projects GeoJSON areas to SVG paths, turned and fitted to a box, for the banner's county outlines |
+| `about-content.js` | Everything the About page says: introduction text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
+| `app.js` | Dashboard entry point: loads the data, sets up the banner, wires the filter bar and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
 | `data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `filters.js` | The shared filter bar and the `filters` state object every tab reads |
 | `pills.js` | The pill buttons used by the filter bar and each tab's controls, single-choice or multi-select |
@@ -58,7 +61,7 @@ npm test
 ```
 
 They cover the pill buttons (single-choice and multi-select), the whole filter bar (the crime selection rules and pill states, the selection text, date presets and typed dates, measure, cities and the Los Angeles note), the Trends tab's traces, axes, panel headings, hover labels and control states for each Plot type with 1 item (Burglary) and 5 items (All), Include sum in Per city and Combined, and the 7-item fallback entered from each Plot type and cleared again, the label ink and category shades in both themes, the Compare tab's notes, Los Angeles marks, Crime mix segments and Day of week grid for a mixed selection, the Map's per-100,000 rate and its per-crime rows (item counts, per-row breaks, hues and visibility with 1 to 3 rows, for all three cities and for one), and the Statistics tab (its summary maths, KPI cards, threshold query and records table). A whole-page test loads `dashboard.html` and `app.js` on the checked-in data and picks all of Violent plus Burglary. It checks these against totals worked out from the raw files:
-- **Filter bar and header:** the pressed and half-pressed pills, the selection text and the total.
+- **Filter bar:** the pressed and half-pressed pills, the selection text and the total.
 - **Trends:** a panel per city with two lines each, Violent and Burglary, each summing to that city's total for the crime, in the crime's color, and the note.
 - **Compare:** the category rows and values, each city's Violent and Burglary mix shares, its seven weekday averages, the LA hour line, and every note.
 - **Map:** each ZIP and LAPD area tooltip count, every legend range against quantile thresholds pooled from those counts, and each area's shade against its legend class.
@@ -66,11 +69,11 @@ They cover the pill buttons (single-choice and multi-select), the whole filter b
 
 Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
 
-`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
+`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines and the theme toggle. `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
 
 `correlation.test.js` covers the Correlation tab's maths and points on small made-up data: the ZIP and LAPD-area points for the picked categories and whole months, the population floor and missing values, Spearman's ρ (ties, 2 and 3 points, flat series) and the trend line. `correlation-tab.test.js` loads `dashboard.html` and `app.js` on the checked-in data and drives the tab with real pill clicks: one chart per toggled city with a real ρ, SD and SF offenses that are not zero, and a redraw (or none, for Measure) when the crimes, dates, factor, scale, cities or theme change. It also drives the Reset zoom button through a Plotly stub that keeps the layout and changes its ranges in place, as Plotly does: shown after a zoom of either axis or either end of the y range, hidden after a reset, a double-click or a redraw, kept when only the x axis is reset (on the linear scale), a double-click that goes back to the right range after a redraw or a scale change, back after a chart is emptied and drawn again, and Plotly's own zoom tip off on these charts and still on for the others. The tab's trend line, log axis, colors and layout still need a browser check.
 
-`about.test.js` covers the About page: its sections and navigation, the content validator, the hero and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid (names and initials read from `about-content.js`), where the ` -AI` markers may appear, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
+`about.test.js` covers the About page: its sections and navigation, the content validator, the introduction and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid (names and initials read from `about-content.js`), where the ` -AI` markers may appear, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
 
 ## What the page shows
 
@@ -88,7 +91,7 @@ The bar at the top applies to every tab. A change redraws the tab you're on, and
   - At least one category stays picked, like the city toggles.
 - A yellow note appears when LA is selected with any Society or Other category picked, and names the affected groups. LA's data only includes offenses with a victim, so those numbers undercount.
 
-The header shows the selection and its total offenses, and each Trends and Compare chart note opens by naming the selection the same way ("Crimes shown: …"). When no selected city records the time of day, the empty Hour of day chart's note opens "Crimes selected: …" instead. Whole groups are named first, then categories picked from other groups ("Violent + Burglary"). Past three items the categories collapse to a count ("Violent + 4 categories"), and everything picked reads "All crime groups".
+The first line of the filter card shows the selection and its total offenses, and each Trends and Compare chart note opens by naming the selection the same way ("Crimes shown: …"). When no selected city records the time of day, the empty Hour of day chart's note opens "Crimes selected: …" instead. Whole groups are named first, then categories picked from other groups ("Violent + Burglary"). Past three items the categories collapse to a count ("Violent + 4 categories"), and everything picked reads "All crime groups".
 
 ### Compare tab
 
@@ -155,6 +158,18 @@ Offenses over time, with a line for each selected city and each picked crime. Th
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
 
+## Banner
+
+Every page opens with the same banner, drawn by `banner.js` into the page's empty `<header id="siteBanner" data-page="…">`: the title, a short intro, buttons to the other two pages, the cities' emblems and the theme toggle. The buttons follow the site order Home, Dashboard, About, leaving out the current page, and the first is the filled one: the home page shows "Open the dashboard" and "About us", the dashboard "Home" and "About us", and the About page "Home" and "Open the dashboard". Every page opens in dark mode; after each switch the banner tells the page, which redraws what the theme colors (charts, map tiles, city lines).
+
+The right side shows the three cities' emblems from `images/`, in the title's order: the Los Angeles city seal and the San Diego and San Francisco police patches. Each file is 240 px tall and the page shows them at one shared height. On narrow screens they wrap below the buttons.
+
+Behind the text, faint outlines of California's 58 counties sit in the banner's left half. The state is turned 55° counterclockwise, so the coast runs along the bottom edge with the ocean below, from the north coast on the left to San Diego on the right. The map is fitted, bottom-aligned, inside the box that `.county-outlines` sets in `styles.css`: its `width` sets how much of the banner the map may span, and its `height` is the zoom. At a height of 100% the whole state shows; above that the map grows and the inland counties are cropped at the top (it is 150% now). The outlines come from `data/county_outlines.geojson`, a 50 KB file of simplified shapes, and are decoration only, hidden from screen readers. Nothing on the page waits for them, and if the file fails to load the banner shows no outlines.
+
+## Footer
+
+Every page ends with the same footer, filled in by `footer.js` into the page's empty `<footer id="siteFooter">`. It says the site is a student project for BDA/GEOG 594, not affiliated with or endorsed by the three cities or their police departments and not an official San Diego State University publication, and that the emblems only identify each city. It says the crime data comes as each city reported it, may differ from official statistics and has no guarantee of accuracy, and links to About › Data sources for the full list of sources. It ends with "© 2026 Bad Data Analytics". Change the wording in `footer.js`; every page picks it up.
+
 ## Home page
 
 `index.html` is the site's front door. It shows one finding each from three tabs, and one from the census data, worked out by `home.js` from the same `data/` files when the page loads, so they stay current after a data refresh:
@@ -170,15 +185,15 @@ Every finding uses Violent, Property and Vehicle crimes over the dates all three
 
 The census comparisons read `data/area_profiles.json`. A city's figures combine its own areas: ZIP codes with its postal name (San Diego also counts La Jolla and San Ysidro, its neighborhoods with their own post offices) and Los Angeles's 21 LAPD areas. The neighboring towns on San Diego's map, such as Chula Vista, are left out, since San Diego police don't patrol them. ZIP codes show an area name beside them, such as "ZIP 92101 · Downtown": a neighborhood inside the city, or the town's name elsewhere on the map. A city's median income is the mean of its areas' medians, weighted by residents. Offenses per resident run high in downtowns, where many people work or visit but few live. The page says the figures describe and don't show causes.
 
-The page loads only the seven data files it needs, and no charting or map libraries. It shares `styles.css` with the dashboard and opens in dark mode with its own toggle.
+The page loads only the seven data files it needs, plus the banner's outlines, and no charting or map libraries. It shares `styles.css` with the dashboard.
 
 ## About page
 
-`about.html` is a static page, linked from the home page and dashboard headers, that presents the project as a research showcase. It has seven sections: introduction (with the hero and four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. In the methodology diagram, each source's links share one line down the open space below it and branch into their steps, links that skip a pipeline step loop beside the column, every line ends in an arrowhead, and a legend explains the step colors. On narrow screens, where the steps stack, lines run down the right side instead. Body text widens with the window, up to about 100 characters a line, and the dataset cards and limitations sit two per row wherever the section is wide enough. It shares `styles.css` and the fonts with the dashboard, adds `about.css`, and loads no charting or map libraries. It opens in dark mode with its own toggle.
+`about.html` is a static page, linked from the banner on the other pages, that presents the project as a research showcase. Below the banner, the table of contents sits on the left and the sections on the right. It has seven sections: introduction (opening with the project's title, subtitle, description and course line, then four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. In the methodology diagram, each source's links share one line down the open space below it and branch into their steps, links that skip a pipeline step loop beside the column, every line ends in an arrowhead, and a legend explains the step colors. On narrow screens, where the steps stack, lines run down the right side instead. Body text and lists span the content column, lining up with the dataset cards and limitations, which sit two per row wherever the section is wide enough. The page itself stops widening at 1,500 px. It shares `styles.css`, the fonts and the banner with the dashboard, adds `about.css`, and loads no charting or map libraries.
 
 In the methodology diagram, choosing a step fills one details panel below the diagram. Choosing it with the keyboard (Enter or Space) moves focus to the panel, and the panel's "Back to …" button returns focus to the step. Tapping or clicking a step scrolls the panel into view when it is off screen, as it is for early steps on a phone.
 
-The page reads only two data files: `data/metadata.json` for the coverage dates in the statistics, and `data/lapd_divisions.geojson` for the faint outline map behind the hero. If `metadata.json` is missing or unusable, the Coverage figure stays and reads "Not available". If `lapd_divisions.geojson` is missing or unusable, the hero shows no outline. Either way the browser console gets a warning and the rest of the page still renders.
+The page reads only two data files: `data/metadata.json` for the coverage dates in the statistics, and the banner's `data/county_outlines.geojson`. If `metadata.json` is missing or unusable, the Coverage figure stays and reads "Not available". If the outlines are missing, the banner shows none. Either way the browser console gets a warning and the rest of the page still renders.
 
 ### Editing the content
 
@@ -186,7 +201,7 @@ Everything the page says lives in `about-content.js`, a plain JavaScript module 
 
 | Field | What it holds |
 |---|---|
-| `project` | The browser tab title (`pageTitle`), the hero's eyebrow, title, subtitle and description, and the group name |
+| `project` | The browser tab title (`pageTitle`), the Introduction's opening title, subtitle and description, and the group name |
 | `COMPARABLE_OFFENSES`, `stats` | The per-city comparable offense counts and their sum, the four statistic labels (`figures`) and the note on how the counts were processed. Update the counts after each `crime-pipeline export` from the "out of N" totals in `data/compatibility_report.md`; a test fails when they differ |
 | `narratives` | Introduction, motivation, objectives, research questions, methodology overview and acknowledgments, as lists of paragraphs or items |
 | `methodology` | The diagram's `steps` (id, kind, title, short, description, technologies, inputs, outputs, limitations) and the `links` between them. Rows follow the links: a step sits below its deepest input |
@@ -231,6 +246,7 @@ What the page and its `data/` files come from. Publishers, links and dates are i
 | Census Bureau Vintage 2025 city population estimates (`sub-est2025_6.csv`) | Per-100,000 rates on the Trends and Compare tabs (`data/city_population.json`) |
 | LAPD Crime Data from 2020 to Present (data.lacity.org) | LAPD area center points in `data/lapd_areas.json`; the page doesn't read this file |
 | City of Los Angeles LAPD map service, reporting districts | LAPD area shapes on the LA map (`data/lapd_divisions.geojson`) |
+| Census TIGERweb generalized counties, 1:5,000,000 | The county outlines behind the home page banner (`data/county_outlines.geojson`) |
 | `ca_zip_codes.geojson` (likely the CA Zip Code Boundaries dataset on data.ca.gov; unverified) | ZIP shapes on the SD and SF maps, and the overlay behind the LA area estimates |
 | `ca_socioeconomic_2018_present.csv` (likely Census American Community Survey 5-year estimates by ZCTA; unverified) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
 | Leaflet 1.9.4 (unpkg CDN) | The Map tab |

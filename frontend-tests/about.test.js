@@ -12,7 +12,7 @@ const SECTION_IDS = ['introduction', 'motivation', 'methodology', 'data-sources'
 const aboutCss = readFileSync(join(FRONTEND, 'about.css'), 'utf8');
 const aboutSource = readFileSync(join(FRONTEND, 'about.js'), 'utf8');
 const readData = (name) => readFileSync(join(FRONTEND, 'data', name), 'utf8');
-const DATA_FILES = Object.fromEntries(['metadata.json', 'lapd_divisions.geojson'].map((name) => [name, readData(name)]));
+const DATA_FILES = Object.fromEntries(['metadata.json', 'county_outlines.geojson'].map((name) => [name, readData(name)]));
 const METADATA = JSON.parse(DATA_FILES['metadata.json']);
 const COMPATIBILITY_REPORT = readData('compatibility_report.md');
 
@@ -158,17 +158,13 @@ describe('the About page shell', () => {
     for (let i = 1; i < levels.length; i += 1) assert.ok(levels[i] <= levels[i - 1] + 1, `heading level ${levels[i]} after ${levels[i - 1]}`);
   });
 
-  it('links the home page, the dashboard and the About page to each other', async () => {
-    const linksOn = (document, selector) => Object.fromEntries(
-      [...document.querySelectorAll(`${selector} .header-links a`)].map((link) => [link.textContent.trim(), link.getAttribute('href')]),
-    );
-    assert.deepEqual(linksOn(loadPage('dashboard.html').document, '.header-card'), { Home: 'index.html', About: 'about.html' });
-    const home = loadPage('index.html').document;
-    const homeButtons = [...home.querySelectorAll('.home-actions a')].map((link) => [link.textContent.trim(), link.getAttribute('href')]);
-    assert.deepEqual(homeButtons, [['Open the dashboard', 'dashboard.html'], ['About us', 'about.html']]);
-    assert.equal(home.querySelector('.header-links'), null, 'the home page needs no header links beside its buttons');
-    const about = await setUp();
-    assert.deepEqual(linksOn(about.document, 'header'), { Home: 'index.html', Dashboard: 'dashboard.html' });
+  it('shows the shared banner across the top, with buttons to the home page and the dashboard', async () => {
+    const { window, document } = await setUp();
+    const banner = document.querySelector('main > #siteBanner');
+    assert.ok(banner.compareDocumentPosition(document.getElementById('aboutLayout')) & window.Node.DOCUMENT_POSITION_FOLLOWING,
+      'the banner comes before the contents and the sections, so it spans the page');
+    const buttons = [...banner.querySelectorAll('.banner-actions a')].map((link) => [link.textContent, link.getAttribute('href')]);
+    assert.deepEqual(buttons, [['Home', 'index.html'], ['Open the dashboard', 'dashboard.html']]);
   });
 
   it('loads only the About modules, the stylesheets and the fonts', async () => {
@@ -863,7 +859,7 @@ describe('section navigation', () => {
     assert.deepEqual(currentLinks(document), ['#limitations']);
   });
 
-  it('lands the Introduction link and picker option on the section that starts with the hero', async () => {
+  it('lands the Introduction link and picker option on the section that opens with the project text', async () => {
     const { window, document } = await setUp();
     const navigated = hashChanged(window);
     document.querySelector('#aboutToc a[href="#introduction"]').click();
@@ -871,14 +867,11 @@ describe('section navigation', () => {
     const target = document.getElementById(window.location.hash.slice(1));
     assert.equal(target.tagName, 'SECTION');
     assert.equal(target.id, 'introduction');
-    const hero = target.firstElementChild;
-    assert.ok(hero.classList.contains('about-hero'), 'the hero is the first thing in the section');
-    for (const id of ['heroEyebrow', 'heroTitle', 'heroSubtitle', 'heroDescription', 'heroAffiliation', 'statsStrip']) {
+    assert.equal(target.firstElementChild.tagName, 'H2', 'the section heading comes first');
+    for (const id of ['introTitle', 'introSubtitle', 'introDescription', 'introAffiliation', 'statsStrip']) {
       assert.ok(target.contains(document.getElementById(id)), `#introduction contains ${id}`);
     }
-    assert.ok(hero.compareDocumentPosition(target.querySelector('h2')) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'the hero comes before the section heading');
     assert.equal(document.querySelector('#sectionPicker option[value="introduction"]').value, target.id);
-    assert.equal(document.querySelector('main > .about-hero, main > header'), null, 'no hero sits outside the sections');
   });
 
   it('follows a hash change from a table-of-contents link', async () => {
@@ -1182,7 +1175,7 @@ const textOnly = (node) => [...node.childNodes].every((child) => child.nodeType 
 const statValue = (document, name) => document.querySelector(`#statsStrip .stat[data-stat="${name}"] .stat-value`).textContent;
 const expectedCoverage = () => `${METADATA.shared_window_start} to ${METADATA.cities.map((city) => city.last_date).sort().at(-1)}`;
 
-describe('the hero and statistics', () => {
+describe('the introduction and statistics', () => {
   it('sets the tab title from the content module, with a generic About title in the page itself', async () => {
     const html = readFileSync(join(FRONTEND, 'about.html'), 'utf8');
     assert.match(html, /<title>About<\/title>/, 'the static fallback names no project');
@@ -1192,10 +1185,8 @@ describe('the hero and statistics', () => {
 
     const renamed = structuredClone(content);
     renamed.project.pageTitle = 'About · Renamed Dashboard';
-    renamed.project.eyebrow = 'Renamed Dashboard';
     about.renderPage(about.validateContent(renamed).content);
     assert.equal(document.title, 'About · Renamed Dashboard', 'editing the content updates the tab');
-    assert.equal(document.getElementById('heroEyebrow').textContent, 'Renamed Dashboard');
 
     delete renamed.project.pageTitle;
     const { content: missing, problems } = about.validateContent(renamed);
@@ -1214,47 +1205,32 @@ describe('the hero and statistics', () => {
     assert.match(prose, /compared at the city level/);
   });
 
-  it('shows the drafted hero text and the course line from the content module', async () => {
+  it('opens the Introduction with the drafted text and the course line from the content module', async () => {
     const { document } = await setUp();
     const { content } = await importFrontend('about-content.js');
-    const eyebrow = document.getElementById('heroEyebrow');
-    assert.equal(eyebrow.textContent, content.project.eyebrow);
-    assert.ok(eyebrow.classList.contains('eyebrow'), 'keeps the shared eyebrow style');
-    assert.ok(textOnly(eyebrow));
-    assert.equal(document.getElementById('heroTitle').textContent, content.project.title);
-    assert.equal(document.getElementById('heroSubtitle').textContent, content.project.subtitle);
-    assert.equal(document.getElementById('heroDescription').textContent, content.project.description);
-    const course = document.getElementById('heroAffiliation').textContent;
+    const title = document.getElementById('introTitle');
+    assert.equal(title.textContent, content.project.title);
+    assert.equal(title.tagName, 'P', 'a lead line, not a heading: the banner holds the page title');
+    assert.equal(document.getElementById('introSubtitle').textContent, content.project.subtitle);
+    assert.equal(document.getElementById('introDescription').textContent, content.project.description);
+    const course = document.getElementById('introAffiliation').textContent;
     for (const field of ['institution', 'courseCode', 'courseTitle', 'semester']) {
       assert.ok(course.includes(content.affiliation[field]), `${field} in "${course}"`);
     }
   });
 
-  it('draws the LAPD area outlines as a decorative, stroke-only backdrop', async () => {
-    const { document } = await setUp();
-    const svg = document.getElementById('heroBackdrop');
-    assert.equal(svg.getAttribute('aria-hidden'), 'true');
-    assert.match(svg.getAttribute('viewBox'), /^0 0 [\d.]+ [\d.]+$/);
-    const paths = [...svg.querySelectorAll('path')];
-    assert.equal(paths.length, JSON.parse(DATA_FILES['lapd_divisions.geojson']).features.length);
-    for (const path of paths) {
-      assert.match(path.getAttribute('d'), /^(M[\d.,L]+Z)+$/, 'one path per area, with any holes as extra rings');
-      assert.equal(path.hasAttribute('fill'), false);
-      assert.equal(path.hasAttribute('style'), false);
-    }
-  });
 
-  it('renders the hero without the backdrop when the outline file fails to load', async () => {
-    const { document, warnings } = await setUp('', () => {}, { failing: ['lapd_divisions.geojson'] });
-    assert.equal(document.getElementById('heroBackdrop').childElementCount, 0);
-    assert.notEqual(document.getElementById('heroTitle').textContent, '');
-    assert.ok(warnings.some((warning) => /lapd_divisions\.geojson could not be loaded/.test(warning)), warnings.join('\n'));
+  it('renders the page without the banner\'s county outlines when their file fails to load', async () => {
+    const { document, warnings } = await setUp('', () => {}, { failing: ['county_outlines.geojson'] });
+    assert.equal(document.getElementById('countyOutlines').childElementCount, 0);
+    assert.notEqual(document.getElementById('introTitle').textContent, '');
+    assert.ok(warnings.some((warning) => /county outlines could not be loaded/.test(warning)), warnings.join('\n'));
     assert.equal(statValue(document, 'coverage'), expectedCoverage());
   });
 
-  it('fetches only metadata.json and lapd_divisions.geojson', async () => {
+  it('fetches only metadata.json and the banner\'s county_outlines.geojson', async () => {
     const { requests } = await setUp();
-    assert.deepEqual(requests.sort(), ['lapd_divisions.geojson', 'metadata.json']);
+    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json']);
     assert.doesNotMatch(aboutSource, /daily_counts|hourly_counts|zip_monthly|division_monthly|socioeconomic\.csv/);
   });
 
@@ -1328,14 +1304,13 @@ describe('the hero and statistics', () => {
     assert.equal(note.textContent, content.stats.note);
   });
 
-  it('renders the rest of the page when the backdrop or the affiliation links container is missing', async () => {
+  it('renders the rest of the page when the affiliation links container is missing', async () => {
     const { document, warnings, requests } = await setUp('', (page) => {
-      page.getElementById('heroBackdrop').remove();
       page.getElementById('affiliationLinks').remove();
     });
     assert.deepEqual(warnings, []);
-    assert.deepEqual(requests.sort(), ['lapd_divisions.geojson', 'metadata.json']);
-    assert.notEqual(document.getElementById('heroTitle').textContent, '');
+    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json']);
+    assert.notEqual(document.getElementById('introTitle').textContent, '');
     assert.equal(statValue(document, 'coverage'), expectedCoverage());
     assert.equal(document.querySelectorAll('#limitationsList .limitation').length, 5);
     assert.equal(document.querySelectorAll('#affiliationDetails dt').length, 7, 'six course details and the group');
@@ -1416,87 +1391,25 @@ describe('the hero and statistics', () => {
   });
 
   it('falls back for each data file on its own when a successful response holds unusable JSON', async () => {
-    const badOutline = await setUp('', () => {}, { bodies: { 'lapd_divisions.geojson': '{"features":{}}' } });
-    assert.ok(badOutline.warnings.some((warning) => /lapd_divisions\.geojson could not be loaded \(unexpected structure\)/.test(warning)),
-      badOutline.warnings.join('\n'));
-    assert.equal(badOutline.document.getElementById('heroBackdrop').childElementCount, 0);
+    const badOutline = await setUp('', () => {}, { bodies: { 'county_outlines.geojson': '{"features":{}}' } });
+    assert.ok(badOutline.warnings.some((warning) => /county outlines could not be loaded/.test(warning)), badOutline.warnings.join('\n'));
+    assert.equal(badOutline.document.getElementById('countyOutlines').childElementCount, 0);
     assert.equal(statValue(badOutline.document, 'coverage'), expectedCoverage(), 'a bad outline leaves coverage alone');
 
     const badMetadata = await setUp('', () => {}, { bodies: { 'metadata.json': '{"cities":{}}' } });
     assert.ok(badMetadata.warnings.some((warning) => /metadata\.json could not be loaded \(unexpected structure\)/.test(warning)),
       badMetadata.warnings.join('\n'));
     assert.equal(statValue(badMetadata.document, 'coverage'), 'Not available');
-    assert.equal(badMetadata.document.querySelectorAll('#heroBackdrop path').length, 21, 'bad metadata leaves the backdrop alone');
+    assert.equal(badMetadata.document.querySelectorAll('#countyOutlines path').length, 58, 'bad metadata leaves the outlines alone');
 
-    // Well-formed at the top level, but with entries the renderers must skip rather than throw on.
+    // Well-formed at the top level, but with entries the renderer must skip rather than throw on.
     const oddEntries = await setUp('', () => {}, {
-      bodies: {
-        'lapd_divisions.geojson': JSON.stringify({ features: [null, { geometry: null }, { geometry: { type: 'Polygon', coordinates: [[['x', 1]]] } }] }),
-        'metadata.json': JSON.stringify({ shared_window_start: '2025-01-01', cities: [null, { last_date: 7 }, { last_date: '2026-10-20' }] }),
-      },
+      bodies: { 'metadata.json': JSON.stringify({ shared_window_start: '2025-01-01', cities: [null, { last_date: 7 }, { last_date: '2026-10-20' }] }) },
     });
-    assert.equal(oddEntries.document.getElementById('heroBackdrop').childElementCount, 0);
     assert.equal(statValue(oddEntries.document, 'coverage'), '2025-01-01 to 2026-10-20');
-    assert.ok(oddEntries.warnings.every((warning) => !/could not be shown/.test(warning)), oddEntries.warnings.join('\n'));
-    assert.ok(oddEntries.warnings.some((warning) => /lapd_divisions\.geojson could not be loaded/.test(warning)), 'no drawable outline is unusable');
-
-    // A valid but empty feature collection has no outline to draw, so it is unusable too.
-    const empty = await setUp('', () => {}, { bodies: { 'lapd_divisions.geojson': '{"type":"FeatureCollection","features":[]}' } });
-    assert.ok(empty.warnings.some((warning) => /lapd_divisions\.geojson could not be loaded \(unexpected structure\)/.test(warning)), empty.warnings.join('\n'));
-    assert.equal(empty.document.getElementById('heroBackdrop').childElementCount, 0);
-    assert.equal(statValue(empty.document, 'coverage'), expectedCoverage());
-
-    // A well-formed ring that repeats one point spans no area, so it would draw at zero size.
-    const point = JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 0], [0, 0], [0, 0]]] } }] });
-    const degenerate = await setUp('', () => {}, { bodies: { 'lapd_divisions.geojson': point } });
-    const outlineWarnings = degenerate.warnings.filter((warning) => /lapd_divisions\.geojson/.test(warning));
-    assert.deepEqual(outlineWarnings, ['data/lapd_divisions.geojson could not be loaded (unexpected structure)'], 'one warning');
-    const backdrop = degenerate.document.getElementById('heroBackdrop');
-    assert.equal(backdrop.childElementCount, 0);
-    assert.equal(backdrop.getAttribute('viewBox'), null, 'no zero-size view box');
-    assert.equal(statValue(degenerate.document, 'coverage'), expectedCoverage());
-
-    // Closed rings whose points all lie on one diagonal line span both directions but enclose no
-    // area. The second sits at real longitudes, where the shoelace sum in absolute coordinates
-    // leaves a floating-point remainder of about 2e-13 that a strict "> 0" test would accept.
-    const collinearRings = [
-      [[-118.3, 34.0], [-118.2, 34.1], [-118.1, 34.2], [-118.3, 34.0]],
-      [[-118, 34.1], [-117.9375, 34.2875], [-117.75, 34.85], [-118, 34.1]],
-    ];
-    for (const ring of collinearRings) {
-      const body = JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } }] });
-      const flat = await setUp('', () => {}, { bodies: { 'lapd_divisions.geojson': body } });
-      assert.deepEqual(flat.warnings.filter((warning) => /lapd_divisions\.geojson/.test(warning)),
-        ['data/lapd_divisions.geojson could not be loaded (unexpected structure)'], `${JSON.stringify(ring)}: one warning`);
-      assert.equal(flat.document.getElementById('heroBackdrop').childElementCount, 0, 'no path');
-      assert.equal(flat.document.getElementById('heroBackdrop').getAttribute('viewBox'), null);
-      assert.equal(statValue(flat.document, 'coverage'), expectedCoverage(), 'coverage still renders');
-    }
-
-    // Positive bounds that round to nothing at the drawing's precision: about two metres near LA.
-    const ring = [[-118.24, 34.05], [-118.23998, 34.05], [-118.23998, 34.05002], [-118.24, 34.05002], [-118.24, 34.05]];
-    const tinyBody = JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } }] });
-    const tiny = await setUp('', () => {}, { bodies: { 'lapd_divisions.geojson': tinyBody } });
-    assert.deepEqual(tiny.warnings.filter((warning) => /lapd_divisions\.geojson/.test(warning)),
-      ['data/lapd_divisions.geojson could not be loaded (unexpected structure)'], 'one warning');
-    const tinyBackdrop = tiny.document.getElementById('heroBackdrop');
-    assert.equal(tinyBackdrop.childElementCount, 0);
-    assert.equal(tinyBackdrop.getAttribute('viewBox'), null);
-    assert.equal(statValue(tiny.document, 'coverage'), expectedCoverage());
+    assert.deepEqual(oddEntries.warnings, []);
   });
 
-  it('draws the checked-in outline with a view box and paths at the same precision', async () => {
-    const { document } = await setUp();
-    const svg = document.getElementById('heroBackdrop');
-    const [, , width, height] = svg.getAttribute('viewBox').split(' ').map(Number);
-    assert.ok(width > 0 && height > 0);
-    for (const path of svg.querySelectorAll('path')) {
-      const vertices = [...path.getAttribute('d').matchAll(/([\d.]+),([\d.]+)/g)].map(([, x, y]) => [x, y]);
-      for (const coordinate of vertices.flat()) assert.match(coordinate, /^\d+\.\d$/, 'one decimal, as the view box');
-      assert.ok(vertices.every(([x, y]) => Number(x) <= width && Number(y) <= height), 'every vertex lies inside the view box');
-      assert.ok(new Set(vertices.map((vertex) => vertex.join(','))).size > 2, 'each area keeps distinct vertices');
-    }
-  });
 
   it('keeps rendering the other sections and loading data when a section is rejected', async () => {
     const { document, warnings, requests } = await setUp('', (page) => {
@@ -1504,13 +1417,13 @@ describe('the hero and statistics', () => {
     });
     assert.ok(warnings.some((warning) => /sections\[1\] is missing id/.test(warning)), warnings.join('\n'));
     assert.equal(document.getElementById('motivationText'), null, 'the rejected section is removed');
-    assert.deepEqual(requests.sort(), ['lapd_divisions.geojson', 'metadata.json']);
+    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json']);
     assert.equal(statValue(document, 'coverage'), expectedCoverage());
     assert.ok(document.querySelectorAll('#methodologyText p').length >= 1);
     assert.equal(document.querySelectorAll('#limitationsList .limitation').length, 5);
     assert.ok(document.querySelectorAll('#affiliationDetails dt').length >= 6);
     assert.ok(document.querySelectorAll('#acknowledgmentsText p').length >= 1);
-    assert.equal(document.getElementById('heroBackdrop').querySelectorAll('path').length, 21);
+    assert.equal(document.getElementById('countyOutlines').querySelectorAll('path').length, 58);
   });
 });
 
@@ -1559,7 +1472,7 @@ describe('drafted prose', () => {
       assert.deepEqual(nodes.map((node) => node.textContent), expected, selector);
       for (const node of nodes) assert.ok(textOnly(node), `${selector} holds only text`);
     }
-    for (const id of ['heroTitle', 'heroSubtitle', 'heroDescription']) assert.ok(textOnly(document.getElementById(id)));
+    for (const id of ['introTitle', 'introSubtitle', 'introDescription']) assert.ok(textOnly(document.getElementById(id)));
   });
 });
 
@@ -2542,7 +2455,7 @@ describe('the README files', () => {
     }
     assert.ok(FRONTEND_README.includes('Its card or limitation stays, with every valid field'), 'says what stays visible');
     assert.ok(FRONTEND_README.includes('their other fields still show'), 'and that standalone objects keep their valid fields');
-    assert.ok(FRONTEND_README.includes('the hero shows no outline'), 'the boundary fallback');
+    assert.ok(FRONTEND_README.includes('If the outlines are missing, the banner shows none.'), 'the outline fallback');
   });
 });
 
@@ -2594,11 +2507,10 @@ describe('about.css', () => {
     assert.ok(inputs.some((input) => /Police_Department_Incident_Reports__2018_to_Present_<date>\.csv/.test(input)));
   });
 
-  it('fits the page to the window: wider reading width, one-line empty step box, two columns where they fit', () => {
+  it('fits the page to the window: full-width body text, one-line empty step box, two columns where they fit', () => {
     const rule = (selector) => RULES.find((candidate) => candidate.media === null && candidate.selector === selector).declarations;
-    assert.match(rule('.about-page')['--reading-width'], /^clamp\(60ch, .*vw.*, 100ch\)$/);
-    for (const selector of ['.prose', '.prose-list', '.about-hero .header-text']) {
-      assert.equal(rule(selector)['max-width'], 'var(--reading-width)', selector);
+    for (const selector of ['.prose', '.prose-list', '.about-intro']) {
+      assert.equal(rule(selector)['max-width'], undefined, `${selector} spans the content column, as the two-column sections do`);
     }
     assert.equal(rule('.method-details:empty').height, 'auto', 'no empty block before a step opens');
     for (const selector of ['.dataset-group', '.limitations']) {

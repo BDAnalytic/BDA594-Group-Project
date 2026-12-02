@@ -346,6 +346,27 @@ def test_area_profiles_keep_each_citys_own_zips_and_every_lapd_area():
                            "square_miles": size}
 
 
+def test_county_outlines_keep_each_countys_name_and_smooth_small_detail():
+    # A bump 0.004 degrees high is under the simplify tolerance, so it is smoothed away.
+    bumpy = {"type": "Polygon", "coordinates": [[[0, 0], [0.5, 0.004], [1, 0], [1, 1], [0.123456, 1], [0, 0]]]}
+    counties = [{"type": "Feature", "properties": {"GEOID": "06075", "NAME": "San Francisco County"}, "geometry": bumpy}]
+
+    outlines = export.county_outlines(counties)
+
+    assert [feature["properties"] for feature in outlines["features"]] == [{"name": "San Francisco County"}]
+    ring = [list(point) for point in outlines["features"][0]["geometry"]["coordinates"][0]]
+    assert [0.5, 0.004] not in ring
+    assert [0.123, 1.0] in ring
+
+
+def test_committed_county_outlines_stay_small_and_cover_every_county():
+    path = Path(__file__).resolve().parents[2] / "frontend" / "data" / "county_outlines.geojson"
+    outlines = json.loads(path.read_text())["features"]
+    assert len(outlines) == 58
+    assert "San Diego County" in {feature["properties"]["name"] for feature in outlines}
+    assert path.stat().st_size < 60_000
+
+
 def test_population_comparison_uses_the_census_year_of_the_estimates():
     estimates = [{"year": 2024, "population": 2_000_000}, {"year": 2024, "population": 1_872_710}]
     assert export.population_comparison(estimates, export.city_populations()) == (
@@ -369,6 +390,8 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
     la_dir.mkdir()
     (la_dir / "lapd_divisions.geojson").write_text(json.dumps(collection(
         [feature({"area_number": 1, "area_name": "Central", "area_full_name": "Central", "bureau": "Central"})])))
+    (paths.boundaries_dir / "ca" / "ca_counties.geojson").write_text(json.dumps(collection(
+        [feature({"GEOID": "06037", "NAME": "Los Angeles County"})])))
     paths.census_dir.mkdir()
     (paths.census_dir / export.SOCIOECONOMIC_FILE).write_text(
         "Year,Zip_Code,Total_Population,Median_Household_Income,Median_Home_Value,Below_Poverty_Level\n"
@@ -381,7 +404,7 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
                        "city_population.json", "crime_categories.json", "lapd_areas.json", "metadata.json",
                        "socioeconomic.csv", "zip_codes.geojson", "sfpd_districts.geojson",
                        "lapd_divisions.geojson", "lapd_area_socioeconomic.json", "area_profiles.json",
-                       "compatibility_report.md"}
+                       "county_outlines.geojson", "compatibility_report.md"}
     # Every test ZIP is the same unit square, so the LA area takes all three ZIPs in full.
     assert json.loads((paths.export_dir / "lapd_area_socioeconomic.json").read_text()) == [{
         "area_number": 1, "area_name": "Central", "year": 2023, "population": 150000, "below_poverty": 5002,
@@ -393,6 +416,8 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
         "poverty_rate": 3.3, "median_household_income": 20001, "median_home_value": 166667,
         "square_miles": round(export.square_miles(SQUARE), 2),
     }]
+    outlines = json.loads((paths.export_dir / "county_outlines.geojson").read_text())
+    assert [f["properties"] for f in outlines["features"]] == [{"name": "Los Angeles County"}]
     divisions = json.loads((paths.export_dir / "lapd_divisions.geojson").read_text())
     assert [f["properties"]["area_name"] for f in divisions["features"]] == ["Central"]
     zip_codes = json.loads((paths.export_dir / "zip_codes.geojson").read_text())

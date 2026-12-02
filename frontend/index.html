@@ -11,24 +11,7 @@
 </head>
 <body>
   <main class="dashboard-container">
-    <section class="header-card home-hero">
-      <div class="header-text">
-        <div class="eyebrow">California Crime Dashboard</div>
-        <h1>Los Angeles, San Diego and San Francisco compared</h1>
-        <p class="meta home-intro">Each city publishes its crime reports in its own format. This dashboard puts them on one shared scale, so the three cities can be compared side by side.</p>
-        <nav class="home-actions" aria-label="Pages">
-          <a class="home-cta" href="dashboard.html">Open the dashboard</a>
-          <a class="home-cta secondary" href="about.html">About us</a>
-        </nav>
-      </div>
-      <div class="header-actions">
-        <button id="themeToggle" class="theme-toggle secondary" type="button" title="Switch to light mode">
-          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <span id="themeToggleText" class="visually-hidden">Light mode</span>
-        </button>
-      </div>
-    </section>
+    <header id="siteBanner" data-page="home"></header>
 
     <div class="home-findings">
       <section class="section-card finding-card" aria-labelledby="compareTitle">
@@ -67,6 +50,7 @@
     <p id="findingsScope" class="subtle"></p>
     <p id="censusScope" class="subtle"></p>
     <div id="status" class="status">Loading data…</div>
+    <footer id="siteFooter"></footer>
   </main>
   <script type="module" src="home.js"></script>
 </body>
