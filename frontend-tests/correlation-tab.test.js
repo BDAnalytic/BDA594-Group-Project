@@ -44,6 +44,9 @@ function drawsDuring(change) {
 before(async () => {
   let window;
   ({ window, document } = loadPage());
+  const styles = document.createElement('style');
+  styles.textContent = readFileSync(join(FRONTEND, 'styles.css'), 'utf8');
+  document.head.append(styles);
   window.matchMedia = () => ({ matches: false });
   globalThis.Plotly = {
     react(element, traces, layout) { draws.push({ element, traces, layout }); },
@@ -77,6 +80,17 @@ describe('the Correlation tab', () => {
     for (const { traces, layout } of latestDraws()) {
       assert.ok(traces[0].y.some((rate) => rate > 0));
       assert.equal(layout.yaxis.type, undefined);
+    }
+  });
+
+  // The page uppercases h3 headings, which turns the lowercase ρ into a capital Ρ that reads as a P.
+  it('keeps the correlation out of the heading’s uppercase so ρ stays lowercase', () => {
+    const computed = (element) => document.defaultView.getComputedStyle(element).textTransform;
+    for (const heading of document.querySelectorAll('#correlationCharts h3')) {
+      const stat = heading.querySelector('.correlation-stat');
+      assert.match(stat.textContent, /^ · Spearman ρ = -?\d\.\d\d \(n = \d+\)$/);
+      assert.equal(computed(heading), 'uppercase');
+      assert.equal(computed(stat), 'none');
     }
   });
 

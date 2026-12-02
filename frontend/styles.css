@@ -914,6 +914,10 @@ button.pill.city-toggle[aria-pressed="false"] {
   gap: 24px;
 }
 
+.correlation-stat {
+  text-transform: none;
+}
+
 :root[data-theme="dark"] .filter-bar {
   background: #111827;
   border-color: #374151;

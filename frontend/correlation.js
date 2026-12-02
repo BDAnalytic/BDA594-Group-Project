@@ -180,13 +180,16 @@ function blockFor(city, name) {
   if (!blocks.has(city)) {
     const wrapper = document.createElement('div');
     const title = document.createElement('h3');
-    title.textContent = name;
+    // Headings are uppercased by the page, which would turn ρ into a capital Ρ, so the statistic opts out.
+    const stat = document.createElement('span');
+    stat.className = 'correlation-stat';
+    title.append(name, stat);
     const chart = document.createElement('div');
     chart.className = 'chart';
     const note = document.createElement('p');
     note.className = 'subtle chart-note';
     wrapper.append(title, chart, note);
-    blocks.set(city, { wrapper, title, chart, note, plotted: false });
+    blocks.set(city, { wrapper, stat, chart, note, plotted: false });
   }
   return blocks.get(city);
 }
@@ -229,15 +232,14 @@ function scatterLayout(theme, factor, log, top) {
 
 function drawCity(data, city, factor, theme, scale) {
   const block = blockFor(city, data.cities[city].name);
-  const name = data.cities[city].name;
   const log = scale === 'log';
   const { points, unit, tooSmall, noValue } = correlationPoints(data, city, factor.key);
 
   // Spearman's rho uses ranks, so it is the same on either scale and counts every point.
   const rho = spearman(points.map((point) => point.x), points.map((point) => point.y));
-  block.title.textContent = rho === null
-    ? `${name} · Spearman ρ not available`
-    : `${name} · Spearman ρ = ${rho.toFixed(2)} (n = ${points.length})`;
+  block.stat.textContent = rho === null
+    ? ' · Spearman ρ not available'
+    : ` · Spearman ρ = ${rho.toFixed(2)} (n = ${points.length})`;
 
   // A log axis can't show a rate of 0, so places with no offenses are left off the picture only.
   const shown = log ? points.filter((point) => point.y > 0) : points;
