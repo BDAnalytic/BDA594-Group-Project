@@ -23,11 +23,12 @@ const buttonsOf = (banner) => [...banner.querySelectorAll('.banner-actions a')]
   .map((link) => [link.textContent, link.getAttribute('href'), link.classList.contains('secondary')]);
 
 describe('the shared banner', () => {
-  it('links the other two pages in site order, the first as the filled button', async () => {
+  it('links the other pages in site order, the first as the filled button', async () => {
     const expected = {
-      'index.html': [['Open the dashboard', 'dashboard.html', false], ['About us', 'about.html', true]],
-      'dashboard.html': [['Home', 'index.html', false], ['About us', 'about.html', true]],
-      'about.html': [['Home', 'index.html', false], ['Open the dashboard', 'dashboard.html', true]],
+      'index.html': [['Open the dashboard', 'dashboard.html', false], ['Recommendations', 'recommendations.html', true], ['About us', 'about.html', true]],
+      'dashboard.html': [['Home', 'index.html', false], ['Recommendations', 'recommendations.html', true], ['About us', 'about.html', true]],
+      'recommendations.html': [['Home', 'index.html', false], ['Open the dashboard', 'dashboard.html', true], ['About us', 'about.html', true]],
+      'about.html': [['Home', 'index.html', false], ['Open the dashboard', 'dashboard.html', true], ['Recommendations', 'recommendations.html', true]],
     };
     for (const [file, buttons] of Object.entries(expected)) {
       const { banner } = await bannerOn(file);
@@ -37,11 +38,11 @@ describe('the shared banner', () => {
 
   it('shows the same title, intro and emblems on every page, and each page has only the one banner', async () => {
     const texts = [];
-    for (const file of ['index.html', 'dashboard.html', 'about.html']) {
+    for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
       const { document, banner } = await bannerOn(file);
       assert.equal(document.querySelectorAll('h1').length, 1, `${file}: the banner holds the page's only h1`);
       assert.equal(document.querySelectorAll('#themeToggle').length, 1, file);
-      texts.push(banner.querySelector('.header-text').textContent.replace(/\s+/g, ' ').replace(/(Home|Open the dashboard|About us)/g, ''));
+      texts.push(banner.querySelector('.header-text').textContent.replace(/\s+/g, ' ').replace(/(Home|Open the dashboard|Recommendations|About us)/g, ''));
     }
     assert.equal(new Set(texts).size, 1, 'one banner text, whatever the page');
   });

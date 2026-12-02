@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 import shapely
 
-from crime_pipeline import export, load
+from crime_pipeline import export, load, source_samples
 from crime_pipeline.config import Paths
 
 SQUARE = {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]}
@@ -47,6 +47,29 @@ def build_database(path):
     db.execute("INSERT INTO lapd_areas VALUES (1, 'Central', 'Central', 'Central', 34.05, -118.25)")
     db.commit()
     return db
+
+
+def write_raw_exports(paths):
+    """Tiny raw exports for each city, each holding its sample row and one other row."""
+    la_dir, sd_dir, sf_dir = (paths.raw_dir / city for city in ["la", "sd", "sf"])
+    for folder in (la_dir, sd_dir, sf_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({
+        "CaseNo": [source_samples.LA_SAMPLE_CASE, source_samples.LA_SAMPLE_CASE, "1"],
+        "Time OCC": ["805", "805", ""],
+        "VictimOfsList": ["459 - PC - F - Burglary - 220, 594(B)(1) - PC - F - Vandalism - 290", "459 - PC - F - Burglary - 220", None],
+    }).to_csv(paths.la_raw, index=False)
+    pd.DataFrame({
+        "nibrs_uniq": [source_samples.SD_SAMPLE_ID, "2"],
+        "occured_on": ["2025-01-21", "2025-01-22"],
+        "code_section": ["666.1 PC (F) || 487 PC (F) || ", "487 PC (F) || "],
+        "latitude": ["", "32.7"], "longitude": ["", "-117.1"],
+    }).to_csv(sd_dir / "pd_nibrs_2025_datasd.csv", index=False)
+    pd.DataFrame({
+        "Row ID": [source_samples.SF_SAMPLE_ROW, "3"],
+        "Incident Time": ["13:00", "14:00"],
+        "Latitude": ["37.79", "0"], "Longitude": ["-122.43", "0"],
+    }).to_csv(sf_dir / "Police_Department_Incident_Reports__2018_to_Present_20260924.csv", index=False)
 
 
 def feature(properties):
@@ -367,6 +390,44 @@ def test_committed_county_outlines_stay_small_and_cover_every_county():
     assert path.stat().st_size < 60_000
 
 
+def test_source_samples_copy_the_chosen_rows_as_published_and_count_what_each_source_lacks(tmp_path):
+    paths = Paths(tmp_path / "data", export_dir=tmp_path / "web")
+    write_raw_exports(paths)
+
+    result = source_samples.source_samples(paths)
+
+    la = result["samples"]["LA"]
+    assert la["columns"] == ["CaseNo", "Time OCC", "VictimOfsList"]
+    assert [row[0] for row in la["rows"]] == [source_samples.LA_SAMPLE_CASE] * 2, "every victim row of the case"
+    sd = result["samples"]["SD"]
+    assert sd["file"] == "pd_nibrs_2025_datasd.csv"
+    assert sd["rows"] == [[source_samples.SD_SAMPLE_ID, "2025-01-21", "666.1 PC (F) || 487 PC (F) || ", "", ""]], "blank cells stay blank"
+    assert result["quality"] == {
+        "LA": {"rows": 3, "cases": 2, "with_time": 66.7, "with_coordinates": 0.0, "packed_offense_cells": 33.3},
+        "SD": {"rows": 2, "with_time": 0.0, "with_coordinates": 50.0, "packed_code_sections": 50.0},
+        "SF": {"rows": 2, "with_time": 100.0, "with_coordinates": 50.0},
+    }
+
+
+def test_source_samples_fail_when_a_chosen_row_is_gone(tmp_path):
+    paths = Paths(tmp_path / "data", export_dir=tmp_path / "web")
+    write_raw_exports(paths)
+    raw = pd.read_csv(paths.la_raw, dtype=str)
+    raw[raw["CaseNo"] != source_samples.LA_SAMPLE_CASE].to_csv(paths.la_raw, index=False)
+    with pytest.raises(ValueError, match="sample row is missing"):
+        source_samples.source_samples(paths)
+
+
+def test_committed_source_samples_hold_one_case_per_city_and_stay_small():
+    path = Path(__file__).resolve().parents[2] / "frontend" / "data" / "source_samples.json"
+    bundle = json.loads(path.read_text())
+    assert set(bundle["samples"]) == set(bundle["quality"]) == {"LA", "SD", "SF"}
+    assert len(bundle["samples"]["LA"]["rows"]) == 2, "the LA case has two victim rows"
+    for city in bundle["samples"].values():
+        assert all(len(row) == len(city["columns"]) for row in city["rows"])
+    assert path.stat().st_size < 10_000
+
+
 def test_population_comparison_uses_the_census_year_of_the_estimates():
     estimates = [{"year": 2024, "population": 2_000_000}, {"year": 2024, "population": 1_872_710}]
     assert export.population_comparison(estimates, export.city_populations()) == (
@@ -392,6 +453,7 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
         [feature({"area_number": 1, "area_name": "Central", "area_full_name": "Central", "bureau": "Central"})])))
     (paths.boundaries_dir / "ca" / "ca_counties.geojson").write_text(json.dumps(collection(
         [feature({"GEOID": "06037", "NAME": "Los Angeles County"})])))
+    write_raw_exports(paths)
     paths.census_dir.mkdir()
     (paths.census_dir / export.SOCIOECONOMIC_FILE).write_text(
         "Year,Zip_Code,Total_Population,Median_Household_Income,Median_Home_Value,Below_Poverty_Level\n"
@@ -404,7 +466,7 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
                        "city_population.json", "crime_categories.json", "lapd_areas.json", "metadata.json",
                        "socioeconomic.csv", "zip_codes.geojson", "sfpd_districts.geojson",
                        "lapd_divisions.geojson", "lapd_area_socioeconomic.json", "area_profiles.json",
-                       "county_outlines.geojson", "compatibility_report.md"}
+                       "county_outlines.geojson", "source_samples.json", "compatibility_report.md"}
     # Every test ZIP is the same unit square, so the LA area takes all three ZIPs in full.
     assert json.loads((paths.export_dir / "lapd_area_socioeconomic.json").read_text()) == [{
         "area_number": 1, "area_name": "Central", "year": 2023, "population": 150000, "below_poverty": 5002,

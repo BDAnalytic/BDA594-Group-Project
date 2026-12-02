@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recommendations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="recommendations.css">
+</head>
+<body>
+  <main class="dashboard-container recommendations-page">
+    <header id="siteBanner" data-page="recommendations"></header>
+
+    <section id="view" class="section-card">
+      <div id="viewKicker" class="finding-kicker"></div>
+      <h2 id="viewTitle"></h2>
+      <div id="viewParagraphs" class="opinion"></div>
+      <p id="viewSignature" class="team-signature"></p>
+      <p id="viewNote" class="subtle"></p>
+    </section>
+
+    <section id="scorecard" class="section-card">
+      <h2 id="scorecardTitle"></h2>
+      <p id="scorecardIntro" class="subtle"></p>
+      <div class="stats-table-wrap">
+        <table class="stats-table scorecard">
+          <thead><tr id="scorecardHead"></tr></thead>
+          <tbody id="scorecardRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sources-raw" class="section-card">
+      <h2 id="rawRowsTitle"></h2>
+      <p id="rawRowsIntro" class="subtle"></p>
+      <div id="sourceRows" class="source-rows"></div>
+    </section>
+
+    <section id="timeline" class="section-card">
+      <h2 id="timelineTitle"></h2>
+      <p id="timelineIntro" class="subtle"></p>
+      <p id="timelineHint" class="subtle timeline-hint"></p>
+      <div class="scroll-hint">
+        <div class="timeline-scroll">
+          <div id="eventTimeline" class="event-timeline"></div>
+        </div>
+      </div>
+      <div id="timelineLegend" class="nibrs-legend"></div>
+      <div class="scroll-hint">
+        <div class="stats-table-wrap">
+          <table class="stats-table events-table">
+            <thead><tr id="eventsHead"></tr></thead>
+            <tbody id="eventsRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="recommendations" class="section-card">
+      <h2 id="recommendationsTitle"></h2>
+      <ol id="recommendationList" class="recommendation-list"></ol>
+      <p id="recommendationsSignature" class="team-signature"></p>
+    </section>
+
+    <section id="sources" class="section-card">
+      <h2 id="sourcesTitle"></h2>
+      <ol id="sourceList" class="source-list"></ol>
+    </section>
+
+    <div id="status" class="status"></div>
+    <footer id="siteFooter"></footer>
+  </main>
+  <script type="module" src="recommendations.js"></script>
+</body>
+</html>

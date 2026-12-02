@@ -5,7 +5,7 @@ import { importFrontend, loadPage } from './helpers/page.js';
 
 it('ends every page with the same footer: not official, data as reported, a link to the sources, and the copyright', async () => {
   const footers = [];
-  for (const file of ['index.html', 'dashboard.html', 'about.html']) {
+  for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
     const { document } = loadPage(file);
     const { setUpFooter } = await importFrontend('footer.js');
     setUpFooter();

@@ -5,6 +5,7 @@
 
 import { content } from './about-content.js';
 import { setUpBanner } from './banner.js';
+import { reportContentProblems } from './content-format.js';
 import { setUpFooter } from './footer.js';
 
 // Required fields and their types: 'text' is a non-blank string, 'number' a finite number and 'list'
@@ -1633,6 +1634,7 @@ export function renderPage(valid, { metadata = null } = {}) {
 }
 
 async function init() {
+  reportContentProblems();
   const outlinesDrawn = setUpBanner();
   setUpFooter();
 

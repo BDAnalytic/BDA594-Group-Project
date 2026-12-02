@@ -158,13 +158,13 @@ describe('the About page shell', () => {
     for (let i = 1; i < levels.length; i += 1) assert.ok(levels[i] <= levels[i - 1] + 1, `heading level ${levels[i]} after ${levels[i - 1]}`);
   });
 
-  it('shows the shared banner across the top, with buttons to the home page and the dashboard', async () => {
+  it('shows the shared banner across the top, with buttons to the other pages', async () => {
     const { window, document } = await setUp();
     const banner = document.querySelector('main > #siteBanner');
     assert.ok(banner.compareDocumentPosition(document.getElementById('aboutLayout')) & window.Node.DOCUMENT_POSITION_FOLLOWING,
       'the banner comes before the contents and the sections, so it spans the page');
     const buttons = [...banner.querySelectorAll('.banner-actions a')].map((link) => [link.textContent, link.getAttribute('href')]);
-    assert.deepEqual(buttons, [['Home', 'index.html'], ['Open the dashboard', 'dashboard.html']]);
+    assert.deepEqual(buttons, [['Home', 'index.html'], ['Open the dashboard', 'dashboard.html'], ['Recommendations', 'recommendations.html']]);
   });
 
   it('loads only the About modules, the stylesheets and the fonts', async () => {

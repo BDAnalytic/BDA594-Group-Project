@@ -1,7 +1,8 @@
 """Write the website's data bundle from crime.db and check how it joins to the ZIP data.
 
-`crime-pipeline export` reads crime.db, the ZIP files and the SF, LA and county boundary files in
-the data folder, and writes small pre-aggregated files to Paths.export_dir (frontend/data/):
+`crime-pipeline export` reads crime.db, the raw exports, the ZIP files and the SF, LA and county
+boundary files in the data folder, and writes small pre-aggregated files to Paths.export_dir
+(frontend/data/):
 
     zip_monthly.json          offenses per city, month, ZIP and crime category
     division_monthly.json     offenses per city, month, police division and crime category
@@ -21,6 +22,8 @@ the data folder, and writes small pre-aggregated files to Paths.export_dir (fron
     area_profiles.json        census figures and square miles of each city's own ZIPs (SD, SF) and
                               LAPD areas (LA), for the home page's comparisons
     county_outlines.geojson   California's 58 counties, simplified, for the home page's backdrop
+    source_samples.json       real rows from each city's raw export and simple quality counts, for the
+                              Recommendations page (see source_samples.py)
     compatibility_report.md   how the crime data's ZIPs and divisions join to the files above
 
 Counts cover comparable offenses only: the three default filters in DATA_CONTRACT.md.
@@ -39,6 +42,7 @@ import pandas as pd
 import shapely
 
 from crime_pipeline import geo, lookups
+from crime_pipeline.source_samples import source_samples
 from crime_pipeline.common import CITY_INFO, READ_AS_TEXT
 
 SOCIOECONOMIC_FILE = "ca_socioeconomic_2018_present.csv"
@@ -495,6 +499,7 @@ def run(paths):
     write_json(out / "area_profiles.json", area_profiles(zip_polygons["features"], socio, divisions, area_estimates))
     counties = json.loads((geo.ca_boundary_dir(paths) / geo.CA_COUNTIES_FILE).read_text())["features"]
     write_json(out / "county_outlines.geojson", county_outlines(counties))
+    write_json(out / "source_samples.json", source_samples(paths))
     population_note = population_comparison(area_estimates, city_populations())
 
     division_boundaries = {

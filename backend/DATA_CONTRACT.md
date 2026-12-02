@@ -234,6 +234,7 @@ Every count covers comparable offenses only: the three [default filters](#defaul
 | `lapd_area_socioeconomic.json` | LAPD area (21) | `area_number`, `area_name` (matches `division`), `year` (latest census year used), `population`, `below_poverty`, `poverty_rate` (percent), `median_household_income`, `median_home_value`. **Estimates**, not census counts: see below. Missing values are `null`. |
 | `area_profiles.json` | area inside a city | `city`, `area` (a ZIP code for SD and SF, an `area_name` for LA), `name` (the ZIP's `properties.name`, or the LAPD area name), the fields of `lapd_area_socioeconomic.json` from `year` on, and `square_miles` (from the polygon, rounded to 0.01). SD and SF rows are the ZIPs in `zip_codes.geojson` tagged with the city whose postal name (`PO_NAME`) is the city's: San Diego, La Jolla or San Ysidro for SD, San Francisco for SF. SF ZIPs filled from the ZCTA file have no postal name and count. LA rows are the 21 LAPD areas with their estimates. The home page compares areas with their city from these rows. |
 | `county_outlines.geojson` | California county (58) | A FeatureCollection whose features have only `properties.name` (such as `San Diego County`), from `boundaries/ca/ca_counties.geojson`. Shapes are simplified to about 1 km and rounded to 3 decimals (about 100 m), so the file stays near 50 KB. The home page draws them as its banner backdrop. |
+| `source_samples.json` | (one object) | `samples`: for `LA`, `SD` and `SF`, the raw export's `file` name, its `columns` and `rows`, copied exactly as published with blank cells as `""`. The rows are fixed in `source_samples.py`: LA case 25001957 (its two victim rows), SD row 3293808_23C and SF row 160046906224, all property crimes. `quality`: per city, `rows` and the percentages `with_time` and `with_coordinates` over every raw row; LA adds `cases` and `packed_offense_cells`, SD adds `packed_code_sections`. Read from `backend/data/raw/`, so `export` needs the raw exports. |
 | `compatibility_report.md` | (report) | Per city: ZIPs and divisions in the data versus the files above, and offenses with no usable geography. Also compares the summed LAPD area population estimates with the Census city population. |
 
 Months are complete except the last one in each city; check `last_date` in `metadata.json`.
@@ -243,6 +244,9 @@ Months are complete except the last one in each city; check `last_date` in `meta
 `export` exits with code 1 when a San Francisco ZIP or police district, or an LAPD area, in the data has no polygon, or when an LAPD area has no estimated population. San Diego ZIPs without a polygon (PO boxes, out-of-area addresses) are listed in the report but don't fail the step.
 
 ## Change log
+
+**Web export: source samples**
+- Added `source_samples.json` to the `frontend/data/` bundle: real rows from each raw export and simple quality counts for the Recommendations page. `export` now reads the raw exports too.
 
 **Web export: county outlines**
 - Added `county_outlines.geojson` to the `frontend/data/` bundle: simplified California county outlines for the home page banner. Other files and `crime.db` are unchanged.

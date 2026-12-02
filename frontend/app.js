@@ -1,6 +1,7 @@
 // Page entry point: loads the data, sets up the banner and footer, wires the filter bar and tabs, and renders the active tab.
 
 import { setUpBanner } from './banner.js';
+import { reportContentProblems } from './content-format.js';
 import { setUpFooter } from './footer.js';
 import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { renderCorrelation } from './correlation.js';
@@ -70,6 +71,7 @@ function showTab(name) {
 }
 
 async function init() {
+  reportContentProblems();
   setUpBanner({
     onThemeChange: () => {
       setMapTheme(currentTheme());

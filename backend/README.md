@@ -93,6 +93,7 @@ LAPD reports each crime's area only, with no address or coordinates. For the web
 | `lapd_divisions.geojson`, `lapd_area_socioeconomic.json` | Simplified LAPD area shapes, and population, income, home value and poverty estimated per area from the ZIPs that overlap it |
 | `area_profiles.json` | Census figures and square miles for each ZIP inside San Diego and San Francisco (by postal name) and each LAPD area, for the home page |
 | `county_outlines.geojson` | California's 58 counties, simplified to about 1 km, for the home page banner |
+| `source_samples.json` | Real rows copied from each city's raw export, and how many rows publish a time and coordinates, for the Recommendations page |
 
 It also writes `frontend/data/compatibility_report.md`. For each city it shows how many ZIPs and police divisions in the crime data match the socioeconomic CSV, the ZIP polygons and the division boundaries, and how many offenses have no usable geography. It names the San Diego ZIPs that have no polygon; those are PO boxes and out-of-area addresses, so they are reported but don't fail the step.
 

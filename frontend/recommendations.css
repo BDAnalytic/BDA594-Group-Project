@@ -1,0 +1,591 @@
+/* Recommendations page only. Shared classes (banner, cards, tables, dark mode) come from styles.css.
+   Every rule here that sets a color has a :root[data-theme="dark"] counterpart below it. */
+
+.opinion p,
+.recommendation-list li {
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.opinion p {
+  margin: 0 0 14px;
+}
+
+.team-signature {
+  margin: 4px 0 12px;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+
+:root[data-theme="dark"] .team-signature {
+  color: #93c5fd;
+}
+
+/* Scorecard: a mark and a short answer per city, colored by how well the file does. */
+.scorecard th[scope="row"] {
+  width: 22%;
+}
+
+.rating-mark {
+  font-weight: 700;
+}
+
+.rating-yes {
+  color: #15803d;
+}
+
+.rating-partly {
+  color: #b45309;
+}
+
+.rating-no {
+  color: #b91c1c;
+}
+
+:root[data-theme="dark"] .rating-yes {
+  color: #4ade80;
+}
+
+:root[data-theme="dark"] .rating-partly {
+  color: #fbbf24;
+}
+
+:root[data-theme="dark"] .rating-no {
+  color: #f87171;
+}
+
+/* Raw rows: monospace cells as in the Statistics records table, long values wrapping in a wide cell. */
+/* One column whose cards never grow past the section: a wide row scrolls inside its card instead. */
+.source-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+/* The first column stays in view while the rest of the row scrolls under it. */
+.source-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 1px 0 0 #e5e7eb;
+}
+
+:root[data-theme="dark"] .source-table tr > :first-child {
+  background: #111827;
+  box-shadow: 1px 0 0 #374151;
+}
+
+/* A fade on the right edge while more columns are hidden; recommendations.js adds .more. */
+.scroll-hint {
+  position: relative;
+}
+
+.scroll-hint.more::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 48px;
+  pointer-events: none;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff);
+}
+
+:root[data-theme="dark"] .scroll-hint.more::after {
+  background: linear-gradient(90deg, rgba(17, 24, 39, 0), #111827);
+}
+
+.source-table th,
+.source-table td {
+  padding: 8px 10px;
+}
+
+.source-table td {
+  font-family: var(--font-data);
+  font-size: 12px;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.source-table td.long {
+  min-width: 22rem;
+  white-space: normal;
+}
+
+.source-table th {
+  white-space: nowrap;
+}
+
+.cell-problem {
+  background: rgba(220, 38, 38, .1);
+}
+
+.cell-strength {
+  background: rgba(22, 163, 74, .1);
+}
+
+:root[data-theme="dark"] .cell-problem {
+  background: rgba(248, 113, 113, .16);
+}
+
+:root[data-theme="dark"] .cell-strength {
+  background: rgba(74, 222, 128, .14);
+}
+
+.cell-marker {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  border-radius: 50%;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  color: #fff;
+  background: #b91c1c;
+}
+
+.cell-strength .cell-marker {
+  background: #15803d;
+}
+
+:root[data-theme="dark"] .cell-marker {
+  color: #111827;
+  background: #f87171;
+}
+
+:root[data-theme="dark"] .cell-strength .cell-marker {
+  background: #4ade80;
+}
+
+.source-notes {
+  margin: 10px 0 0;
+  padding-left: 24px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.source-notes li {
+  margin-bottom: 4px;
+}
+
+.note-problem::marker {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.note-strength::marker {
+  color: #15803d;
+  font-weight: 700;
+}
+
+:root[data-theme="dark"] .note-problem::marker {
+  color: #f87171;
+}
+
+:root[data-theme="dark"] .note-strength::marker {
+  color: #4ade80;
+}
+
+/* Timeline: one line from 2018 with a year scale, a stripe per city under it (dashed in its own format,
+   solid once it used NIBRS), the FBI deadline, the dashboard's comparison window, and a badge per event
+   above or below. recommendations.js positions every piece; on narrow screens the chart keeps its width
+   and scrolls sideways. */
+.timeline-hint {
+  margin: 4px 0 8px;
+}
+
+.timeline-scroll {
+  overflow-x: auto;
+}
+
+.event-timeline {
+  min-width: 900px;
+}
+
+.event-track {
+  position: relative;
+  margin: 0 12px 0 56px;
+}
+
+.event-track > :not(.event),
+.event > * {
+  position: absolute;
+}
+
+.event-axis {
+  background: #9ca3af;
+}
+
+:root[data-theme="dark"] .event-axis {
+  background: #6b7280;
+}
+
+.event-year {
+  transform: translateX(-50%);
+  font-family: var(--font-label);
+  font-size: 11px;
+  color: #4b5563;
+}
+
+:root[data-theme="dark"] .event-year {
+  color: #d1d5db;
+}
+
+.event-year-tick {
+  width: 1px;
+  background: #9ca3af;
+}
+
+:root[data-theme="dark"] .event-year-tick {
+  background: #6b7280;
+}
+
+.event-window {
+  border-left: 2px dashed #2563eb;
+  background: rgba(37, 99, 235, .1);
+}
+
+:root[data-theme="dark"] .event-window {
+  border-left-color: #93c5fd;
+  background: rgba(147, 197, 253, .1);
+}
+
+.event-deadline {
+  border-left: 2px solid #b91c1c;
+}
+
+:root[data-theme="dark"] .event-deadline {
+  border-left-color: #f87171;
+}
+
+.event-stripe {
+  border-radius: 2px;
+}
+
+/* Solid NIBRS stretches are thicker than the dashed ones, both centered on the stripe's row. */
+.stripe-nibrs {
+  height: 6px;
+  margin-top: -1px;
+  background: var(--who);
+}
+
+.stripe-own {
+  height: 2px;
+  margin-top: 1px;
+  background: repeating-linear-gradient(90deg, var(--who) 0 5px, transparent 5px 9px);
+  opacity: .75;
+}
+
+/* Sits just left of the line's start when an event predates it, in the gutter above the stripe labels. */
+.event-earlier {
+  left: -4px;
+  font-family: var(--font-label);
+  font-size: 9px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: #4b5563;
+  transform: translateX(-100%);
+}
+
+:root[data-theme="dark"] .event-earlier {
+  color: #d1d5db;
+}
+
+.stripe-label {
+  left: -30px;
+  font-family: var(--font-label);
+  font-size: 9px;
+  line-height: 10px;
+  color: #4b5563;
+}
+
+:root[data-theme="dark"] .stripe-label {
+  color: #d1d5db;
+}
+
+/* The FBI's and the dashboard's events; city events take the city color from recommendations.js. */
+.who-FBI {
+  --who: #b91c1c;
+}
+
+.who-dashboard {
+  --who: #2563eb;
+}
+
+:root[data-theme="dark"] .who-FBI {
+  --who: #f87171;
+}
+
+:root[data-theme="dark"] .who-dashboard {
+  --who: #93c5fd;
+}
+
+.event-tick {
+  width: 0;
+  border-left: 1px solid var(--who);
+}
+
+.event-early .event-tick {
+  border-left-style: dashed;
+}
+
+.event-badge {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: max-content;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--who);
+  border-left-width: 4px;
+  border-radius: 8px;
+  color: #111827;
+  background: #fff;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .event-badge {
+  color: #e5e7eb;
+  background: #111827;
+}
+
+.event-badge:hover,
+.event.open .event-badge {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+}
+
+.event-badge:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .event-badge:focus-visible {
+  outline-color: #93c5fd;
+}
+
+.event-label {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.event-date {
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  color: #4b5563;
+}
+
+:root[data-theme="dark"] .event-date {
+  color: #d1d5db;
+}
+
+/* The full story opens on a click, tap or Enter, and on hover where the device can hover. */
+.event-pop {
+  z-index: 10;
+  display: none;
+  padding: 10px 12px;
+  border: 1px solid var(--who);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: normal;
+  color: #111827;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+}
+
+:root[data-theme="dark"] .event-pop {
+  color: #e5e7eb;
+  background: #1f2937;
+}
+
+.event.open .event-pop {
+  display: block;
+}
+
+@media (hover: hover) {
+  .event:hover .event-pop {
+    display: block;
+  }
+}
+
+.event-pop p {
+  margin: 0 0 6px;
+}
+
+.event-pop p:last-child {
+  margin-bottom: 0;
+}
+
+.event-pop-date {
+  font-family: var(--font-label);
+  font-size: 11px;
+  color: #4b5563;
+}
+
+:root[data-theme="dark"] .event-pop-date {
+  color: #d1d5db;
+}
+
+.nibrs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 8px 0 18px;
+  font-size: 14px;
+}
+
+.nibrs-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  height: 4px;
+  margin-right: 6px;
+  vertical-align: 3px;
+}
+
+.nibrs-legend .legend-city::before {
+  height: 10px;
+  vertical-align: 0;
+  border-radius: 2px;
+  background: var(--who);
+}
+
+.nibrs-legend .legend-solid::before {
+  height: 6px;
+  vertical-align: 2px;
+  background: #6b7280;
+}
+
+.nibrs-legend .legend-dashed::before {
+  height: 2px;
+  vertical-align: 4px;
+  background: repeating-linear-gradient(90deg, #6b7280 0 5px, transparent 5px 9px);
+}
+
+:root[data-theme="dark"] .nibrs-legend .legend-solid::before {
+  background: #9ca3af;
+}
+
+:root[data-theme="dark"] .nibrs-legend .legend-dashed::before {
+  background: repeating-linear-gradient(90deg, #9ca3af 0 5px, transparent 5px 9px);
+}
+
+/* A line, not a swatch: more specific than the shared swatch rule above. */
+.nibrs-legend .legend-deadline::before {
+  width: 0;
+  height: 14px;
+  vertical-align: -2px;
+  border-left: 2px solid #b91c1c;
+}
+
+:root[data-theme="dark"] .nibrs-legend .legend-deadline::before {
+  border-left-color: #f87171;
+}
+
+.nibrs-legend .legend-window::before {
+  height: 12px;
+  vertical-align: -1px;
+  border-left: 2px dashed #2563eb;
+  background: rgba(37, 99, 235, .12);
+}
+
+:root[data-theme="dark"] .nibrs-legend .legend-window::before {
+  border-left-color: #93c5fd;
+  background: rgba(147, 197, 253, .12);
+}
+
+/* The events table: the full, citable version of every badge. */
+.events-table .event-date,
+.event-who {
+  white-space: nowrap;
+}
+
+.events-table td:nth-child(3) {
+  min-width: 20rem;
+}
+
+.who-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--who);
+}
+
+.recommendation-list {
+  margin: 0 0 8px;
+  padding-left: 24px;
+}
+
+.recommendation-list li {
+  margin-bottom: 12px;
+}
+
+/* Each recommendation's bold title on its own line, its explanation underneath. */
+.recommendation-title {
+  display: block;
+}
+
+.source-list {
+  margin: 0;
+  padding-left: 24px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.recommendations-page .section-card a {
+  color: #1d4ed8;
+}
+
+:root[data-theme="dark"] .recommendations-page .section-card a {
+  color: #93c5fd;
+}
+
+/* Phones: the same tables and timeline, smaller, scrolling sideways. */
+@media (max-width: 600px) {
+  .source-table th,
+  .source-table td {
+    padding: 6px 8px;
+  }
+
+  .source-table th {
+    font-size: 10.5px;
+  }
+
+  .source-table td {
+    font-size: 11px;
+  }
+
+  .source-table td.long {
+    min-width: 16rem;
+  }
+
+  .event-timeline {
+    min-width: 760px;
+  }
+
+  .event-label {
+    font-size: 12.5px;
+  }
+
+  .event-date {
+    font-size: 10px;
+  }
+
+  .event-pop {
+    font-size: 13px;
+  }
+}

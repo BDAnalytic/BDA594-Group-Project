@@ -10,7 +10,7 @@
 │  ├─ data/          raw/, cleaned/, standardized/ datasets (not in git)
 │  ├─ notebooks/     original data exploration
 │  └─ DATA_CONTRACT.md   what's in crime.db, for the website
-├─ frontend/    static site (HTML, JavaScript, CSS): home page, dashboard.html, about.html + data/ exported from crime.db
+├─ frontend/    static site (HTML, JavaScript, CSS): home page, dashboard.html, recommendations.html, about.html + data/ exported from crime.db
 └─ docs/        project proposal and other write-ups
 ```
 
@@ -26,7 +26,7 @@ Open this folder (`BDA594-Group-Project/`) in VS Code. The shared `.vscode/setti
    python3 serve.py        # Windows: python serve.py
    ```
 
-   This serves the site at <http://localhost:8000> and opens its home page in your browser. Press Ctrl+C to stop. Browsers block the page's data requests when a page is opened as a file, so always use the server. The home page shows a finding each from the Compare, Statistics and Map tabs and links to the dashboard (`frontend/dashboard.html`). The **About** link opens `frontend/about.html`, which describes the project's motivation, methodology, data sources, limitations, team and course; its text lives in `frontend/about-content.js`. See [frontend/README.md](frontend/README.md).
+   This serves the site at <http://localhost:8000> and opens its home page in your browser. Press Ctrl+C to stop. Browsers block the page's data requests when a page is opened as a file, so always use the server. The home page shows a finding each from the Compare, Statistics and Map tabs and links to the dashboard (`frontend/dashboard.html`). The **Recommendations** button opens `frontend/recommendations.html`, the team's view of the three datasets and how police departments should publish crime data. The **About** button opens `frontend/about.html`, which describes the project's motivation, methodology, data sources, limitations, team and course; its text lives in `frontend/about-content.js`. See [frontend/README.md](frontend/README.md).
 
 2. **Rebuild the database (optional).** Only needed to refresh `frontend/data/` from new raw exports. Follow [backend/README.md](backend/README.md):
 

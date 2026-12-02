@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { before, describe, it } from 'node:test';
+
+import { importFrontend, loadPage } from './helpers/page.js';
+import { FRONTEND } from './helpers/paths.js';
+
+const { document } = loadPage('recommendations.html');
+globalThis.fetch = async (url) => {
+  const text = readFileSync(join(FRONTEND, url), 'utf8');
+  return { ok: true, json: async () => JSON.parse(text) };
+};
+const page = await importFrontend('recommendations.js');
+const { content } = await importFrontend('content.js');
+const text = content.recommendations;
+const bundle = JSON.parse(readFileSync(join(FRONTEND, 'data', 'source_samples.json'), 'utf8'));
+
+describe('the Recommendations page', () => {
+  before(() => page.ready);
+
+  it('opens with the team\'s view, signed by the team, and links to the documented limitations', () => {
+    const view = document.getElementById('view');
+    const paragraphs = [...view.querySelectorAll('.opinion p')].map((paragraph) => paragraph.textContent);
+    assert.deepEqual(paragraphs, text.view.paragraphs.map((paragraph) => paragraph.replaceAll('**', '')), 'the paragraphs of content.js, bold marks removed');
+    assert.match(view.querySelector('.team-signature').textContent, /^Bad Data Analytics/);
+    assert.equal(view.querySelector('a[href="about.html#limitations"]').textContent, 'About › Limitations and ethics');
+    assert.doesNotMatch(document.querySelector('main').textContent, / -AI/);
+  });
+
+  it('rates each city on every question, with the percentages from the raw exports', () => {
+    const rows = [...document.querySelectorAll('#scorecardRows tr')];
+    assert.equal(rows.length, 7);
+    for (const row of rows) assert.equal(row.querySelectorAll('td.rating').length, 3, row.textContent);
+    const cellsOf = (label) => [...rows.find((row) => row.querySelector('th').textContent === label).querySelectorAll('td')];
+    const [la, sd, sf] = cellsOf('Coordinates');
+    assert.ok(la.classList.contains('rating-no'));
+    assert.match(sd.textContent, new RegExp(`${bundle.quality.SD.with_coordinates}%`));
+    assert.match(sf.textContent, new RegExp(`${bundle.quality.SF.with_coordinates}%`));
+    assert.ok(cellsOf('Offenses coded to NIBRS')[2].classList.contains('rating-no'), 'San Francisco does not publish NIBRS codes');
+  });
+
+  it('shows each city\'s real rows as published, numbering the highlighted cells to match their notes', () => {
+    const cards = [...document.querySelectorAll('#sourceRows .source-card')];
+    assert.deepEqual(cards.map((card) => card.querySelector('h3').textContent.split(' · ')[0]), ['Los Angeles', 'San Diego', 'San Francisco']);
+    for (const [card, code] of cards.map((card, index) => [card, ['LA', 'SD', 'SF'][index]])) {
+      const sample = bundle.samples[code];
+      assert.deepEqual([...card.querySelectorAll('th')].map((th) => th.textContent), sample.columns);
+      const shown = [...card.querySelectorAll('tbody tr')].map((row) => [...row.cells].map((cell) => cell.lastChild?.textContent ?? ''));
+      assert.deepEqual(shown, sample.rows, `${code}: every value exactly as in the raw export`);
+      const markers = new Set([...card.querySelectorAll('.cell-marker')].map((marker) => Number(marker.textContent)));
+      const noteCount = card.querySelectorAll('.source-notes li').length;
+      assert.deepEqual([...markers].sort((a, b) => a - b), Array.from({ length: noteCount }, (_, i) => i + 1), `${code}: one number per note`);
+    }
+    const laCells = cards[0].querySelectorAll('td.cell-problem');
+    assert.ok([...laCells].some((cell) => /Burglary.*Vandalism/.test(cell.textContent)), 'the packed offense cell is highlighted');
+  });
+
+  it('draws one line from 2016 with a stripe per city, dashed until it used NIBRS, the FBI deadline and the comparison window', () => {
+    const track = document.querySelector('#eventTimeline .event-track');
+    assert.equal(track.querySelectorAll('.event-axis').length, 1);
+    assert.deepEqual([...track.querySelectorAll('.event-year')].map((year) => year.textContent), ['2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026']);
+    assert.deepEqual([...track.querySelectorAll('.stripe-label')].map((label) => label.textContent), ['LA', 'SD', 'SF']);
+    const stripes = [...track.querySelectorAll('.event-stripe')];
+    const solidStart = (row) => stripes.find((stripe) => stripe.classList.contains('stripe-nibrs') && stripe.style.top === row)?.style.left;
+    const [la, sd, sf] = [...track.querySelectorAll('.stripe-label')].map((label) => `${parseFloat(label.style.top) + 3}px`);
+    assert.equal(solidStart(sf), undefined, 'San Francisco has no NIBRS stretch');
+    assert.ok(parseFloat(solidStart(sd)) < parseFloat(solidStart(la)), 'San Diego switched before Los Angeles');
+    const deadline = parseFloat(track.querySelector('.event-deadline').style.left);
+    assert.ok(Math.abs(deadline - 500 / 11) < 0.1, `2021 sits 5 of the 11 years along 2016 to 2027 (${deadline})`);
+    assert.ok(Math.abs(parseFloat(track.querySelector('.event-window').style.left) - 900 / 11) < 0.1, 'the comparison window starts in 2025');
+  });
+
+  it('gives every event a badge with its short label and date, alternating sides without overlapping', () => {
+    const markers = [...document.querySelectorAll('#eventTimeline .event')];
+    assert.equal(markers.length, text.timeline.events.length);
+    markers.forEach((marker, index) => {
+      const event = text.timeline.events[index];
+      assert.equal(marker.querySelector('.event-label').textContent, event.label);
+      assert.equal(marker.querySelector('.event-date').textContent, event.date);
+      assert.ok(marker.classList.contains(`who-${event.city}`));
+    });
+    assert.equal(markers[0].dataset.side, 'above');
+    assert.equal(markers[1].dataset.side, 'below', 'the next badge starts on the other side');
+    assert.ok(!markers.some((marker) => marker.classList.contains('event-early')), 'the line starts early enough for every event');
+    assert.equal(document.querySelector('.event-earlier'), null, 'so no "earlier" marker');
+    const rows = new Map();
+    for (const marker of markers) {
+      const badge = marker.querySelector('.event-badge');
+      const key = `${marker.dataset.side} ${badge.style.top}`;
+      const left = parseFloat(badge.style.left);
+      for (const other of rows.get(key) ?? []) assert.ok(Math.abs(left - other) >= 150, `${marker.textContent} overlaps a badge in its row`);
+      rows.set(key, [...(rows.get(key) ?? []), left]);
+    }
+  });
+
+  it('opens one pop-up at a time on a click, with the full sentence and its sources, and closes it on Escape', () => {
+    const [first, second] = document.querySelectorAll('#eventTimeline .event');
+    const badge = first.querySelector('.event-badge');
+    assert.equal(badge.getAttribute('aria-expanded'), 'false');
+    badge.click();
+    assert.ok(first.classList.contains('open'));
+    assert.equal(badge.getAttribute('aria-expanded'), 'true');
+    const pop = document.getElementById(badge.getAttribute('aria-controls'));
+    assert.match(pop.textContent, new RegExp(text.timeline.events[0].text.slice(0, 30)));
+    assert.equal(pop.querySelector('a').getAttribute('href'), '#src-1');
+    second.querySelector('.event-badge').click();
+    assert.ok(!first.classList.contains('open') && second.classList.contains('open'), 'opening one closes the other');
+    document.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'Escape' }));
+    assert.equal(document.querySelectorAll('.event.open').length, 0);
+  });
+
+  it('lists every event in a table, with who it concerns and numbered sources that exist on the page', () => {
+    assert.deepEqual([...document.querySelectorAll('#eventsHead th')].map((cell) => cell.textContent), ['Date', 'Who', 'Event', 'Sources']);
+    const rows = [...document.querySelectorAll('#eventsRows tr')];
+    assert.equal(rows.length, text.timeline.events.length);
+    assert.equal(rows[0].cells[0].textContent, 'February 2016');
+    assert.equal(rows[0].cells[1].textContent, 'FBI');
+    for (const link of document.querySelectorAll('#eventsRows a, #eventTimeline .event-pop a')) {
+      const source = document.getElementById(link.getAttribute('href').slice(1));
+      assert.ok(source, link.textContent);
+      assert.equal(link.textContent, `[${source.id.split('-')[1]}]`);
+      assert.match(source.querySelector('a').href, /^https:\/\//);
+    }
+  });
+});

@@ -5,7 +5,10 @@ A static web page that compares crime in Los Angeles, San Diego and San Francisc
 | File | What it is |
 |---|---|
 | `index.html`, `home.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
+| `content.js` | The written text of the banner, footer, home page and Recommendations page (see [Editing the text](#editing-the-text)) |
+| `content-format.js` | Turns `content.js` text into the page (links and bold) and checks the file, listing mistakes in the browser console |
 | `banner.js` | The banner every page shares: title, intro, buttons to the other two pages, the cities' emblems, the county outlines and the theme toggle (see [Banner](#banner)) |
+| `recommendations.html`, `recommendations.js`, `recommendations.css` | The Recommendations page: the team's view, a scorecard of the three raw files, real rows from each, a NIBRS timeline and the recommendations (see [Recommendations page](#recommendations-page)) |
 | `footer.js` | The footer every page shares: the not-official note, the data disclaimer, a link to the sources and the copyright line (see [Footer](#footer)) |
 | `dashboard.html` | Dashboard layout: banner, shared filter bar, tab bar and one panel per tab |
 | `about.html`, `about.js`, `about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
@@ -36,6 +39,22 @@ The page opens in dark mode. Titles and labels keep their written case; nothing 
 | `--font-label` | JetBrains Mono | Chart titles, filter labels, table headers |
 | `--font-body` | Source Sans 3 | Everything else, including chart text (`display.js` reads this variable for Plotly) |
 | `--font-data` | JetBrains Mono | Totals and statistics on the city cards, number columns in the records table |
+
+## Editing the text
+
+Most of the site's written text lives in two files, so nobody has to dig through the HTML or the scripts to change a sentence:
+
+| To change | Edit |
+|---|---|
+| The banner (eyebrow, title, intro, button labels, emblem descriptions) and the footer | `content.js` → `site` |
+| The home page cards' labels, questions and link text | `content.js` → `home` |
+| Everything on the Recommendations page: the opening, scorecard, row notes, timeline dates and events, recommendations and sources | `content.js` → `recommendations` |
+| Everything on the About page | `about-content.js` (see [Editing the content](#editing-the-content)) |
+| The dashboard's notes, axis titles and tooltips, and the home page's answers | The scripts that build them (`app.js`, each tab's `.js`, `home.js`), since they are worked out from the data and the filters |
+
+In `content.js`, write `[label](address)` for a link and `**words**` for bold; the address is an `https://` URL, another page such as `about.html#limitations`, or a spot on the same page such as `#src-1`. Everything else is inserted as text, never as HTML. The comments at the top of each section say what its fields mean.
+
+Every page checks `content.js` when it loads and lists each problem in the browser console (open the developer tools), naming where it is, for example `content.js: recommendations.timeline.events[0].sources cites 12, but the Sources list has 11`. It catches blank text, link addresses that aren't https:// or a page of the site, ratings other than yes, partly and no, note kinds other than problem and strength, scorecard placeholders that don't exist, dates that aren't YYYY-MM-DD, and citations of sources that aren't listed. A broken link shows as plain text, and the rest of the page still renders.
 
 ## Running it locally
 
@@ -69,7 +88,7 @@ They cover the pill buttons (single-choice and multi-select), the whole filter b
 
 Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
 
-`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines and the theme toggle. `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
+`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines and the theme toggle. `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `content.test.js` checks that `content.js` has no problems as checked in, how links and bold render, and that each kind of editing mistake is reported with where it is. `recommendations.test.js` covers the Recommendations page: the signed opening, the scorecard against `data/source_samples.json`, the raw rows shown exactly as exported with their numbered notes, the timeline lanes and that every citation points to a listed source. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
 
 `correlation.test.js` covers the Correlation tab's maths and points on small made-up data: the ZIP and LAPD-area points for the picked categories and whole months, the population floor and missing values, Spearman's ρ (ties, 2 and 3 points, flat series) and the trend line. `correlation-tab.test.js` loads `dashboard.html` and `app.js` on the checked-in data and drives the tab with real pill clicks: one chart per toggled city with a real ρ, SD and SF offenses that are not zero, and a redraw (or none, for Measure) when the crimes, dates, factor, scale, cities or theme change. It also drives the Reset zoom button through a Plotly stub that keeps the layout and changes its ranges in place, as Plotly does: shown after a zoom of either axis or either end of the y range, hidden after a reset, a double-click or a redraw, kept when only the x axis is reset (on the linear scale), a double-click that goes back to the right range after a redraw or a scale change, back after a chart is emptied and drawn again, and Plotly's own zoom tip off on these charts and still on for the others. The tab's trend line, log axis, colors and layout still need a browser check.
 
@@ -160,7 +179,7 @@ Offenses over time, with a line for each selected city and each picked crime. Th
 
 ## Banner
 
-Every page opens with the same banner, drawn by `banner.js` into the page's empty `<header id="siteBanner" data-page="…">`: the title, a short intro, buttons to the other two pages, the cities' emblems and the theme toggle. The buttons follow the site order Home, Dashboard, About, leaving out the current page, and the first is the filled one: the home page shows "Open the dashboard" and "About us", the dashboard "Home" and "About us", and the About page "Home" and "Open the dashboard". Every page opens in dark mode; after each switch the banner tells the page, which redraws what the theme colors (charts, map tiles, city lines).
+Every page opens with the same banner, drawn by `banner.js` from `content.js` (`site`) into the page's empty `<header id="siteBanner" data-page="…">`: the title, a short intro, buttons to the other two pages, the cities' emblems and the theme toggle. The buttons follow the site order Home, Dashboard, About, leaving out the current page, and the first is the filled one: the home page shows "Open the dashboard" and "About us", the dashboard "Home" and "About us", and the About page "Home" and "Open the dashboard". Every page opens in dark mode; after each switch the banner tells the page, which redraws what the theme colors (charts, map tiles, city lines).
 
 The right side shows the three cities' emblems from `images/`, in the title's order: the Los Angeles city seal and the San Diego and San Francisco police patches. Each file is 240 px tall and the page shows them at one shared height. On narrow screens they wrap below the buttons.
 
@@ -168,7 +187,7 @@ Behind the text, faint outlines of California's 58 counties sit in the banner's 
 
 ## Footer
 
-Every page ends with the same footer, filled in by `footer.js` into the page's empty `<footer id="siteFooter">`. It says the site is a student project for BDA/GEOG 594, not affiliated with or endorsed by the three cities or their police departments and not an official San Diego State University publication, and that the emblems only identify each city. It says the crime data comes as each city reported it, may differ from official statistics and has no guarantee of accuracy, and links to About › Data sources for the full list of sources. It ends with "© 2026 Bad Data Analytics". Change the wording in `footer.js`; every page picks it up.
+Every page ends with the same footer, filled in by `footer.js` from `content.js` (`site.footer`) into the page's empty `<footer id="siteFooter">`. It says the site is a student project for BDA/GEOG 594, not affiliated with or endorsed by the three cities or their police departments and not an official San Diego State University publication, and that the emblems only identify each city. It says the crime data comes as each city reported it, may differ from official statistics and has no guarantee of accuracy, and links to About › Data sources for the full list of sources. It ends with "© 2026 Bad Data Analytics". Change the wording in `content.js`; every page picks it up.
 
 ## Home page
 
@@ -186,6 +205,16 @@ Every finding uses Violent, Property and Vehicle crimes over the dates all three
 The census comparisons read `data/area_profiles.json`. A city's figures combine its own areas: ZIP codes with its postal name (San Diego also counts La Jolla and San Ysidro, its neighborhoods with their own post offices) and Los Angeles's 21 LAPD areas. The neighboring towns on San Diego's map, such as Chula Vista, are left out, since San Diego police don't patrol them. ZIP codes show an area name beside them, such as "ZIP 92101 · Downtown": a neighborhood inside the city, or the town's name elsewhere on the map. A city's median income is the mean of its areas' medians, weighted by residents. Offenses per resident run high in downtowns, where many people work or visit but few live. The page says the figures describe and don't show causes.
 
 The page loads only the seven data files it needs, plus the banner's outlines, and no charting or map libraries. It shares `styles.css` with the dashboard.
+
+## Recommendations page
+
+`recommendations.html` is the team's opinion page, signed by Bad Data Analytics. All of its text lives in `content.js` (`recommendations`); `recommendations.js` lays it out and adds the numbers and rows from `data/source_samples.json`, which `crime-pipeline export` copies from the raw exports:
+
+- **Our view:** why Los Angeles's file was the hardest to use and San Francisco's the easiest, and the main recommendation: adopt NIBRS codes, and publish them the way San Francisco publishes its data. It links to About › Limitations and ethics for the documented limitations.
+- **Scorecard:** seven questions about each city's file, from NIBRS codes to date formats, marked yes, mostly or no. The percentages (time of day, coordinates, packed cells) count every row of the raw export. The ratings and their wording are in `content.js` (`recommendations.scorecard`).
+- **Real rows:** one Los Angeles case (two victim rows), one San Diego row and one San Francisco row, shown exactly as published in a table styled like the Statistics records table. Highlighted cells carry a number matching a note below the table: red for something the pipeline had to work around, green for something worth copying. The notes are in `content.js` (`recommendations.rawRows`). Each table fits its card and scrolls sideways, keeping its first column in view, with a fade on the right edge while more columns are hidden; on phones the text is smaller.
+- **Timeline:** one line from 2016, when the FBI set its NIBRS deadline, to today with a badge per event above or below it: a short title and date, colored by who it concerns (each city, the FBI or the dashboard). Hovering over, tapping or clicking a badge opens the full sentence and its numbered sources; Escape or a click elsewhere closes it. Under the line, a stripe per city is dashed while it used its own format and solid once it used NIBRS, with the FBI's January 1, 2021 deadline and the dashboard's comparison window from January 1, 2025. Badges are placed so they alternate sides and never overlap, and the chart keeps its width on phones, scrolling sideways. A table under it lists every event with its date, who it concerns and its sources.
+- **Recommendations:** seven numbered recommendations, each tied to a finding above.
 
 ## About page
 

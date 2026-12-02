@@ -1,14 +1,16 @@
 // The banner every page shares: title, intro, the cities' emblems, California's county outlines, the
-// theme toggle and buttons to the other two pages. Each page holds an empty
-// <header id="siteBanner" data-page="home|dashboard|about"> for it.
+// theme toggle and buttons to the other pages. Its text comes from content.js (`site`). Each page
+// holds an empty <header id="siteBanner" data-page="…"> for it, named by a page id in content.js.
 
+import { content } from './content.js';
+import { richText } from './content-format.js';
 import { drawOutline } from './outlines.js';
 
-// Site order; the banner links every page but the current one, the first as the filled button.
-const PAGES = [
-  { id: 'home', href: 'index.html', label: 'Home' },
-  { id: 'dashboard', href: 'dashboard.html', label: 'Open the dashboard' },
-  { id: 'about', href: 'about.html', label: 'About us' },
+// Each emblem file is 240 px tall, so the page shows them all at one height.
+const EMBLEMS = [
+  { code: 'LA', src: 'images/la-city-seal.png', width: 240 },
+  { code: 'SD', src: 'images/sd-police-patch.png', width: 211 },
+  { code: 'SF', src: 'images/sf-police-patch.png', width: 195 },
 ];
 
 // California's coast runs about 58 degrees off horizontal, from Crescent City down to San Diego, so
@@ -18,16 +20,12 @@ const COAST_ROTATION = 55;
 const BANNER_HTML = `
   <svg id="countyOutlines" class="county-outlines" aria-hidden="true" focusable="false"></svg>
   <div class="header-text">
-    <div class="eyebrow">California Crime Dashboard</div>
-    <h1>Los Angeles, San Diego, and San Francisco compared</h1>
-    <p class="meta banner-intro">Each city publishes its crime reports in its own format. This dashboard puts them on one shared scale, so the three cities can be compared side by side.</p>
+    <div class="eyebrow"></div>
+    <h1></h1>
+    <p class="meta banner-intro"></p>
     <nav class="banner-actions" aria-label="Pages"></nav>
   </div>
-  <div class="banner-emblems">
-    <img src="images/la-city-seal.png" alt="Seal of the City of Los Angeles" width="240" height="240">
-    <img src="images/sd-police-patch.png" alt="San Diego Police Department patch" width="211" height="240">
-    <img src="images/sf-police-patch.png" alt="San Francisco Police Department patch" width="195" height="240">
-  </div>
+  <div class="banner-emblems"></div>
   <div class="header-actions">
     <button id="themeToggle" class="theme-toggle secondary" type="button">
       <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
@@ -41,6 +39,15 @@ function setTheme(toggle, theme) {
   document.documentElement.dataset.theme = theme;
   toggle.querySelector('#themeToggleText').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
   toggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+}
+
+function emblem({ code, src, width }) {
+  const image = document.createElement('img');
+  image.src = src;
+  image.alt = content.site.emblems?.[code] ?? '';
+  image.width = width;
+  image.height = 240;
+  return image;
 }
 
 function pageLink({ href, label }, index) {
@@ -60,8 +67,13 @@ export function setUpBanner({ onThemeChange = () => {} } = {}) {
   const banner = document.getElementById('siteBanner');
   banner.classList.add('header-card', 'site-banner');
   banner.innerHTML = BANNER_HTML;
-  const otherPages = PAGES.filter((page) => page.id !== banner.dataset.page);
+  const { site } = content;
+  banner.querySelector('.eyebrow').textContent = site.eyebrow ?? '';
+  banner.querySelector('h1').textContent = site.title ?? '';
+  banner.querySelector('.banner-intro').replaceChildren(...richText(site.intro));
+  const otherPages = (site.pages ?? []).filter((page) => page.id !== banner.dataset.page);
   banner.querySelector('.banner-actions').replaceChildren(...otherPages.map(pageLink));
+  banner.querySelector('.banner-emblems').replaceChildren(...EMBLEMS.map(emblem));
 
   const toggle = banner.querySelector('#themeToggle');
   setTheme(toggle, 'dark');

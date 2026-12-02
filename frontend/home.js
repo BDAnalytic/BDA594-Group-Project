@@ -2,6 +2,8 @@
 // differ with poverty, worked out from the dashboard's data over the dates all three cities cover.
 
 import { setUpBanner } from './banner.js';
+import { content } from './content.js';
+import { reportContentProblems } from './content-format.js';
 import { setUpFooter } from './footer.js';
 import { PER_RESIDENTS, fetchData, populationFor, populationsByCity } from './data.js';
 import { formatDate, formatNumber, joinNames, themeColors } from './display.js';
@@ -251,9 +253,21 @@ function render() {
   renderPoverty(findings.quarters);
 }
 
+/** Each card's kicker, question and link label, from content.js (`home.cards`). */
+function renderCardText() {
+  for (const card of document.querySelectorAll('[data-card]')) {
+    const text = content.home.cards?.[card.dataset.card] ?? {};
+    card.querySelector('.finding-kicker').textContent = text.kicker ?? '';
+    card.querySelector('h2').textContent = text.title ?? '';
+    card.querySelector('.finding-link').textContent = text.link ?? '';
+  }
+}
+
 async function init() {
+  reportContentProblems();
   const outlinesDrawn = setUpBanner({ onThemeChange: render });
   setUpFooter();
+  renderCardText();
 
   try {
     const files = ['metadata.json', 'crime_categories.json', 'daily_counts.json', 'city_population.json', 'zip_monthly.json',
