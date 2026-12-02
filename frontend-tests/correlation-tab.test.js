@@ -71,6 +71,12 @@ function zoom(chart, { x = null, y = null }) {
   fire(chart, event);
 }
 
+/** A double-click in the plot, as Plotly answers it: the first draw's y range, or autorange if that axis had none. */
+function doubleClick(chart) {
+  const { y } = chart.dblClickTarget;
+  Plotly.relayout(chart, y ? { 'xaxis.autorange': true, 'yaxis.range': [...y] } : { 'xaxis.autorange': true, 'yaxis.autorange': true });
+}
+
 const drawnYRange = (index) => latestDraws()[index].drawnYRange;
 
 function setDate(id, value) {
@@ -95,11 +101,14 @@ before(async () => {
   window.matchMedia = () => ({ matches: false });
   // Like Plotly: the layout object passed in stays on the element, and a drag changes its range arrays
   // in place (an axis without a range autoranges). Listeners added with .on survive a redraw, relayout
-  // updates the layout and then tells the listeners, and purge removes them.
+  // updates the layout and then tells the listeners, and purge removes them. A double-click goes back to
+  // the y range the chart had on its first draw, which react never updates and purge forgets (checked
+  // with the real Plotly 3.1.0 bundle in jsdom).
   globalThis.Plotly = {
-    react(element, traces, layout) {
-      draws.push({ element, traces, layout, drawnYRange: layout.yaxis?.range ? [...layout.yaxis.range] : null });
+    react(element, traces, layout, config) {
+      draws.push({ element, traces, layout, config, drawnYRange: layout.yaxis?.range ? [...layout.yaxis.range] : null });
       element.layout = layout;
+      element.dblClickTarget ??= { y: layout.yaxis?.range ? [...layout.yaxis.range] : null };
       for (const axis of ['xaxis', 'yaxis']) {
         element.layout[axis] ??= {};
         if (!element.layout[axis].range) element.layout[axis].autorange = true;
@@ -123,6 +132,7 @@ before(async () => {
     purge(element) {
       delete element.on;
       delete element.handlers;
+      delete element.dblClickTarget;
     },
     Plots: { resize() {} },
   };
@@ -167,6 +177,14 @@ describe('the Correlation tab', () => {
   });
 
   // The Reset zoom button takes room beside the heading, so it can wrap; ρ and the count then break between them.
+  it('turns off Plotly’s own zoom tip on these charts only, since Reset zoom replaces it', () => {
+    const own = draws.filter(({ element }) => element.closest('#correlationCharts'));
+    const others = draws.filter(({ element }) => !element.closest('#correlationCharts'));
+    assert.ok(own.length > 0 && others.length > 0, `${own.length} Correlation draws, ${others.length} others`);
+    for (const { config } of own) assert.equal(config.showTips, false);
+    for (const { config } of others) assert.equal(config.showTips, undefined);
+  });
+
   it('keeps ρ and the point count each on one line when a heading wraps', () => {
     const stats = [...document.querySelectorAll('#correlationCharts .correlation-stat')];
     assert.equal(stats.length, 3);
@@ -370,8 +388,43 @@ describe('Reset zoom', () => {
     assert.equal(visible(resetButton(2)), false);
     clickPill(document, 'rangePills', 'All data');
     assert.equal(typeof chart.on, 'function');
+    assert.doesNotMatch(chart.textContent, /No data to plot/);
     zoom(chart, { x: [5, 15] });
     assert.equal(visible(resetButton(2)), true);
+  });
+
+  it('puts a chart back on a double-click after a redraw changed its y range', () => {
+    const ranges = [];
+    for (const [group, pill] of [['categoryPills', 'Burglary'], ['groupPills', 'All']]) {
+      clickPill(document, group, pill);
+      const drawn = CITIES.map((_, i) => drawnYRange(i));
+      ranges.push(drawn);
+      for (const [i, chart] of charts().entries()) {
+        zoom(chart, { x: [5, 15], y: [0, 20000] });
+        doubleClick(chart);
+        assert.deepEqual(chart.layout.yaxis.range, drawn[i], `${CITIES[i]} after ${pill}`);
+        assert.equal(visible(resetButton(i)), false, `${CITIES[i]} after ${pill}`);
+      }
+    }
+    for (const i of CITIES.keys()) assert.notDeepEqual(ranges[0][i], ranges[1][i], `${CITIES[i]}: the two redraws need different ranges`);
+  });
+
+  it('puts a chart back on a double-click after the scale changed, on either scale', () => {
+    clickPill(document, 'correlationScale', 'Log');
+    for (const [i, chart] of charts().entries()) {
+      zoom(chart, { y: [0.5, 3] });
+      assert.equal(visible(resetButton(i)), true);
+      doubleClick(chart);
+      assert.equal(chart.layout.yaxis.autorange, true, `${CITIES[i]} on Log`);
+      assert.equal(visible(resetButton(i)), false, `${CITIES[i]} on Log`);
+    }
+    clickPill(document, 'correlationScale', 'Linear');
+    for (const [i, chart] of charts().entries()) {
+      zoom(chart, { y: [0, 20000] });
+      doubleClick(chart);
+      assert.deepEqual(chart.layout.yaxis.range, drawnYRange(i), `${CITIES[i]} on Linear`);
+      assert.equal(visible(resetButton(i)), false, `${CITIES[i]} on Linear`);
+    }
   });
 
   it('says how to zoom in the tab’s note', () => {

@@ -45,11 +45,12 @@ const PLOT_CONFIG = { responsive: true, displayModeBar: false };
  * Draws a Plotly chart at layout.height. The container gets exactly that height, because a
  * responsive resize sizes the chart to its container: a smaller container would squash it,
  * and the stylesheet's placeholder min-height would leave a gap under a short chart.
+ * `config` adds to the shared Plotly settings for one chart.
  */
-export function drawChart(element, traces, layout) {
+export function drawChart(element, traces, layout, config = {}) {
   element.style.height = `${layout.height}px`;
   element.style.minHeight = '0';
-  Plotly.react(element, traces, layout, PLOT_CONFIG);
+  Plotly.react(element, traces, layout, { ...PLOT_CONFIG, ...config });
 }
 
 export function currentTheme() {

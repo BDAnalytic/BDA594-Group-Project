@@ -10,6 +10,8 @@ const PER_RESIDENTS = 100000;
 // A rate over a handful of residents swings wildly (a business district with 500 residents can
 // show 130,000 offenses per 100,000), so smaller places are left off the plots.
 const MIN_POPULATION = 1000;
+// Plotly's own "Double-click to zoom back out" tip is left off: each chart has a Reset zoom button.
+const CHART_CONFIG = { showTips: false };
 
 /**
  * The socioeconomic factors on the x-axis. `zipField` is the column in socioeconomic.csv and
@@ -199,7 +201,7 @@ function blockFor(city, name) {
     const note = document.createElement('p');
     note.className = 'subtle chart-note';
     wrapper.append(head, chart, note);
-    const block = { wrapper, stat, chart, note, reset, plotted: false, listening: false, drawnYRange: null };
+    const block = { wrapper, stat, chart, note, reset, plotted: false, drawnYRange: null };
     reset.addEventListener('click', () => resetZoom(block));
     blocks.set(city, block);
   }
@@ -218,11 +220,9 @@ function syncReset(block) {
   block.reset.hidden = !isZoomed(block.chart, block.drawnYRange);
 }
 
-/** Plotly keeps listeners across a redraw, so each chart gets one. Purging the chart removes it. */
+/** Called right after a draw, when the chart has just been purged or drawn for the first time and has no listener. */
 function watchZoom(block) {
-  if (block.listening) return;
   block.chart.on('plotly_relayout', () => syncReset(block));
-  block.listening = true;
 }
 
 /** Sends what a double-click sends. Plotly keeps the array it is given and changes it on the next drag, so it gets a copy. */
@@ -299,14 +299,17 @@ function drawCity(data, city, factor, theme, scale) {
   if (!shown.length) {
     Plotly.purge(block.chart);
     block.plotted = false;
-    block.listening = false;
     block.reset.hidden = true;
     block.chart.style.height = '';
     block.chart.style.minHeight = '0';
     block.chart.textContent = 'No data to plot for these filters.';
     return;
   }
-  if (!block.plotted) block.chart.textContent = ''; // clears the empty-state message, never a drawn chart
+  // Plotly keeps a chart's double-click target from its first draw, even through react. A chart drawn
+  // again would send a double-click back to its old range, or a linear range onto a log axis, so it
+  // starts over: the purge also removes the zoom listener, which watchZoom adds again below.
+  if (block.plotted) Plotly.purge(block.chart);
+  block.chart.textContent = ''; // clears the empty-state message or the purged chart
   const xs = shown.map((point) => point.x);
   const ys = shown.map((point) => point.y);
   const traces = [{
@@ -339,7 +342,7 @@ function drawCity(data, city, factor, theme, scale) {
   const layout = scatterLayout(theme, factor, log, top);
   // A copy: Plotly changes the layout's own range array when the chart is zoomed.
   block.drawnYRange = layout.yaxis.range ? [...layout.yaxis.range] : null;
-  drawChart(block.chart, traces, layout);
+  drawChart(block.chart, traces, layout, CHART_CONFIG);
   block.plotted = true;
   watchZoom(block);
   syncReset(block);
