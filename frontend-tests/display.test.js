@@ -13,8 +13,8 @@ const GROUPS = [...new Set(CATEGORIES.map((entry) => entry.group))];
 const INKS = ['#0b0b0b', '#ffffff'];
 
 const { document } = loadPage();
-const display = await importFrontend('display.js');
-const { MIX_STRIPE_OPACITY } = await importFrontend('compare.js');
+const display = await importFrontend('shared/display.js');
+const { MIX_STRIPE_OPACITY } = await importFrontend('dashboard/compare.js');
 
 /** Every fill a Crime mix label can sit on in a theme: each group color and each category shade. */
 function fills(theme) {

@@ -1,9 +1,9 @@
 // Compare tab: how the cities differ by category, crime-group mix, day of week and hour of day.
 
-import { PER_RESIDENTS, datesBetween, populationFor } from './data.js';
+import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
 import {
   baseLayout, drawChart, formatDate, inkFor, itemColor, joinNames, themeColors,
-} from './display.js';
+} from '../shared/display.js';
 import {
   UNRELIABLE_LA_GROUPS, categoryMatches, describeCrimes, filters, groupMatches, selectionItems, unreliableGroupsPicked,
 } from './filters.js';

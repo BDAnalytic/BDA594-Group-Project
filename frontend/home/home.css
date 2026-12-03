@@ -1,0 +1,96 @@
+/* Home page only: the finding cards, one per dashboard tab. */
+
+.finding-link:focus-visible {
+  outline: 2px solid var(--accent-mark);
+  outline-offset: 2px;
+}
+
+/* Home page: one finding card per tab. Compare and Statistics side by side; the Map and poverty
+   cards span the width, one column per city. */
+.home-findings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 16px;
+}
+
+.finding-card-wide {
+  grid-column: 1 / -1;
+}
+
+.finding-card-wide .finding-cities {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px 24px;
+}
+
+@media (max-width: 800px) {
+  .home-findings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.home-findings .finding-card {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.finding-answer {
+  margin: 4px 0 16px;
+  font-size: var(--home-answer-size);
+  line-height: 1.45;
+}
+
+.finding-cities {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.finding-city {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--city);
+}
+
+.finding-city-name {
+  font-family: var(--font-heading);
+  font-size: var(--home-city-name-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+/* 24 px counts as large text, where the city colors reach the 3:1 contrast they need. */
+.finding-city-value {
+  color: var(--city);
+  font-family: var(--font-data);
+  font-size: var(--home-city-value-size);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.finding-city-detail {
+  font-size: var(--home-city-detail-size);
+  color: var(--text-muted);
+}
+
+.finding-link {
+  margin-top: auto;
+  font-family: var(--font-heading);
+  font-size: var(--home-link-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.finding-link::after {
+  content: ' →';
+}
+
+.finding-link:hover {
+  text-decoration: underline;
+}

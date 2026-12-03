@@ -10,7 +10,7 @@ let legendHtml;
 
 beforeEach(async () => {
   loadPage();
-  ({ perHundredThousand, quantileBreaks, zipCounts, legendHtml } = await importFrontend('map.js'));
+  ({ perHundredThousand, quantileBreaks, zipCounts, legendHtml } = await importFrontend('dashboard/map.js'));
 });
 
 describe('perHundredThousand', () => {
@@ -141,7 +141,7 @@ describe('legendHtml', () => {
 describe('escapeHtml', () => {
   let escapeHtml;
   beforeEach(async () => {
-    ({ escapeHtml } = await importFrontend('display.js'));
+    ({ escapeHtml } = await importFrontend('shared/display.js'));
   });
 
   it('escapes the five HTML-significant characters', () => {

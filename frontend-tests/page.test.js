@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { maps } from './helpers/leaflet-stub.js';
 import { clickPill, loadPage, mixedIn, pillsIn, pressedIn } from './helpers/page.js';
 import { FRONTEND } from './helpers/paths.js';
+import { dashboardStylesWithTokens } from './helpers/styles.js';
 
 // The whole page on the checked-in data: app.js loads every file, then each tab is opened with
 // all of Violent plus Burglary picked. Expected values are worked out here from the raw files.
@@ -64,7 +65,7 @@ before(async () => {
   let window;
   ({ window, document } = loadPage());
   const styles = document.createElement('style');
-  styles.textContent = readFileSync(join(FRONTEND, 'styles.css'), 'utf8');
+  styles.textContent = dashboardStylesWithTokens();
   document.head.append(styles);
   window.matchMedia = () => ({ matches: false });
   // Like Plotly, keep the drawn layout on the element, and apply relayout updates to it.
@@ -84,7 +85,7 @@ before(async () => {
     const text = readFileSync(join(FRONTEND, url), 'utf8');
     return { ok: true, text: async () => text, json: async () => JSON.parse(text) };
   };
-  await import(pathToFileURL(join(FRONTEND, 'app.js')).href);
+  await import(pathToFileURL(join(FRONTEND, 'dashboard/app.js')).href);
   await waitFor(() => note('status'));
   assert.doesNotMatch(note('status'), /Error/);
 

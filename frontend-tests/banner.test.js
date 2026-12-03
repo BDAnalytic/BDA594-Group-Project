@@ -14,25 +14,21 @@ async function bannerOn(file) {
     return { ok: true, json: async () => JSON.parse(text) };
   };
   const themeChanges = [];
-  const { setUpBanner } = await importFrontend('banner.js');
+  const { setUpBanner } = await importFrontend('shared/banner.js');
   await setUpBanner({ onThemeChange: () => themeChanges.push(document.documentElement.dataset.theme) });
   return { document, banner: document.getElementById('siteBanner'), themeChanges };
 }
 
 const buttonsOf = (banner) => [...banner.querySelectorAll('.banner-actions a')]
-  .map((link) => [link.textContent, link.getAttribute('href'), link.classList.contains('secondary')]);
+  .map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]);
 
 describe('the shared banner', () => {
-  it('links the other pages in site order, the first as the filled button', async () => {
-    const expected = {
-      'index.html': [['Open the dashboard', 'dashboard.html', false], ['Recommendations', 'recommendations.html', true], ['About us', 'about.html', true]],
-      'dashboard.html': [['Home', 'index.html', false], ['Recommendations', 'recommendations.html', true], ['About us', 'about.html', true]],
-      'recommendations.html': [['Home', 'index.html', false], ['Open the dashboard', 'dashboard.html', true], ['About us', 'about.html', true]],
-      'about.html': [['Home', 'index.html', false], ['Open the dashboard', 'dashboard.html', true], ['Recommendations', 'recommendations.html', true]],
-    };
-    for (const [file, buttons] of Object.entries(expected)) {
+  it('shows all four pages in site order on every page, marking only the open one as current', async () => {
+    const pages = [['Home', 'index.html'], ['Dashboard', 'dashboard.html'], ['Lessons & Recommendations', 'recommendations.html'], ['About us', 'about.html']];
+    for (const [, file] of pages) {
       const { banner } = await bannerOn(file);
-      assert.deepEqual(buttonsOf(banner), buttons, file);
+      const expected = pages.map(([label, href]) => [label, href, href === file ? 'page' : null]);
+      assert.deepEqual(buttonsOf(banner), expected, file);
     }
   });
 
@@ -42,7 +38,7 @@ describe('the shared banner', () => {
       const { document, banner } = await bannerOn(file);
       assert.equal(document.querySelectorAll('h1').length, 1, `${file}: the banner holds the page's only h1`);
       assert.equal(document.querySelectorAll('#themeToggle').length, 1, file);
-      texts.push(banner.querySelector('.header-text').textContent.replace(/\s+/g, ' ').replace(/(Home|Open the dashboard|Recommendations|About us)/g, ''));
+      texts.push(banner.querySelector('.header-text').textContent.replace(/\s+/g, ' '));
     }
     assert.equal(new Set(texts).size, 1, 'one banner text, whatever the page');
   });

@@ -22,7 +22,7 @@ const make = (options = OPTIONS, value = 'a') => createPills(container, options,
 
 beforeEach(async () => {
   const { document } = loadPage();
-  ({ createPills } = await importFrontend('pills.js'));
+  ({ createPills } = await importFrontend('dashboard/pills.js'));
   container = document.createElement('div');
   document.body.append(container);
   changes = [];

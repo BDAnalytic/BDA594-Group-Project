@@ -7,12 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/base.css">
+  <link rel="stylesheet" href="dashboard/dashboard.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
 </head>
 <body>
-  <main class="dashboard-container">
+  <main class="dashboard-container dashboard-page">
     <header id="siteBanner" data-page="dashboard"></header>
 
     <section class="filter-bar" aria-label="Filters">
@@ -214,6 +216,6 @@
     <div id="status" class="status">Loading data…</div>
     <footer id="siteFooter"></footer>
   </main>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="dashboard/app.js"></script>
 </body>
 </html>

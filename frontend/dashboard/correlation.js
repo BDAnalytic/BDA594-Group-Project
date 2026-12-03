@@ -2,7 +2,7 @@
 // socioeconomic factor. SD and SF have a point per ZIP code; LA has one per LAPD area, because
 // LAPD reports where crimes happened by area only.
 
-import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from './display.js';
+import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from '../shared/display.js';
 import { categoryMatches, filters } from './filters.js';
 import { createPills } from './pills.js';
 

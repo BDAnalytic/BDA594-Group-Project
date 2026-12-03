@@ -13,7 +13,7 @@ globalThis.fetch = async (url) => {
   const text = readFileSync(join(FRONTEND, url), 'utf8');
   return { ok: true, text: async () => text, json: async () => JSON.parse(text) };
 };
-const home = await importFrontend('home.js');
+const home = await importFrontend('home/home.js');
 
 // Two cities whose dates overlap on January 2 to 4, 2025.
 const CITIES = [

@@ -54,8 +54,8 @@ window.matchMedia = () => ({ matches: false });
 let drawn = null;
 globalThis.Plotly = { react(element, traces, layout) { drawn = { traces, layout }; } };
 const data = makeData();
-const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href);
-const { renderTrends, setUpTrends } = await import(pathToFileURL(join(FRONTEND, 'trends.js')).href);
+const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
+const { renderTrends, setUpTrends } = await import(pathToFileURL(join(FRONTEND, 'dashboard/trends.js')).href);
 setUpTrends(data);
 setUpFilterBar(data, () => renderTrends(data));
 

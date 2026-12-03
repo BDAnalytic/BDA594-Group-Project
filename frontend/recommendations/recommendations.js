@@ -2,11 +2,11 @@
 // NIBRS timeline, the recommendations and their sources. Every piece of text comes from content.js
 // (`recommendations`); the scorecard's numbers and the real rows come from data/source_samples.json.
 
-import { setUpBanner } from './banner.js';
-import { content } from './content.js';
-import { fillPlaceholders, isLinkAddress, reportContentProblems, richText } from './content-format.js';
-import { themeColors } from './display.js';
-import { setUpFooter } from './footer.js';
+import { setUpBanner } from '../shared/banner.js';
+import { content } from '../shared/content.js';
+import { fillPlaceholders, isLinkAddress, reportContentProblems, richText } from '../shared/content-format.js';
+import { themeColors } from '../shared/display.js';
+import { setUpFooter } from '../shared/footer.js';
 
 const CITIES = [['LA', 'Los Angeles'], ['SD', 'San Diego'], ['SF', 'San Francisco']];
 const RATING_MARKS = { yes: '✓', partly: '~', no: '✗' };

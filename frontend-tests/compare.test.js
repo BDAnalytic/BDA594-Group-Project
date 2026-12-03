@@ -84,8 +84,8 @@ globalThis.Plotly = {
 let mixWidth = 800;
 Object.defineProperty(document.getElementById('compareMix'), 'clientWidth', { get: () => mixWidth });
 const data = makeData();
-const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href);
-const { renderCompare, setUpCompare, weekdayIndexes } = await import(pathToFileURL(join(FRONTEND, 'compare.js')).href);
+const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
+const { renderCompare, setUpCompare, weekdayIndexes } = await import(pathToFileURL(join(FRONTEND, 'dashboard/compare.js')).href);
 setUpFilterBar(data, () => {});
 setUpCompare(data);
 

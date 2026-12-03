@@ -1,14 +1,14 @@
 // Home page: one headline finding each from the Compare, Statistics and Map tabs, plus how offense rates
 // differ with poverty, worked out from the dashboard's data over the dates all three cities cover.
 
-import { setUpBanner } from './banner.js';
-import { content } from './content.js';
-import { reportContentProblems } from './content-format.js';
-import { setUpFooter } from './footer.js';
-import { PER_RESIDENTS, fetchData, populationFor, populationsByCity } from './data.js';
-import { formatDate, formatNumber, joinNames, themeColors } from './display.js';
-import { UNRELIABLE_LA_GROUPS } from './filters.js';
-import { describe, fillZeroDays } from './statistics.js';
+import { setUpBanner } from '../shared/banner.js';
+import { content } from '../shared/content.js';
+import { reportContentProblems } from '../shared/content-format.js';
+import { setUpFooter } from '../shared/footer.js';
+import { PER_RESIDENTS, fetchData, populationFor, populationsByCity } from '../shared/data.js';
+import { formatDate, formatNumber, joinNames, themeColors } from '../shared/display.js';
+import { UNRELIABLE_LA_GROUPS } from '../dashboard/filters.js';
+import { describe, fillZeroDays } from '../dashboard/statistics.js';
 
 const elements = Object.fromEntries([
   'status', 'findingsScope',

@@ -71,8 +71,8 @@ function pooledCounts(itemName, cities) {
 
 const { document } = loadPage();
 const data = makeData();
-const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href);
-const { MAX_MAP_ROWS, quantileBreaks, renderMap, setUpMap } = await import(pathToFileURL(join(FRONTEND, 'map.js')).href);
+const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
+const { MAX_MAP_ROWS, quantileBreaks, renderMap, setUpMap } = await import(pathToFileURL(join(FRONTEND, 'dashboard/map.js')).href);
 setUpFilterBar(data, () => renderMap(data));
 setUpMap(data);
 renderMap(data);

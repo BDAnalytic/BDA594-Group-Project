@@ -11,8 +11,8 @@ globalThis.fetch = async (url) => {
   const text = readFileSync(join(FRONTEND, url), 'utf8');
   return { ok: true, json: async () => JSON.parse(text) };
 };
-const page = await importFrontend('recommendations.js');
-const { content } = await importFrontend('content.js');
+const page = await importFrontend('recommendations/recommendations.js');
+const { content } = await importFrontend('shared/content.js');
 const text = content.recommendations;
 const bundle = JSON.parse(readFileSync(join(FRONTEND, 'data', 'source_samples.json'), 'utf8'));
 

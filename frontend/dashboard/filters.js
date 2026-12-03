@@ -1,7 +1,7 @@
 // The shared filter bar. Every tab reads `filters` when it renders.
 
-import { addDays } from './data.js';
-import { formatDate, joinNames, themeColors } from './display.js';
+import { addDays } from '../shared/data.js';
+import { formatDate, joinNames, themeColors } from '../shared/display.js';
 import { createPills } from './pills.js';
 
 /**

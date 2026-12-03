@@ -50,7 +50,7 @@ const WIDE_DATA = {
 
 async function setUp() {
   const { window, document } = loadPage();
-  const mod = await importFrontend('filters.js');
+  const mod = await importFrontend('dashboard/filters.js');
   const changes = [];
   mod.setUpFilterBar(DATA, () => changes.push({ ...mod.filters }));
   const field = (id) => document.getElementById(id);

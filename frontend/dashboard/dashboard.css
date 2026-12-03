@@ -1,0 +1,687 @@
+/* Dashboard page only: its tabs, the shared filter bar, charts, maps and the Statistics tab. */
+
+.chart { width: 100%; min-height: 430px; }
+.map-chart { min-height: 650px; }
+/* leaflet.css loads after this file and sets its own font, so match its specificity plus one class. */
+.map-chart.leaflet-container { font-family: var(--font-body); }
+
+.dashboard-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 6px;
+  background: var(--surface-sunken);
+  border-radius: 12px;
+  width: fit-content;
+}
+
+.dashboard-tab {
+  width: auto;
+  min-width: 120px;
+  padding: 10px 18px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-family: var(--font-heading);
+  font-size: var(--dashboard-tab-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.dashboard-tab:hover {
+  background: var(--surface-hover);
+}
+
+.dashboard-tab.active {
+  color: var(--accent-text);
+  background: var(--surface);
+  box-shadow: var(--shadow-tab);
+}
+
+@media (max-width: 800px) {
+  .dashboard-tabs {
+    width: 100%;
+  }
+
+  .dashboard-tab {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  input.stats-input {
+    min-height: 44px;
+    /* At 16 px or more, iOS does not zoom the page into a focused field. */
+    font-size: 16px;
+  }
+
+  /* Tabs */
+  .dashboard-tabs {
+    gap: 3px;
+    padding: 4px;
+    margin-bottom: 12px;
+  }
+
+  .dashboard-tab {
+    padding: 9px 4px;
+  }
+
+  /* Charts */
+  .chart {
+    width: 100%;
+    min-height: 340px;
+  }
+
+  .map-chart {
+    min-height: 450px;
+  }
+}
+
+/* Short landscape phones get the compact chart sizes too. */
+@media (max-width: 1000px) and (max-height: 500px) {
+  .chart {
+    width: 100%;
+    min-height: 340px;
+  }
+
+  .map-chart {
+    min-height: 450px;
+  }
+}
+
+/* Crime dashboard: map note and legend */
+#mapNote {
+  margin-bottom: 12px;
+  font-size: var(--dashboard-map-note-size);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: var(--dashboard-map-legend-size);
+  line-height: 1.6;
+}
+
+.map-legend:empty {
+  display: none;
+}
+
+.map-legend strong {
+  flex-basis: 100%;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -2px;
+  background: var(--swatch);
+}
+
+.legend-swatch.no-data {
+  background: var(--map-no-data);
+}
+
+.map-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cities, 1), minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .map-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Each panel spans three shared rows (title, note, map), so the maps line up whatever the note length. */
+.map-city {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 6px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.map-city[hidden] {
+  display: none;
+}
+
+.map-city-title {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* Beats .section-card h3, so panel titles read as headings rather than subheadings. */
+.section-card .map-city-title {
+  font-family: var(--font-heading);
+  font-size: var(--dashboard-map-panel-title-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.map-city-note {
+  margin: 0;
+  font-size: var(--dashboard-map-panel-note-size);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* A per-crime row: its own title and legend above a grid of city panels. */
+.map-row {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.map-row[hidden] {
+  display: none;
+}
+
+.map-row-title {
+  margin: 0 0 8px;
+  font-size: var(--dashboard-map-row-title-size);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+/* The dashboard's live summary of the selection, first in the filter card. */
+.filter-summary {
+  margin: 0;
+}
+
+.filter-bar {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 32px;
+}
+
+.filter-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  font-size: var(--dashboard-filter-size);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.filter-row .filter-field + .filter-field {
+  margin-left: auto;
+}
+
+/* The first label in each row has a fixed width so the pills line up. */
+.filter-row .filter-field:first-child .field-label {
+  flex: none;
+  width: 88px;
+}
+
+.filter-field:only-child {
+  flex: 1 1 100%;
+  align-items: flex-start;
+}
+
+.filter-field:only-child .field-label {
+  padding-top: 7px;
+}
+
+.filter-field:only-child .pill-group {
+  flex: 1 1 0;
+}
+
+.date-range {
+  flex-wrap: nowrap;
+}
+
+.date-range label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-range input[type="date"] {
+  width: auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: var(--dashboard-date-size);
+  font-weight: 400;
+}
+
+.panel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+  margin: 10px 0 14px;
+}
+
+.pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+button.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  min-height: 0;
+  padding: 6px 13px;
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: var(--dashboard-pill-size);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+button.pill:hover {
+  color: var(--accent-on-tint);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+button.pill[aria-pressed="true"] {
+  color: var(--text-on-accent);
+  background: var(--accent);
+  border-color: var(--accent-border);
+}
+
+button.pill[aria-pressed="true"]:hover {
+  color: var(--text-on-accent);
+  background: var(--accent-hover);
+}
+
+/* Half-pressed: a multi-select group with only some of its categories picked. */
+button.pill[aria-pressed="mixed"] {
+  color: var(--accent-on-tint);
+  background: var(--accent-tint);
+  border-color: var(--accent-border);
+}
+
+button.pill[aria-pressed="mixed"]:hover {
+  background: var(--accent-tint-hover);
+}
+
+button.pill:focus-visible {
+  outline: 2px solid var(--accent-mark);
+  outline-offset: 2px;
+}
+
+/* A gap and a thin rule before a pill that starts a new group in a long row. */
+button.pill.divider:not(:first-child) {
+  position: relative;
+  margin-left: 14px;
+}
+
+button.pill.divider:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  top: 15%;
+  left: -10px;
+  width: 1px;
+  height: 70%;
+  background: var(--border-strong);
+}
+
+button.pill:disabled,
+button.pill:disabled:hover {
+  color: var(--text-faint);
+  background: var(--surface);
+  border-color: var(--border);
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+/* Two-option choices read better as one joined switch. */
+.pill-group.segmented {
+  gap: 0;
+}
+
+.segmented button.pill {
+  margin-left: -1px;
+  border-radius: 0;
+}
+
+.segmented button.pill:first-child {
+  margin-left: 0;
+  border-radius: 999px 0 0 999px;
+}
+
+.segmented button.pill:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.segmented button.pill:hover,
+.segmented button.pill[aria-pressed="true"] {
+  position: relative;
+  z-index: 1;
+}
+
+/* City pills are on/off toggles with a color swatch, not a single choice. */
+button.pill.city-toggle[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--surface-raised);
+  border-color: var(--line);
+}
+
+button.pill.city-toggle[aria-pressed="true"]:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+button.pill.city-toggle[aria-pressed="false"] {
+  color: var(--text-faint);
+  background: transparent;
+  border-style: dashed;
+}
+
+.city-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.city-toggle[aria-pressed="false"] .city-swatch {
+  opacity: .25;
+}
+
+.filter-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--notice-border);
+  border-radius: 8px;
+  color: var(--notice-text);
+  background: var(--notice-bg);
+  font-size: var(--dashboard-filter-note-size);
+}
+
+.tab-bar {
+  margin-bottom: 16px;
+}
+
+.chart-note {
+  margin: 8px 0 0;
+  font-size: var(--dashboard-chart-note-size);
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+@media (max-width: 1100px) {
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.correlation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 24px;
+}
+
+.correlation-keep {
+  white-space: nowrap;
+}
+
+.correlation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 22px 0 10px;
+}
+
+.correlation-head h3 {
+  margin: 0;
+  min-width: 0;
+}
+
+.correlation-reset {
+  flex: none;
+}
+
+/* Keeps its space while hidden, so the chart does not move when it appears. */
+.correlation-reset[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+@media (max-width: 800px) {
+  .filter-bar {
+    padding: 12px;
+  }
+
+  .filter-row .filter-field + .filter-field {
+    margin-left: 0;
+  }
+
+  .filter-row .filter-field:first-child .field-label {
+    width: auto;
+    flex-basis: 100%;
+  }
+
+  .filter-field:only-child .field-label {
+    padding-top: 0;
+  }
+
+  .date-range {
+    flex-wrap: wrap;
+  }
+
+  button.pill {
+    min-height: 38px;
+  }
+}
+
+
+/* Statistics tab styles */
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.stats-kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--city);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-card);
+}
+
+.stats-kpi-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--dashboard-stats-card-city-size);
+  letter-spacing: .03em;
+}
+
+.stats-kpi-city-dot {
+  background: var(--city);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.stats-kpi-stat {
+  color: var(--city);
+  font-family: var(--font-data);
+  font-size: var(--dashboard-stats-card-total-size);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stats-kpi-unit {
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: var(--dashboard-stats-card-unit-size);
+  font-weight: 500;
+}
+
+.stats-kpi-days {
+  font-family: var(--font-data);
+  font-size: var(--dashboard-stats-card-days-size);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  opacity: 0.8;
+}
+
+.stats-kpi-peak {
+  color: var(--peak);
+}
+
+.stats-kpi-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: var(--dashboard-stats-card-rows-size);
+  color: var(--text-muted);
+}
+
+.stats-kpi-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.stats-kpi-row strong {
+  font-family: var(--font-data);
+  font-weight: 600;
+}
+
+.stats-threshold-card {
+  background: var(--wash);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.stats-block {
+  margin-top: 24px;
+}
+
+.stats-threshold-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.stats-threshold-text {
+  font-size: var(--dashboard-threshold-size);
+  font-weight: 500;
+}
+
+.stats-input {
+  padding: 6px 14px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--dashboard-threshold-input-size);
+}
+
+.stats-input-number {
+  width: 140px;
+}
+
+.stats-records {
+  margin-top: 32px;
+}
+
+.stats-records-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.stats-records-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stats-count {
+  font-weight: 600;
+}
+
+.stats-city-code {
+  font-size: var(--dashboard-records-city-code-size);
+  opacity: 0.7;
+}
+
+.stats-group-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: var(--dashboard-records-group-size);
+}
+
+.stats-empty {
+  padding: 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.stats-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.stats-pager {
+  display: flex;
+  gap: 8px;
+}

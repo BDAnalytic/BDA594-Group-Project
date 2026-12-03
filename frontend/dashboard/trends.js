@@ -1,9 +1,9 @@
 // Trends tab: offenses over time, with a line per city and picked crime, in panels per city, per crime or on one plot.
 
-import { PER_RESIDENTS, addDays, datesBetween, populationFor } from './data.js';
+import { PER_RESIDENTS, addDays, datesBetween, populationFor } from '../shared/data.js';
 import {
   baseLayout, drawChart, formatDate, formatMonth, itemLineColor, joinNames, themeColors,
-} from './display.js';
+} from '../shared/display.js';
 import { describeCrimes, filters, selectionItems } from './filters.js';
 import { createPills } from './pills.js';
 

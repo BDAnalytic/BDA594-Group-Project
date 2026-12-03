@@ -7,7 +7,7 @@ it('ends every page with the same footer: not official, data as reported, a link
   const footers = [];
   for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
     const { document } = loadPage(file);
-    const { setUpFooter } = await importFrontend('footer.js');
+    const { setUpFooter } = await importFrontend('shared/footer.js');
     setUpFooter();
     const footer = document.querySelector('main > footer#siteFooter');
     assert.equal(footer, document.querySelector('main').lastElementChild, `${file}: the footer comes last`);

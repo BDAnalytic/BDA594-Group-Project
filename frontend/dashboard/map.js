@@ -3,10 +3,10 @@
 
 import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 
-import { PER_RESIDENTS } from './data.js';
+import { PER_RESIDENTS } from '../shared/data.js';
 import {
   THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate, mapRowRamp, themeColors,
-} from './display.js';
+} from '../shared/display.js';
 import { categoryMatches, filters, selectionItems } from './filters.js';
 
 // The combined row's sequential blue ramp, light (few offenses) to dark (many).

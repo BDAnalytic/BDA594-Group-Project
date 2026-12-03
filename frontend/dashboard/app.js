@@ -1,12 +1,12 @@
 // Page entry point: loads the data, sets up the banner and footer, wires the filter bar and tabs, and renders the active tab.
 
-import { setUpBanner } from './banner.js';
-import { reportContentProblems } from './content-format.js';
-import { setUpFooter } from './footer.js';
+import { setUpBanner } from '../shared/banner.js';
+import { reportContentProblems } from '../shared/content-format.js';
+import { setUpFooter } from '../shared/footer.js';
 import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { renderCorrelation } from './correlation.js';
-import { loadData } from './data.js';
-import { currentTheme, formatNumber } from './display.js';
+import { loadData } from '../shared/data.js';
+import { currentTheme, formatNumber } from '../shared/display.js';
 import { categoryMatches, describeSelection, filters, paintCityToggles, setUpFilterBar } from './filters.js';
 import { renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
 import { renderTrends, setUpTrends } from './trends.js';

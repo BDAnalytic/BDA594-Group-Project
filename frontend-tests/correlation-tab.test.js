@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 import { clickPill, loadPage } from './helpers/page.js';
 import { FRONTEND } from './helpers/paths.js';
+import { dashboardStylesWithTokens } from './helpers/styles.js';
 
 // The whole page on the checked-in data, with the Correlation tab opened through its tab button and
 // each filter changed with real pill clicks. Plotly is a stub that records every draw.
@@ -96,7 +97,7 @@ before(async () => {
   let window;
   ({ window, document } = loadPage());
   const styles = document.createElement('style');
-  styles.textContent = readFileSync(join(FRONTEND, 'styles.css'), 'utf8');
+  styles.textContent = dashboardStylesWithTokens();
   document.head.append(styles);
   window.matchMedia = () => ({ matches: false });
   // Like Plotly: the layout object passed in stays on the element, and a drag changes its range arrays
@@ -140,7 +141,7 @@ before(async () => {
     const text = readFileSync(join(FRONTEND, url), 'utf8');
     return { ok: true, text: async () => text, json: async () => JSON.parse(text) };
   };
-  await import(pathToFileURL(join(FRONTEND, 'app.js')).href);
+  await import(pathToFileURL(join(FRONTEND, 'dashboard/app.js')).href);
   await waitFor(() => document.getElementById('status').textContent);
   assert.doesNotMatch(document.getElementById('status').textContent, /Error/);
   openTab('correlation');

@@ -19,12 +19,12 @@ export const content = {
     eyebrow: 'California Crime Dashboard',
     title: 'Los Angeles, San Diego, and San Francisco compared',
     intro: 'Each city publishes its crime reports in its own format. This dashboard puts them on one shared scale, so the three cities can be compared side by side.',
-    // The banner's buttons, in site order. A page shows every button but its own, matched by `id`
-    // to the data-page on the page's banner; the first one shown is the filled button.
+    // The banner's buttons, in site order, shown on every page. The button whose `id` matches the
+    // data-page on the page's banner is the current page: outlined, while the others are filled.
     pages: [
       { id: 'home', label: 'Home', href: 'index.html' },
-      { id: 'dashboard', label: 'Open the dashboard', href: 'dashboard.html' },
-      { id: 'recommendations', label: 'Recommendations', href: 'recommendations.html' },
+      { id: 'dashboard', label: 'Dashboard', href: 'dashboard.html' },
+      { id: 'recommendations', label: 'Lessons & Recommendations', href: 'recommendations.html' },
       { id: 'about', label: 'About us', href: 'about.html' },
     ],
     // What a screen reader says for each emblem.

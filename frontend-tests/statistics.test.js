@@ -12,7 +12,7 @@ let stats;
 
 beforeEach(async () => {
   loadPage();
-  stats = await importFrontend('statistics.js');
+  stats = await importFrontend('dashboard/statistics.js');
 });
 
 describe('describe', () => {
@@ -140,11 +140,11 @@ describe('Statistics tab', () => {
   async function render(overrides) {
     ({ document } = loadPage());
     globalThis.Plotly = { react() {} };
-    ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
+    ({ filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href));
     Object.assign(filters, {
       cities: ['LA', 'SD'], categories: ['Homicide', 'Burglary'], start: '2025-01-01', end: '2025-01-04', measure: 'count',
     }, overrides);
-    const page = await importFrontend('statistics.js');
+    const page = await importFrontend('dashboard/statistics.js');
     page.setUpStatistics(DATA);
     page.renderStatistics(DATA);
     return [...document.querySelectorAll('.stats-kpi-card')];
@@ -183,9 +183,9 @@ describe('Statistics tab', () => {
     };
     ({ document } = loadPage());
     globalThis.Plotly = { react() {} };
-    ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
+    ({ filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href));
     Object.assign(filters, { cities: ['LA'], categories: [injected], start: '2025-01-01', end: '2025-01-01', measure: 'count' });
-    const page = await importFrontend('statistics.js');
+    const page = await importFrontend('dashboard/statistics.js');
     page.setUpStatistics(data);
     page.renderStatistics(data);
     assert.equal(document.getElementById('injected'), null);
@@ -207,9 +207,9 @@ describe('Statistics tab', () => {
     async function renderRare() {
       ({ document } = loadPage());
       globalThis.Plotly = { react() {} };
-      ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
+      ({ filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href));
       Object.assign(filters, { cities: ['LA'], categories: ['Homicide', 'Burglary'], start: '2025-01-01', end: '2025-01-04', measure: 'rate' });
-      const page = await importFrontend('statistics.js');
+      const page = await importFrontend('dashboard/statistics.js');
       page.setUpStatistics(RARE);
       page.renderStatistics(RARE);
       return document.querySelector('.stats-kpi-card').textContent.replace(/\s+/g, ' ');

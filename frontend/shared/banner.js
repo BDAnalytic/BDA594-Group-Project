@@ -1,6 +1,7 @@
 // The banner every page shares: title, intro, the cities' emblems, California's county outlines, the
-// theme toggle and buttons to the other pages. Its text comes from content.js (`site`). Each page
-// holds an empty <header id="siteBanner" data-page="…"> for it, named by a page id in content.js.
+// theme toggle and a button to every page, the open one outlined. Its text comes from content.js
+// (`site`). Each page holds an empty <header id="siteBanner" data-page="…"> for it, named by a page
+// id in content.js.
 
 import { content } from './content.js';
 import { richText } from './content-format.js';
@@ -50,11 +51,13 @@ function emblem({ code, src, width }) {
   return image;
 }
 
-function pageLink({ href, label }, index) {
+/** A button to one page: filled when it leads elsewhere, outlined as if pressed for the page that is open. */
+function pageLink({ id, href, label }, currentPage) {
   const link = document.createElement('a');
-  link.className = index === 0 ? 'banner-cta' : 'banner-cta secondary';
+  link.className = 'banner-cta';
   link.href = href;
   link.textContent = label;
+  if (id === currentPage) link.setAttribute('aria-current', 'page');
   return link;
 }
 
@@ -71,8 +74,8 @@ export function setUpBanner({ onThemeChange = () => {} } = {}) {
   banner.querySelector('.eyebrow').textContent = site.eyebrow ?? '';
   banner.querySelector('h1').textContent = site.title ?? '';
   banner.querySelector('.banner-intro').replaceChildren(...richText(site.intro));
-  const otherPages = (site.pages ?? []).filter((page) => page.id !== banner.dataset.page);
-  banner.querySelector('.banner-actions').replaceChildren(...otherPages.map(pageLink));
+  const pages = (site.pages ?? []).map((page) => pageLink(page, banner.dataset.page));
+  banner.querySelector('.banner-actions').replaceChildren(...pages);
   banner.querySelector('.banner-emblems').replaceChildren(...EMBLEMS.map(emblem));
 
   const toggle = banner.querySelector('#themeToggle');

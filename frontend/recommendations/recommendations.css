@@ -1,26 +1,18 @@
-/* Recommendations page only. Shared classes (banner, cards, tables, dark mode) come from styles.css.
-   Every rule here that sets a color has a :root[data-theme="dark"] counterpart below it. */
-
-.opinion p,
-.recommendation-list li {
-  font-size: 17px;
-  line-height: 1.6;
-}
+/* Recommendations page only. Shared classes (banner, cards, tables) come from shared/base.css, and
+   the colors from shared/tokens.css, which switches them for dark mode. */
 
 .opinion p {
   margin: 0 0 14px;
+  font-size: var(--recommendations-opinion-size);
+  line-height: 1.6;
 }
 
 .team-signature {
   margin: 4px 0 12px;
   font-family: var(--font-heading);
-  font-size: 18px;
+  font-size: var(--recommendations-signature-size);
   font-weight: 600;
-  color: #1d4ed8;
-}
-
-:root[data-theme="dark"] .team-signature {
-  color: #93c5fd;
+  color: var(--accent-text);
 }
 
 /* Scorecard: a mark and a short answer per city, colored by how well the file does. */
@@ -33,27 +25,15 @@
 }
 
 .rating-yes {
-  color: #15803d;
+  color: var(--success);
 }
 
 .rating-partly {
-  color: #b45309;
+  color: var(--warning);
 }
 
 .rating-no {
-  color: #b91c1c;
-}
-
-:root[data-theme="dark"] .rating-yes {
-  color: #4ade80;
-}
-
-:root[data-theme="dark"] .rating-partly {
-  color: #fbbf24;
-}
-
-:root[data-theme="dark"] .rating-no {
-  color: #f87171;
+  color: var(--danger);
 }
 
 /* Raw rows: monospace cells as in the Statistics records table, long values wrapping in a wide cell. */
@@ -69,13 +49,8 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: #fff;
-  box-shadow: 1px 0 0 #e5e7eb;
-}
-
-:root[data-theme="dark"] .source-table tr > :first-child {
-  background: #111827;
-  box-shadow: 1px 0 0 #374151;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--border);
 }
 
 /* A fade on the right edge while more columns are hidden; recommendations.js adds .more. */
@@ -92,11 +67,7 @@
   width: 48px;
   pointer-events: none;
   border-radius: 0 8px 8px 0;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff);
-}
-
-:root[data-theme="dark"] .scroll-hint.more::after {
-  background: linear-gradient(90deg, rgba(17, 24, 39, 0), #111827);
+  background: linear-gradient(90deg, transparent, var(--surface));
 }
 
 .source-table th,
@@ -106,7 +77,7 @@
 
 .source-table td {
   font-family: var(--font-data);
-  font-size: 12px;
+  font-size: var(--recommendations-raw-cell-size);
   white-space: nowrap;
   vertical-align: top;
 }
@@ -117,23 +88,16 @@
 }
 
 .source-table th {
+  font-size: var(--recommendations-raw-header-size);
   white-space: nowrap;
 }
 
 .cell-problem {
-  background: rgba(220, 38, 38, .1);
+  background: var(--danger-tint);
 }
 
 .cell-strength {
-  background: rgba(22, 163, 74, .1);
-}
-
-:root[data-theme="dark"] .cell-problem {
-  background: rgba(248, 113, 113, .16);
-}
-
-:root[data-theme="dark"] .cell-strength {
-  background: rgba(74, 222, 128, .14);
+  background: var(--success-tint);
 }
 
 .cell-marker {
@@ -143,31 +107,23 @@
   margin-right: 6px;
   border-radius: 50%;
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: var(--recommendations-cell-marker-size);
   font-weight: 700;
   line-height: 18px;
   text-align: center;
-  color: #fff;
-  background: #b91c1c;
+  color: var(--surface);
+  background: var(--danger);
 }
 
 .cell-strength .cell-marker {
-  background: #15803d;
+  background: var(--success);
 }
 
-:root[data-theme="dark"] .cell-marker {
-  color: #111827;
-  background: #f87171;
-}
-
-:root[data-theme="dark"] .cell-strength .cell-marker {
-  background: #4ade80;
-}
-
+/* The gap keeps the table's horizontal scrollbar clear of the first note. */
 .source-notes {
-  margin: 10px 0 0;
+  margin: 20px 0 0;
   padding-left: 24px;
-  font-size: 15px;
+  font-size: var(--recommendations-raw-notes-size);
   line-height: 1.5;
 }
 
@@ -176,21 +132,13 @@
 }
 
 .note-problem::marker {
-  color: #b91c1c;
+  color: var(--danger);
   font-weight: 700;
 }
 
 .note-strength::marker {
-  color: #15803d;
+  color: var(--success);
   font-weight: 700;
-}
-
-:root[data-theme="dark"] .note-problem::marker {
-  color: #f87171;
-}
-
-:root[data-theme="dark"] .note-strength::marker {
-  color: #4ade80;
 }
 
 /* Timeline: one line from 2018 with a year scale, a stripe per city under it (dashed in its own format,
@@ -220,49 +168,28 @@
 }
 
 .event-axis {
-  background: #9ca3af;
-}
-
-:root[data-theme="dark"] .event-axis {
-  background: #6b7280;
+  background: var(--line);
 }
 
 .event-year {
   transform: translateX(-50%);
   font-family: var(--font-label);
-  font-size: 11px;
-  color: #4b5563;
-}
-
-:root[data-theme="dark"] .event-year {
-  color: #d1d5db;
+  font-size: var(--recommendations-timeline-year-size);
+  color: var(--text-soft);
 }
 
 .event-year-tick {
   width: 1px;
-  background: #9ca3af;
-}
-
-:root[data-theme="dark"] .event-year-tick {
-  background: #6b7280;
+  background: var(--line);
 }
 
 .event-window {
-  border-left: 2px dashed #2563eb;
-  background: rgba(37, 99, 235, .1);
-}
-
-:root[data-theme="dark"] .event-window {
-  border-left-color: #93c5fd;
-  background: rgba(147, 197, 253, .1);
+  border-left: 2px dashed var(--accent-mark);
+  background: color-mix(in srgb, var(--accent-mark) 10%, transparent);
 }
 
 .event-deadline {
-  border-left: 2px solid #b91c1c;
-}
-
-:root[data-theme="dark"] .event-deadline {
-  border-left-color: #f87171;
+  border-left: 2px solid var(--danger);
 }
 
 .event-stripe {
@@ -287,44 +214,28 @@
 .event-earlier {
   left: -4px;
   font-family: var(--font-label);
-  font-size: 9px;
+  font-size: var(--recommendations-timeline-earlier-size);
   line-height: 14px;
   white-space: nowrap;
-  color: #4b5563;
+  color: var(--text-soft);
   transform: translateX(-100%);
-}
-
-:root[data-theme="dark"] .event-earlier {
-  color: #d1d5db;
 }
 
 .stripe-label {
   left: -30px;
   font-family: var(--font-label);
-  font-size: 9px;
+  font-size: var(--recommendations-timeline-stripe-label-size);
   line-height: 10px;
-  color: #4b5563;
-}
-
-:root[data-theme="dark"] .stripe-label {
-  color: #d1d5db;
+  color: var(--text-soft);
 }
 
 /* The FBI's and the dashboard's events; city events take the city color from recommendations.js. */
 .who-FBI {
-  --who: #b91c1c;
+  --who: var(--danger);
 }
 
 .who-dashboard {
-  --who: #2563eb;
-}
-
-:root[data-theme="dark"] .who-FBI {
-  --who: #f87171;
-}
-
-:root[data-theme="dark"] .who-dashboard {
-  --who: #93c5fd;
+  --who: var(--accent-mark);
 }
 
 .event-tick {
@@ -347,47 +258,34 @@
   border: 1px solid var(--who);
   border-left-width: 4px;
   border-radius: 8px;
-  color: #111827;
-  background: #fff;
+  color: var(--text);
+  background: var(--surface);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
 }
 
-:root[data-theme="dark"] .event-badge {
-  color: #e5e7eb;
-  background: #111827;
-}
-
 .event-badge:hover,
 .event.open .event-badge {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+  box-shadow: var(--shadow-raised);
 }
 
 .event-badge:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--accent-mark);
   outline-offset: 2px;
-}
-
-:root[data-theme="dark"] .event-badge:focus-visible {
-  outline-color: #93c5fd;
 }
 
 .event-label {
   font-family: var(--font-heading);
-  font-size: 14px;
+  font-size: var(--recommendations-timeline-badge-size);
   font-weight: 600;
   line-height: 1.2;
 }
 
 .event-date {
   font-family: var(--font-label);
-  font-size: 10.5px;
-  color: #4b5563;
-}
-
-:root[data-theme="dark"] .event-date {
-  color: #d1d5db;
+  font-size: var(--recommendations-timeline-date-size);
+  color: var(--text-soft);
 }
 
 /* The full story opens on a click, tap or Enter, and on hover where the device can hover. */
@@ -397,17 +295,12 @@
   padding: 10px 12px;
   border: 1px solid var(--who);
   border-radius: 10px;
-  font-size: 14px;
+  font-size: var(--recommendations-timeline-popup-size);
   line-height: 1.45;
   white-space: normal;
-  color: #111827;
-  background: #fff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
-}
-
-:root[data-theme="dark"] .event-pop {
-  color: #e5e7eb;
-  background: #1f2937;
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popup);
 }
 
 .event.open .event-pop {
@@ -430,12 +323,8 @@
 
 .event-pop-date {
   font-family: var(--font-label);
-  font-size: 11px;
-  color: #4b5563;
-}
-
-:root[data-theme="dark"] .event-pop-date {
-  color: #d1d5db;
+  font-size: var(--recommendations-timeline-popup-date-size);
+  color: var(--text-soft);
 }
 
 .nibrs-legend {
@@ -443,7 +332,7 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   margin: 8px 0 18px;
-  font-size: 14px;
+  font-size: var(--recommendations-timeline-legend-size);
 }
 
 .nibrs-legend span::before {
@@ -465,21 +354,13 @@
 .nibrs-legend .legend-solid::before {
   height: 6px;
   vertical-align: 2px;
-  background: #6b7280;
+  background: var(--text-muted);
 }
 
 .nibrs-legend .legend-dashed::before {
   height: 2px;
   vertical-align: 4px;
-  background: repeating-linear-gradient(90deg, #6b7280 0 5px, transparent 5px 9px);
-}
-
-:root[data-theme="dark"] .nibrs-legend .legend-solid::before {
-  background: #9ca3af;
-}
-
-:root[data-theme="dark"] .nibrs-legend .legend-dashed::before {
-  background: repeating-linear-gradient(90deg, #9ca3af 0 5px, transparent 5px 9px);
+  background: repeating-linear-gradient(90deg, var(--text-muted) 0 5px, transparent 5px 9px);
 }
 
 /* A line, not a swatch: more specific than the shared swatch rule above. */
@@ -487,23 +368,14 @@
   width: 0;
   height: 14px;
   vertical-align: -2px;
-  border-left: 2px solid #b91c1c;
-}
-
-:root[data-theme="dark"] .nibrs-legend .legend-deadline::before {
-  border-left-color: #f87171;
+  border-left: 2px solid var(--danger);
 }
 
 .nibrs-legend .legend-window::before {
   height: 12px;
   vertical-align: -1px;
-  border-left: 2px dashed #2563eb;
-  background: rgba(37, 99, 235, .12);
-}
-
-:root[data-theme="dark"] .nibrs-legend .legend-window::before {
-  border-left-color: #93c5fd;
-  background: rgba(147, 197, 253, .12);
+  border-left: 2px dashed var(--accent-mark);
+  background: color-mix(in srgb, var(--accent-mark) 12%, transparent);
 }
 
 /* The events table: the full, citable version of every badge. */
@@ -532,6 +404,8 @@
 
 .recommendation-list li {
   margin-bottom: 12px;
+  font-size: var(--recommendations-list-size);
+  line-height: 1.6;
 }
 
 /* Each recommendation's bold title on its own line, its explanation underneath. */
@@ -542,16 +416,12 @@
 .source-list {
   margin: 0;
   padding-left: 24px;
-  font-size: 15px;
+  font-size: var(--recommendations-sources-size);
   line-height: 1.6;
 }
 
 .recommendations-page .section-card a {
-  color: #1d4ed8;
-}
-
-:root[data-theme="dark"] .recommendations-page .section-card a {
-  color: #93c5fd;
+  color: var(--accent-text);
 }
 
 /* Phones: the same tables and timeline, smaller, scrolling sideways. */
@@ -561,31 +431,11 @@
     padding: 6px 8px;
   }
 
-  .source-table th {
-    font-size: 10.5px;
-  }
-
-  .source-table td {
-    font-size: 11px;
-  }
-
   .source-table td.long {
     min-width: 16rem;
   }
 
   .event-timeline {
     min-width: 760px;
-  }
-
-  .event-label {
-    font-size: 12.5px;
-  }
-
-  .event-date {
-    font-size: 10px;
-  }
-
-  .event-pop {
-    font-size: 13px;
   }
 }

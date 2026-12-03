@@ -1,0 +1,337 @@
+/* The site's design tokens: every color, font and text size, named by what it is for. Each page loads
+   this file first, and the other stylesheets use only these names, so every change happens here.
+
+   Text sizes come in three layers:
+   1. The shared scale (--size-*). Element sizes start from it, so changing one resizes every element
+      that still points to it.
+   2. Element sizes for what every page shares: the banner, cards, notes, tables and the footer.
+   3. One block per page, named after the class on that page's <main>, with that page's own elements.
+      Setting a shared element token (such as --footer-size) in a page's block changes it on that page
+      only. Set element tokens there, not the shared scale: the shared elements have already taken
+      their size from the scale above, so a scale change inside a page block does not reach them.
+   Narrow screens switch some sizes in the media queries at the end of this file; a page's block
+   overrides those as well, so add a matching media query when a page needs its own phone size.
+
+   Colors: light mode is the :root block; dark mode, below it, redefines only the colors. The charts
+   and maps take their colors from THEMES in shared/display.js instead. */
+
+:root {
+  color-scheme: light;
+
+  /* Fonts, one per role. shared/display.js reads --font-body for the charts. */
+  --font-title: 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
+  --font-heading: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-label: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --font-body: 'Source Sans 3', system-ui, sans-serif;
+  --font-data: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+
+  /* The shared text scale, smallest to largest */
+  --size-caption: 14px;
+  --size-label: 16px;
+  --size-small: 14px;
+  --size-detail: 16px;
+  --size-list: 16px;
+  --size-ui: 30px;
+  --size-body: 18px;
+  --size-h3: 30px;
+  --size-h2: 30px;
+  --size-h1: 45px;
+
+  /* Every page: text without a size of its own */
+  --page-text-size: 16px;
+
+  /* Every page: the banner */
+  --banner-eyebrow-size: var(--size-ui);
+  --banner-title-size: var(--size-h1);
+  --banner-intro-size: var(--meta-size);       /* follows the summary lines, including their phone size */
+  --banner-button-size: var(--size-body);
+
+  /* Every page: cards */
+  --card-kicker-size: var(--size-label);     /* the small label above a card's title */
+  --card-title-size: var(--size-h2);
+  --card-subtitle-size: var(--size-small);   /* headings inside a card */
+  --note-size: var(--page-text-size);        /* gray notes, such as the line under a card's title */
+
+  /* Every page: labels, status lines and tables */
+  --field-label-size: var(--size-label);
+  --status-size: var(--size-label);
+  --meta-size: var(--page-text-size);        /* summary lines, such as the dashboard's selection */
+  --table-size: var(--size-small);
+  --table-header-size: 11.5px;
+
+  /* Every page: the footer */
+  --footer-size: var(--size-small);
+
+  /* Page and surfaces */
+  --page-bg: #f9fafb;
+  --surface: #fff;               /* cards, panels, timeline badges */
+  --surface-raised: #fff;        /* inputs, pills, secondary buttons, pop-ups */
+  --surface-muted: #f3f4f6;      /* legends and static pills */
+  --surface-sunken: #e5e7eb;     /* the dashboard's tab bar */
+  --surface-hover: #f3f4f6;      /* hovered tabs, city pills, secondary buttons, diagram steps */
+  --wash: rgba(0, 0, 0, .02);    /* table headers, hovered table rows, the threshold card */
+
+  /* Text */
+  --text: #111827;
+  --text-strong: #111827;        /* About page card titles */
+  --text-secondary: #374151;     /* field labels, tabs, pills, map titles */
+  --text-soft: #4b5563;          /* timeline labels, table-of-contents links */
+  --text-muted: #6b7280;         /* notes, units, the footer */
+  --text-faint: #9ca3af;         /* disabled and switched-off pills */
+  --text-on-accent: #fff;        /* text on a filled blue button */
+
+  /* Borders and lines */
+  --border: #e5e7eb;             /* card and table borders */
+  --border-strong: #d1d5db;      /* input, pill and button borders */
+  --line: #9ca3af;               /* timeline axis, diagram connectors, neutral markers */
+
+  /* Accent blue */
+  --accent: #2563eb;             /* filled buttons, pressed pills, the eyebrow */
+  --accent-hover: #1d4ed8;       /* hovered filled buttons */
+  --accent-text: #1d4ed8;        /* links, the current tab and page, highlighted numbers */
+  --accent-mark: #2563eb;        /* kickers, icons, active lines, focus rings */
+  --accent-stripe: #2563eb;      /* the current contents link, pipeline steps */
+  --accent-border: #2563eb;      /* pressed and hovered pill borders */
+  --accent-soft: #eff6ff;        /* hovered pills, the open diagram step, the banner's glow */
+  --accent-tint: #dbeafe;        /* half-pressed pills, avatars, the banner border */
+  --accent-tint-hover: #bfdbfe;
+  --accent-on-tint: #1d4ed8;     /* text on the soft and tinted blues */
+
+  /* Status */
+  --success: #15803d;
+  --success-tint: rgba(22, 163, 74, .1);
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --danger-tint: rgba(220, 38, 38, .1);
+  --peak: #ef4444;               /* peak hours on the Statistics tab */
+  --error-text: #991b1b;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --notice-text: #92400e;
+  --notice-bg: #fffbeb;
+  --notice-border: #fcd34d;
+
+  /* About page diagram: one color per kind of step */
+  --kind-exploratory: #d97706;
+  --kind-dashboard: #0d9488;
+
+  /* Must match NO_DATA_COLOR in dashboard/map.js, which paints those areas on the map. */
+  --map-no-data: #d1d5db;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, .04);
+  --shadow-banner: 0 2px 8px rgba(30, 64, 175, .08);
+  --shadow-tab: 0 1px 3px rgba(0, 0, 0, .12);
+  --shadow-raised: 0 2px 10px rgba(0, 0, 0, .18);
+  --shadow-popup: 0 6px 20px rgba(0, 0, 0, .2);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --page-bg: #030712;
+  --surface: #111827;
+  --surface-raised: #1f2937;
+  --surface-muted: #1f2937;
+  --surface-sunken: #1f2937;
+  --surface-hover: #374151;
+  --wash: rgba(255, 255, 255, .02);
+
+  --text: #e5e7eb;
+  --text-strong: #f3f4f6;
+  --text-secondary: #d1d5db;
+  --text-soft: #d1d5db;
+  --text-muted: #9ca3af;
+  --text-faint: #6b7280;
+
+  --border: #374151;
+  --border-strong: #4b5563;
+  --line: #6b7280;
+
+  --accent-text: #93c5fd;
+  --accent-mark: #93c5fd;
+  --accent-stripe: #60a5fa;
+  --accent-border: #3b82f6;
+  --accent-soft: #172554;
+  --accent-tint: #1e3a8a;
+  --accent-tint-hover: #1e40af;
+  --accent-on-tint: #bfdbfe;
+
+  --success: #4ade80;
+  --success-tint: rgba(74, 222, 128, .14);
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --danger-tint: rgba(248, 113, 113, .16);
+  --error-text: #fecaca;
+  --error-bg: #450a0a;
+  --error-border: #991b1b;
+  --notice-text: #fde68a;
+  --notice-bg: #422006;
+  --notice-border: #92400e;
+
+  --kind-exploratory: #fbbf24;
+  --kind-dashboard: #2dd4bf;
+
+  --shadow-banner: 0 2px 8px rgba(0, 0, 0, .28);
+}
+
+/* Home page (index.html) */
+.home-page {
+  --home-answer-size: var(--size-body);         /* each card's answer */
+  --home-city-name-size: var(--size-list);
+  --home-city-value-size: 24px;                 /* keep at 24 px or more: the city colors need large text */
+  --home-city-detail-size: var(--size-small);
+  --home-link-size: var(--size-body);           /* "Open Compare" and the other card links */
+}
+
+/* Dashboard (dashboard.html) */
+.dashboard-page {
+  --dashboard-tab-size: var(--page-text-size);
+
+  /* Filter bar */
+  --dashboard-filter-size: var(--size-small);   /* row labels such as Crime and Cities */
+  --dashboard-pill-size: var(--size-small);
+  --dashboard-date-size: var(--size-small);
+  --dashboard-filter-note-size: var(--size-small);
+
+  /* Charts and maps */
+  --dashboard-chart-note-size: var(--size-small);
+  --dashboard-map-note-size: var(--size-small);
+  --dashboard-map-legend-size: var(--size-label);
+  --dashboard-map-row-title-size: var(--size-ui);
+  --dashboard-map-panel-title-size: var(--size-body);
+  --dashboard-map-panel-note-size: var(--size-label);
+
+  /* Statistics tab */
+  --dashboard-stats-card-city-size: var(--size-ui);
+  --dashboard-stats-card-total-size: 26px;
+  --dashboard-stats-card-unit-size: var(--size-small);
+  --dashboard-stats-card-days-size: var(--size-caption);
+  --dashboard-stats-card-rows-size: 12.5px;
+  --dashboard-threshold-size: var(--size-small);
+  --dashboard-threshold-input-size: var(--size-small);
+  --dashboard-records-city-code-size: var(--size-caption);
+  --dashboard-records-group-size: var(--size-caption);
+}
+
+/* Lessons & Recommendations (recommendations.html) */
+.recommendations-page {
+  --recommendations-opinion-size: var(--size-body);
+  --recommendations-signature-size: 18px;
+
+  /* Real rows from each file */
+  --recommendations-raw-header-size: var(--table-header-size);
+  --recommendations-raw-cell-size: 12px;
+  --recommendations-cell-marker-size: var(--size-caption);
+  --recommendations-raw-notes-size: var(--size-list);
+
+  /* Timeline */
+  --recommendations-timeline-year-size: var(--size-caption);
+  --recommendations-timeline-earlier-size: 9px;
+  --recommendations-timeline-stripe-label-size: 9px;
+  --recommendations-timeline-badge-size: var(--size-detail);
+  --recommendations-timeline-date-size: 10.5px;  /* badge dates and the events table's dates */
+  --recommendations-timeline-popup-size: var(--size-detail);
+  --recommendations-timeline-popup-date-size: var(--size-caption);
+  --recommendations-timeline-legend-size: var(--size-detail);
+
+  --recommendations-list-size: var(--size-body);
+  --recommendations-sources-size: var(--size-list);
+}
+
+/* About (about.html) */
+.about-page {
+  /* Introduction */
+  --about-intro-title-size: 24px;
+  --about-intro-subtitle-size: 20px;
+  --about-intro-affiliation-size: var(--size-label);
+  --about-stat-value-size: 25px;
+  --about-stat-name-size: 18px; /* var(--size-list); */
+  --about-stat-unit-size: 14px;
+  --about-stat-breakdown-size: 14px;
+  --about-stats-note-size: 14px;
+
+  /* Navigation and sections */
+  --about-contents-link-size: var(--size-ui);
+  --about-section-title-size: 30px;
+  --about-section-subtitle-size: var(--size-small);
+  --about-paragraph-size: var(--size-body);
+  --about-list-size: var(--size-body);
+
+  /* Methodology diagram */
+  --about-diagram-legend-size: var(--size-small);
+  --about-step-title-size: var(--size-body);
+  --about-step-summary-size: var(--size-small);
+  --about-step-empty-size: var(--size-detail);
+  --about-step-details-title-size: var(--size-h3);
+  --about-step-details-size: var(--size-list);
+  --about-step-details-label-size: var(--size-label);
+  --about-back-button-size: var(--size-detail);
+
+  /* Data sources */
+  --about-dataset-marker-size: var(--size-detail);
+  --about-dataset-name-size: 18px;
+  --about-dataset-meta-size: var(--size-small);   /* provider and coverage */
+  --about-dataset-summary-size: var(--size-list);
+  --about-dataset-records-size: var(--size-label);
+  --about-dataset-fields-size: var(--size-detail);
+  --about-dataset-field-label-size: var(--size-caption);
+
+  /* Limitations */
+  --about-limitation-title-size: var(--size-h3);
+  --about-limitation-label-size: var(--size-label);
+  --about-documented-list-size: var(--size-list);
+  --about-documented-source-size: var(--size-label);
+
+  /* Personnel */
+  --about-avatar-size: 22px;
+  --about-person-name-size: var(--size-h3);
+  --about-person-program-size: var(--size-detail);
+  --about-person-role-size: var(--size-label);
+  --about-person-pill-size: var(--size-label);
+  --about-contributions-label-size: var(--size-caption);
+  --about-contributions-size: var(--size-list);
+
+  /* Affiliation */
+  --about-affiliation-size: 20px; 
+  --about-affiliation-label-size: var(--size-label);
+}
+
+/* Narrow screens */
+@media (max-width: 800px) {
+  :root {
+    --banner-title-size: 30px;
+  }
+
+  .about-page {
+    --about-section-title-size: 24px;
+    --about-paragraph-size: var(--size-ui);
+    --about-list-size: var(--size-ui);
+    --about-stat-value-size: 26px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --card-title-size: 22px;
+    --meta-size: var(--size-small);
+  }
+
+  .dashboard-page {
+    --dashboard-tab-size: var(--size-small);
+  }
+
+  .recommendations-page {
+    --recommendations-raw-header-size: 10.5px;
+    --recommendations-raw-cell-size: var(--size-caption);
+    --recommendations-timeline-badge-size: 12.5px;
+    --recommendations-timeline-date-size: 10px;
+    --recommendations-timeline-popup-size: var(--size-small);
+  }
+}
+
+@media (max-width: 380px) {
+  .dashboard-page {
+    --dashboard-tab-size: var(--size-label);
+  }
+}

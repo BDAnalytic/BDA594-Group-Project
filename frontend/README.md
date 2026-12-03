@@ -2,42 +2,66 @@
 
 A static web page that compares crime in Los Angeles, San Diego and San Francisco and maps it next to ZIP socioeconomic data. It is plain HTML, JavaScript and CSS with no build step, no Node and no server code. Any host that serves static files can serve it.
 
+Each page is an HTML file at the top of this folder, so its address stays the same. Its scripts and styles sit in a folder named after it, and what several pages use sits in `shared/`.
+
 | File | What it is |
 |---|---|
-| `index.html`, `home.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
-| `content.js` | The written text of the banner, footer, home page and Recommendations page (see [Editing the text](#editing-the-text)) |
-| `content-format.js` | Turns `content.js` text into the page (links and bold) and checks the file, listing mistakes in the browser console |
-| `banner.js` | The banner every page shares: title, intro, buttons to the other two pages, the cities' emblems, the county outlines and the theme toggle (see [Banner](#banner)) |
-| `recommendations.html`, `recommendations.js`, `recommendations.css` | The Recommendations page: the team's view, a scorecard of the three raw files, real rows from each, a NIBRS timeline and the recommendations (see [Recommendations page](#recommendations-page)) |
-| `footer.js` | The footer every page shares: the not-official note, the data disclaimer, a link to the sources and the copyright line (see [Footer](#footer)) |
+| `index.html`, `home/home.js`, `home/home.css` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
 | `dashboard.html` | Dashboard layout: banner, shared filter bar, tab bar and one panel per tab |
-| `about.html`, `about.js`, `about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
-| `outlines.js` | Projects GeoJSON areas to SVG paths, turned and fitted to a box, for the banner's county outlines |
-| `about-content.js` | Everything the About page says: introduction text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
-| `app.js` | Dashboard entry point: loads the data, sets up the banner, wires the filter bar and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
-| `data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
-| `filters.js` | The shared filter bar and the `filters` state object every tab reads |
-| `pills.js` | The pill buttons used by the filter bar and each tab's controls, single-choice or multi-select |
-| `display.js` | City and crime-group colors, category shades and Trends line shades for light and dark mode, label ink, number and date formats, shared Plotly drawing |
-| `compare.js` | Compare tab |
-| `statistics.js` | Statistics tab |
-| `correlation.js` | Correlation tab |
-| `map.js` | Map tab |
-| `trends.js` | Trends tab |
-| `styles.css` | Page styles, including dark mode and the narrow layout |
+| `dashboard/app.js` | Dashboard entry point: loads the data, sets up the banner, wires the filter bar and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
+| `dashboard/filters.js` | The shared filter bar and the `filters` state object every tab reads |
+| `dashboard/pills.js` | The pill buttons used by the filter bar and each tab's controls, single-choice or multi-select |
+| `dashboard/compare.js`, `statistics.js`, `correlation.js`, `map.js`, `trends.js` | One file per tab; the home page also borrows from `statistics.js` and `filters.js` |
+| `dashboard/dashboard.css` | The dashboard's own styles: tabs, filter bar, charts, maps and the Statistics tab |
+| `recommendations.html`, `recommendations/recommendations.js`, `recommendations/recommendations.css` | The Recommendations page: the team's view, a scorecard of the three raw files, real rows from each, a NIBRS timeline and the recommendations (see [Recommendations page](#recommendations-page)) |
+| `about.html`, `about/about.js`, `about/about.css` | The About page: its seven sections, the script that checks and renders the content, and its own styles (see [About page](#about-page)) |
+| `about/about-content.js` | Everything the About page says: introduction text, statistics, narratives, methodology steps, datasets, limitations, personnel and course details |
+| `shared/tokens.css` | Every color, font and common text size, for light and dark mode (see [Styling](#styling)) |
+| `shared/base.css` | Styles every page shares: the page frame, cards, buttons, the banner, the footer and tables |
+| `shared/content.js` | The written text of the banner, footer, home page and Recommendations page (see [Editing the text](#editing-the-text)) |
+| `shared/content-format.js` | Turns `content.js` text into the page (links and bold) and checks the file, listing mistakes in the browser console |
+| `shared/banner.js` | The banner every page shares: title, intro, a button to every page, the cities' emblems, the county outlines and the theme toggle (see [Banner](#banner)) |
+| `shared/footer.js` | The footer every page shares: the not-official note, the data disclaimer, a link to the sources and the copyright line (see [Footer](#footer)) |
+| `shared/outlines.js` | Projects GeoJSON areas to SVG paths, turned and fitted to a box, for the banner's county outlines |
+| `shared/data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
+| `shared/display.js` | City and crime-group colors, category shades and Trends line shades for light and dark mode, label ink, number and date formats, shared Plotly drawing |
 | `data/` | Small pre-aggregated files written by `crime-pipeline export` (committed to git) |
+| `images/` | The cities' emblems shown in the banner |
 | `Dockerfile`, `Dockerfile.dockerignore` | nginx image that serves this folder (see [Deploying](#deploying)) |
 
 The JavaScript files are native ES modules (`<script type="module">`), so they need no bundler. The page reads only the files in `data/`. It loads [Leaflet](https://leafletjs.com/) 1.9.4 and [Plotly](https://plotly.com/javascript/) 3.1.0 from CDNs, its fonts from Google Fonts, and Esri map tiles, so viewing it needs an internet connection. Without one, the text falls back to system fonts.
 
-The page opens in dark mode. Titles and labels keep their written case; nothing is set in all capitals. The fonts are set once, as `--font-*` variables at the top of `styles.css`:
+The page opens in dark mode. Titles and labels keep their written case; nothing is set in all capitals.
+
+## Styling
+
+Every page loads `shared/tokens.css` first, then `shared/base.css`, then its own stylesheet. `tokens.css` names every color, font and text size once, by what it is for, such as `--text-muted` for notes, `--accent` for filled buttons or `--footer-size` for the footer's text. The other stylesheets use only these names, so every style change happens in `tokens.css`.
+
+Text sizes come in three layers. The shared scale (`--size-caption` up to `--size-h1`) is where every element starts. Below it, each element has its own token, pointing to a scale size or set in pixels: first the ones every page shares (banner, cards, notes, tables, footer), then one block per page, named after the class on that page's `<main>`: `.home-page`, `.dashboard-page`, `.recommendations-page` and `.about-page`.
+
+| To change | Edit in `shared/tokens.css` |
+|---|---|
+| A color in light mode | Its token in the first `:root` block |
+| The same color in dark mode | Its token in the `:root[data-theme="dark"]` block below it |
+| A font | Its `--font-*` token |
+| Every element that uses one scale size | That `--size-*` token |
+| One element on every page, such as the footer | Its token in the `:root` block, such as `--footer-size` |
+| One element on one page | Its token in that page's block, such as `--about-section-title-size` in `.about-page` |
+| A shared element on one page only | Add its token to that page's block, such as `--footer-size: 12px;` in `.home-page` |
+| A size on narrow screens | The media queries at the end of the file |
+
+A page's block overrides the narrow-screen sizes as well, so a page that needs its own phone size gets its own media query. Inside a page block, set element tokens, not the scale: the shared elements have already taken their size from the scale in `:root`. The 16 px on form fields at phone width is fixed in the page stylesheets, because smaller text makes iOS zoom into the field.
+
+The charts and maps draw with the colors in `THEMES` in `shared/display.js`, not with these tokens. `frontend-tests/tokens.test.js` fails if a stylesheet other than `tokens.css` holds a raw color, a raw text size or a dark-mode color rule, uses a token that isn't defined, or if `tokens.css` defines a token nothing uses.
+
+The fonts, one per role:
 
 | Variable | Font | Used for |
 |---|---|---|
 | `--font-title` | Bebas Neue | Member initials on the About page; it has capital letters only |
 | `--font-heading` | Barlow Condensed | Page title and the eyebrow above it, section titles, tabs, map panel titles, city card names |
 | `--font-label` | JetBrains Mono | Chart titles, filter labels, table headers |
-| `--font-body` | Source Sans 3 | Everything else, including chart text (`display.js` reads this variable for Plotly) |
+| `--font-body` | Source Sans 3 | Everything else, including chart text (`shared/display.js` reads this variable for Plotly) |
 | `--font-data` | JetBrains Mono | Totals and statistics on the city cards, number columns in the records table |
 
 ## Editing the text
@@ -46,10 +70,10 @@ Most of the site's written text lives in two files, so nobody has to dig through
 
 | To change | Edit |
 |---|---|
-| The banner (eyebrow, title, intro, button labels, emblem descriptions) and the footer | `content.js` → `site` |
-| The home page cards' labels, questions and link text | `content.js` → `home` |
-| Everything on the Recommendations page: the opening, scorecard, row notes, timeline dates and events, recommendations and sources | `content.js` → `recommendations` |
-| Everything on the About page | `about-content.js` (see [Editing the content](#editing-the-content)) |
+| The banner (eyebrow, title, intro, button labels, emblem descriptions) and the footer | `shared/content.js` → `site` |
+| The home page cards' labels, questions and link text | `shared/content.js` → `home` |
+| Everything on the Recommendations page: the opening, scorecard, row notes, timeline dates and events, recommendations and sources | `shared/content.js` → `recommendations` |
+| Everything on the About page | `about/about-content.js` (see [Editing the content](#editing-the-content)) |
 | The dashboard's notes, axis titles and tooltips, and the home page's answers | The scripts that build them (`app.js`, each tab's `.js`, `home.js`), since they are worked out from the data and the filters |
 
 In `content.js`, write `[label](address)` for a link and `**words**` for bold; the address is an `https://` URL, another page such as `about.html#limitations`, or a spot on the same page such as `#src-1`. Everything else is inserted as text, never as HTML. The comments at the top of each section say what its fields mean.
@@ -87,6 +111,8 @@ They cover the pill buttons (single-choice and multi-select), the whole filter b
 - **Statistics:** each city card's total and the records count. It doesn't check the box plot or the concentration curve.
 
 Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
+
+`tokens.test.js` checks the stylesheets against `shared/tokens.css`: every page loads it first, no other stylesheet holds a raw color, a raw text size or a dark-mode color rule, each page has a token block named after its `<main>` class that sets only its own or shared tokens, dark mode redefines only tokens that light mode has, and every token used is defined and every token defined is used.
 
 `home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines and the theme toggle. `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `content.test.js` checks that `content.js` has no problems as checked in, how links and bold render, and that each kind of editing mistake is reported with where it is. `recommendations.test.js` covers the Recommendations page: the signed opening, the scorecard against `data/source_samples.json`, the raw rows shown exactly as exported with their numbered notes, the timeline lanes and that every citation points to a listed source. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
 
@@ -179,11 +205,11 @@ Offenses over time, with a line for each selected city and each picked crime. Th
 
 ## Banner
 
-Every page opens with the same banner, drawn by `banner.js` from `content.js` (`site`) into the page's empty `<header id="siteBanner" data-page="…">`: the title, a short intro, buttons to the other two pages, the cities' emblems and the theme toggle. The buttons follow the site order Home, Dashboard, About, leaving out the current page, and the first is the filled one: the home page shows "Open the dashboard" and "About us", the dashboard "Home" and "About us", and the About page "Home" and "Open the dashboard". Every page opens in dark mode; after each switch the banner tells the page, which redraws what the theme colors (charts, map tiles, city lines).
+Every page opens with the same banner, drawn by `banner.js` from `content.js` (`site`) into the page's empty `<header id="siteBanner" data-page="…">`: the title, a short intro, a button to every page, the cities' emblems and the theme toggle. Every page shows the same four buttons in the same places: Home, Dashboard, Lessons & Recommendations and About us. The buttons to other pages are filled; the one for the page that is open is outlined, as if pressed, and marked as the current page for screen readers. Every page opens in dark mode; after each switch the banner tells the page, which redraws what the theme colors (charts, map tiles, city lines).
 
 The right side shows the three cities' emblems from `images/`, in the title's order: the Los Angeles city seal and the San Diego and San Francisco police patches. Each file is 240 px tall and the page shows them at one shared height. On narrow screens they wrap below the buttons.
 
-Behind the text, faint outlines of California's 58 counties sit in the banner's left half. The state is turned 55° counterclockwise, so the coast runs along the bottom edge with the ocean below, from the north coast on the left to San Diego on the right. The map is fitted, bottom-aligned, inside the box that `.county-outlines` sets in `styles.css`: its `width` sets how much of the banner the map may span, and its `height` is the zoom. At a height of 100% the whole state shows; above that the map grows and the inland counties are cropped at the top (it is 150% now). The outlines come from `data/county_outlines.geojson`, a 50 KB file of simplified shapes, and are decoration only, hidden from screen readers. Nothing on the page waits for them, and if the file fails to load the banner shows no outlines.
+Behind the text, faint outlines of California's 58 counties sit in the banner's left half. The state is turned 55° counterclockwise, so the coast runs along the bottom edge with the ocean below, from the north coast on the left to San Diego on the right. The map is fitted, bottom-aligned, inside the box that `.county-outlines` sets in `shared/base.css`: its `width` sets how much of the banner the map may span, and its `height` is the zoom. At a height of 100% the whole state shows; above that the map grows and the inland counties are cropped at the top (it is 150% now). The outlines come from `data/county_outlines.geojson`, a 50 KB file of simplified shapes, and are decoration only, hidden from screen readers. Nothing on the page waits for them, and if the file fails to load the banner shows no outlines.
 
 ## Footer
 
@@ -204,7 +230,7 @@ Every finding uses Violent, Property and Vehicle crimes over the dates all three
 
 The census comparisons read `data/area_profiles.json`. A city's figures combine its own areas: ZIP codes with its postal name (San Diego also counts La Jolla and San Ysidro, its neighborhoods with their own post offices) and Los Angeles's 21 LAPD areas. The neighboring towns on San Diego's map, such as Chula Vista, are left out, since San Diego police don't patrol them. ZIP codes show an area name beside them, such as "ZIP 92101 · Downtown": a neighborhood inside the city, or the town's name elsewhere on the map. A city's median income is the mean of its areas' medians, weighted by residents. Offenses per resident run high in downtowns, where many people work or visit but few live. The page says the figures describe and don't show causes.
 
-The page loads only the seven data files it needs, plus the banner's outlines, and no charting or map libraries. It shares `styles.css` with the dashboard.
+The page loads only the seven data files it needs, plus the banner's outlines, and no charting or map libraries. Its styles are `shared/base.css`, which every page shares, and `home/home.css`.
 
 ## Recommendations page
 
@@ -218,7 +244,7 @@ The page loads only the seven data files it needs, plus the banner's outlines, a
 
 ## About page
 
-`about.html` is a static page, linked from the banner on the other pages, that presents the project as a research showcase. Below the banner, the table of contents sits on the left and the sections on the right. It has seven sections: introduction (opening with the project's title, subtitle, description and course line, then four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. In the methodology diagram, each source's links share one line down the open space below it and branch into their steps, links that skip a pipeline step loop beside the column, every line ends in an arrowhead, and a legend explains the step colors. On narrow screens, where the steps stack, lines run down the right side instead. Body text and lists span the content column, lining up with the dataset cards and limitations, which sit two per row wherever the section is wide enough. The page itself stops widening at 1,500 px. It shares `styles.css`, the fonts and the banner with the dashboard, adds `about.css`, and loads no charting or map libraries.
+`about.html` is a static page, linked from the banner on the other pages, that presents the project as a research showcase. Below the banner, the table of contents sits on the left and the sections on the right. It has seven sections: introduction (opening with the project's title, subtitle, description and course line, then four statistics), motivation and objectives, methodology (an interactive diagram of the pipeline and dashboard), data sources (one disclosure card per dataset), limitations and ethics, personnel, and academic affiliation. A sticky table of contents follows the reader on wide screens; narrow screens get a section picker. In the methodology diagram, each source's links share one line down the open space below it and branch into their steps, links that skip a pipeline step loop beside the column, every line ends in an arrowhead, and a legend explains the step colors. On narrow screens, where the steps stack, lines run down the right side instead. Body text and lists span the content column, lining up with the dataset cards and limitations, which sit two per row wherever the section is wide enough. The page itself stops widening at 1,500 px. It shares `shared/base.css`, the fonts and the banner with the dashboard, adds `about/about.css`, and loads no charting or map libraries.
 
 In the methodology diagram, choosing a step fills one details panel below the diagram. Choosing it with the keyboard (Enter or Space) moves focus to the panel, and the panel's "Back to …" button returns focus to the step. Tapping or clicking a step scrolls the panel into view when it is off screen, as it is for early steps on a phone.
 

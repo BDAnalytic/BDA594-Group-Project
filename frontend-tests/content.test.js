@@ -4,8 +4,8 @@ import { describe, it } from 'node:test';
 import { importFrontend, loadPage } from './helpers/page.js';
 
 const { document } = loadPage('index.html');
-const { content } = await importFrontend('content.js');
-const { checkContent, fillPlaceholders, richText } = await importFrontend('content-format.js');
+const { content } = await importFrontend('shared/content.js');
+const { checkContent, fillPlaceholders, richText } = await importFrontend('shared/content-format.js');
 
 /** The rendered text and element tags of a piece of content text. */
 function rendered(text) {

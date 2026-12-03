@@ -4,9 +4,9 @@
 // and affiliation. Text is always inserted as text.
 
 import { content } from './about-content.js';
-import { setUpBanner } from './banner.js';
-import { reportContentProblems } from './content-format.js';
-import { setUpFooter } from './footer.js';
+import { setUpBanner } from '../shared/banner.js';
+import { reportContentProblems } from '../shared/content-format.js';
+import { setUpFooter } from '../shared/footer.js';
 
 // Required fields and their types: 'text' is a non-blank string, 'number' a finite number and 'list'
 // a non-empty array.

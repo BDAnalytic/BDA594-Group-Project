@@ -20,7 +20,7 @@ it('opens the tab named in the address', async () => {
   window.location.hash = '#map';
   window.matchMedia = () => ({ matches: false });
   globalThis.fetch = () => new Promise(() => {});
-  await importFrontend('app.js');
+  await importFrontend('dashboard/app.js');
   const selected = [...document.querySelectorAll('#tabBar [role="tab"]')].filter((tab) => tab.getAttribute('aria-selected') === 'true');
   assert.deepEqual(selected.map((tab) => tab.dataset.tab), ['map']);
   assert.equal(document.getElementById('mapPanel').hidden, false);
@@ -32,7 +32,7 @@ it('opens the Correlation tab from dashboard.html#correlation', async () => {
   window.location.hash = '#correlation';
   window.matchMedia = () => ({ matches: false });
   globalThis.fetch = () => new Promise(() => {});
-  await importFrontend('app.js');
+  await importFrontend('dashboard/app.js');
   const selected = [...document.querySelectorAll('#tabBar [role="tab"]')].filter((tab) => tab.getAttribute('aria-selected') === 'true');
   assert.deepEqual(selected.map((tab) => tab.dataset.tab), ['correlation']);
   assert.equal(document.getElementById('correlationPanel').hidden, false);

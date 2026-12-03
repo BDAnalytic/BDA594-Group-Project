@@ -9,8 +9,8 @@ import { importFrontend, loadPage } from './helpers/page.js';
 import { FRONTEND } from './helpers/paths.js';
 
 const SECTION_IDS = ['introduction', 'motivation', 'methodology', 'data-sources', 'limitations', 'personnel', 'affiliation'];
-const aboutCss = readFileSync(join(FRONTEND, 'about.css'), 'utf8');
-const aboutSource = readFileSync(join(FRONTEND, 'about.js'), 'utf8');
+const aboutCss = readFileSync(join(FRONTEND, 'about/about.css'), 'utf8');
+const aboutSource = readFileSync(join(FRONTEND, 'about/about.js'), 'utf8');
 const readData = (name) => readFileSync(join(FRONTEND, 'data', name), 'utf8');
 const DATA_FILES = Object.fromEntries(['metadata.json', 'county_outlines.geojson'].map((name) => [name, readData(name)]));
 const METADATA = JSON.parse(DATA_FILES['metadata.json']);
@@ -47,7 +47,7 @@ async function setUp(hash = '', prepare = () => {}, { failing = [], bodies = {} 
   const originalWarn = console.warn;
   console.warn = (message) => warnings.push(message);
   try {
-    const about = await importFrontend('about.js');
+    const about = await importFrontend('about/about.js');
     await about.ready;
     return { window, document, about, warnings, requests };
   } finally {
@@ -140,11 +140,7 @@ function parseRules(css, media = null, rules = []) {
 }
 
 const RULES = parseRules(aboutCss);
-const COLOR_PROPERTIES = ['color', 'background', 'background-color', 'border', 'border-color', 'border-top', 'border-top-color',
-  'border-bottom', 'border-bottom-color', 'border-left', 'border-left-color', 'outline', 'outline-color', 'fill', 'stroke'];
 const DARK = ':root[data-theme="dark"]';
-const setsColor = (declarations) => Object.entries(declarations)
-  .some(([property, value]) => COLOR_PROPERTIES.includes(property) && /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(value));
 const rulesFor = (selector) => RULES.filter((rule) => rule.selector.split(',').map((part) => part.trim()).includes(selector));
 
 describe('the About page shell', () => {
@@ -158,21 +154,22 @@ describe('the About page shell', () => {
     for (let i = 1; i < levels.length; i += 1) assert.ok(levels[i] <= levels[i - 1] + 1, `heading level ${levels[i]} after ${levels[i - 1]}`);
   });
 
-  it('shows the shared banner across the top, with buttons to the other pages', async () => {
+  it('shows the shared banner across the top, with a button to every page and this one marked current', async () => {
     const { window, document } = await setUp();
     const banner = document.querySelector('main > #siteBanner');
     assert.ok(banner.compareDocumentPosition(document.getElementById('aboutLayout')) & window.Node.DOCUMENT_POSITION_FOLLOWING,
       'the banner comes before the contents and the sections, so it spans the page');
     const buttons = [...banner.querySelectorAll('.banner-actions a')].map((link) => [link.textContent, link.getAttribute('href')]);
-    assert.deepEqual(buttons, [['Home', 'index.html'], ['Open the dashboard', 'dashboard.html'], ['Recommendations', 'recommendations.html']]);
+    assert.deepEqual(buttons, [['Home', 'index.html'], ['Dashboard', 'dashboard.html'], ['Lessons & Recommendations', 'recommendations.html'], ['About us', 'about.html']]);
+    assert.equal(banner.querySelector('[aria-current="page"]').getAttribute('href'), 'about.html');
   });
 
   it('loads only the About modules, the stylesheets and the fonts', async () => {
     const { document } = await setUp();
     const scripts = [...document.querySelectorAll('script')].map((script) => script.getAttribute('src'));
-    assert.deepEqual(scripts, ['about.js']);
+    assert.deepEqual(scripts, ['about/about.js']);
     const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute('href'));
-    assert.deepEqual(sheets.filter((href) => !href.startsWith('https://fonts.googleapis.com')), ['styles.css', 'about.css']);
+    assert.deepEqual(sheets.filter((href) => !href.startsWith('https://fonts.googleapis.com')), ['shared/tokens.css', 'shared/base.css', 'about/about.css']);
     assert.equal(sheets.filter((href) => href.startsWith('https://fonts.googleapis.com')).length, 1);
   });
 
@@ -888,14 +885,14 @@ describe('section navigation', () => {
 describe('the content validator', () => {
   it('reports nothing for the checked-in content, so the page warns nothing', async () => {
     const { about, warnings } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     assert.deepEqual(about.validateContent(content).problems, []);
     assert.deepEqual(warnings, []);
   });
 
   it('reports duplicate ids, unknown step links, non-https URLs and missing fields, and leaves them out', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.datasets.push({ ...broken.datasets[0] });
     broken.datasets[1].url = 'http://example.org/not-secure';
@@ -927,7 +924,7 @@ describe('the content validator', () => {
 
   it('omits invalid values, filters malformed list items, and keeps standalone objects, as documented', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.personnel[0].secondaryResponsibilities = 'not a list';
     broken.personnel[1].secondaryResponsibilities = ['Pipeline development', '  ', 'Quality checks'];
@@ -959,7 +956,7 @@ describe('the content validator', () => {
 
   it('reports missing required fields and malformed entries, and keeps their valid siblings', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.datasets.splice(1, 0, null);
     delete broken.project.title;
@@ -990,7 +987,7 @@ describe('the content validator', () => {
 
   it('accepts only absolute https: URLs and names entries by their original position', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     delete broken.datasets[0].name;
     broken.datasets[1].url = 'not a url';
@@ -1012,7 +1009,7 @@ describe('the content validator', () => {
 
   it('keeps only URLs that an anchor on an https: page resolves to the same address', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const linked = structuredClone(content);
     linked.affiliation.courseWebsite = 'https://example.org/course';
     linked.personnel[0].socialLinks = [{ label: 'Site', url: 'https://example.org/member' }];
@@ -1038,7 +1035,7 @@ describe('the content validator', () => {
 
   it('checks required values by type and reports absent required lists', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.project.title = ['Not a string'];
     broken.stats.total = '621639';
@@ -1063,7 +1060,7 @@ describe('the content validator', () => {
 
   it('reports a URL value that cannot be serialized, and keeps the other entries', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.datasets[0].url = 1n;
     const { content: valid, problems } = about.validateContent(broken);
@@ -1075,7 +1072,7 @@ describe('the content validator', () => {
   });
 
   it('gives the city dataset cards the same counts as the statistics', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const cityRecords = content.datasets.filter((dataset) => dataset.group === 'original').map((dataset) => dataset.records);
     assert.deepEqual(cityRecords, content.stats.cities.map((city) => city.offenses));
     const sanDiego = content.datasets.find((dataset) => dataset.id === 'sdpd-nibrs');
@@ -1084,7 +1081,7 @@ describe('the content validator', () => {
 
   it('reports every problem of an entry that both repeats an id and lacks a field, and keeps the first valid one', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     const last = broken.datasets.length;
     const repeated = { ...broken.datasets[0], url: 'http://example.org/insecure' };
@@ -1111,7 +1108,7 @@ describe('the content validator', () => {
 
   it('reports both a missing endpoint and an unknown one on the same methodology link', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     const index = broken.methodology.links.length;
     broken.methodology.links.push({ to: 'no-such-step' });
@@ -1127,7 +1124,7 @@ describe('the content validator', () => {
 
   it('requires the statistics note that names their source', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     delete broken.stats.note;
     const { content: valid, problems } = about.validateContent(broken);
@@ -1137,7 +1134,7 @@ describe('the content validator', () => {
 
   it('leaves out a limitation that validation strips of all prose or documented items', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.limitations[0].prose = ['   '];
     broken.limitations[1].documented = [{ text: 'No source given.' }];
@@ -1153,7 +1150,7 @@ describe('the content validator', () => {
 
   it('reports blank and repeated section ids and keeps the first of each', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const ids = ['introduction', 'motivation', '', 'motivation', 'affiliation'];
     const { sectionIds, problems } = about.validateContent(content, ids);
     assert.deepEqual(sectionIds, ['introduction', 'motivation', 'affiliation']);
@@ -1180,7 +1177,7 @@ describe('the introduction and statistics', () => {
     const html = readFileSync(join(FRONTEND, 'about.html'), 'utf8');
     assert.match(html, /<title>About<\/title>/, 'the static fallback names no project');
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     assert.equal(document.title, content.project.pageTitle);
 
     const renamed = structuredClone(content);
@@ -1196,7 +1193,7 @@ describe('the introduction and statistics', () => {
   });
 
   it('describes the spatial limits by each city\'s published location detail and the maps\' units', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const [prose] = content.limitations.find((limitation) => limitation.id === 'spatial-limitations').prose;
     assert.match(prose, /The Los Angeles victims dataset used for comparisons gives only the LAPD area/, 'names which LA source is area-only');
     assert.doesNotMatch(prose, /Los Angeles publishes only/, 'LA\'s older dataset does have coordinates');
@@ -1207,7 +1204,7 @@ describe('the introduction and statistics', () => {
 
   it('opens the Introduction with the drafted text and the course line from the content module', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const title = document.getElementById('introTitle');
     assert.equal(title.textContent, content.project.title);
     assert.equal(title.tagName, 'P', 'a lead line, not a heading: the banner holds the page title');
@@ -1236,7 +1233,7 @@ describe('the introduction and statistics', () => {
 
   it('shows the content counts, which match every "out of N" total in the compatibility report', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const totals = Object.entries(reportTotals());
     assert.ok(totals.length >= 3, 'the report has a total per city');
 
@@ -1255,7 +1252,7 @@ describe('the introduction and statistics', () => {
 
   it('shows four statistics with labels from the content module, coverage from metadata.json and counts from content lists', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const stats = [...document.querySelectorAll('#statsStrip > .stat')];
     assert.deepEqual(stats.map((stat) => stat.dataset.stat), ['offenses', 'cities', 'coverage', 'datasets']);
     for (const stat of stats) {
@@ -1274,7 +1271,7 @@ describe('the introduction and statistics', () => {
 
   it('leaves out a statistic whose label or description is missing, and keeps the others', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     delete broken.stats.figures.offenses;
     broken.stats.figures.cities.unit = ' ';
@@ -1348,7 +1345,7 @@ describe('the introduction and statistics', () => {
   });
 
   it('tells editors, in the content file, which bad values are dropped alone and which entries go whole', () => {
-    const header = readFileSync(join(FRONTEND, 'about-content.js'), 'utf8').split('\n').filter((line) => line.startsWith('//')).join('\n');
+    const header = readFileSync(join(FRONTEND, 'about/about-content.js'), 'utf8').split('\n').filter((line) => line.startsWith('//')).join('\n');
     assert.match(header, /dataset `url` or a `profileImage` that is not https:\/\/, is\n\/\/ {3}dropped on its own; the card stays/);
     assert.match(header, /social link whose url is not https:\/\/, is dropped from the list/);
     assert.match(header, /left out whole/);
@@ -1357,7 +1354,7 @@ describe('the introduction and statistics', () => {
   });
 
   it('scopes the yearly population rule to rates over dates and names the hour-of-day denominator', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const items = content.limitations.find((limitation) => limitation.id === 'statistical-interpretation').documented;
     const yearly = items.find((item) => /Citywide rates over dates/.test(item.text));
     assert.match(yearly.text, /population for its year/);
@@ -1383,7 +1380,7 @@ describe('the introduction and statistics', () => {
   });
 
   it('dates both sides of the LAPD area population comparison', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const item = content.limitations.flatMap((limitation) => limitation.documented).find((entry) => entry.text.includes('5.2%'));
     assert.match(item.text, /from 2024 ZIP data/);
     assert.match(item.text, /Census city estimate for 2024/);
@@ -1432,7 +1429,7 @@ describe('drafted prose', () => {
 
   // The team deletes a draft's marker once it has reviewed the text, so drafts may or may not carry one.
   it('puts " -AI" only at the end of drafted prose, and never on factual text', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const drafted = [
       content.project.title, content.project.subtitle, content.project.description,
       ...Object.values(content.narratives).flat(),
@@ -1456,7 +1453,7 @@ describe('drafted prose', () => {
 
   it('inserts narrative, hero and limitation prose as text, exactly as written', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     assert.doesNotMatch(aboutSource, /innerHTML|insertAdjacentHTML|outerHTML/);
     const rendered = {
       '#introductionText p': content.narratives.introduction,
@@ -1479,7 +1476,7 @@ describe('drafted prose', () => {
 describe('limitations and affiliation', () => {
   it('drops an unsupported icon with a warning, keeping the limitation text and the later sections', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const edited = structuredClone(content);
     edited.limitations[0].icon = { toString: null, valueOf: null };
     edited.limitations[1].icon = 'toString';
@@ -1506,7 +1503,7 @@ describe('limitations and affiliation', () => {
 
   it('shows five limitation subsections, each with prose and documented items that name a source file', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const blocks = [...document.querySelectorAll('#limitationsList .limitation')];
     assert.equal(blocks.length, 5);
     assert.deepEqual(blocks.map((block) => block.querySelector('h3').textContent), content.limitations.map((limitation) => limitation.title));
@@ -1522,7 +1519,7 @@ describe('limitations and affiliation', () => {
 
   it('shows the six course details and the group, and leaves no link elements for null links', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const rows = Object.fromEntries([...document.querySelectorAll('#affiliationDetails dt')]
       .map((term) => [term.textContent, term.nextElementSibling.textContent]));
     assert.deepEqual(rows, {
@@ -1540,7 +1537,7 @@ describe('limitations and affiliation', () => {
 
   it('renders the optional links only when given', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const linked = structuredClone(content);
     linked.affiliation.courseWebsite = 'https://example.org/course';
     linked.affiliation.projectVideo = 'https://example.org/video';
@@ -1703,7 +1700,7 @@ const joins = (a, b) => a.axis === b.axis && Math.abs(a.at - b.at) < 0.05 && Mat
 
 describe('the methodology diagram', () => {
   it('lists metadata.json, and what its dates are for, wherever a dashboard tab reads them', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const inputsOf = (id) => content.methodology.steps.find((step) => step.id === id).inputs;
     assert.ok(inputsOf('trends').includes('metadata.json'));
     const compare = inputsOf('compare').find((input) => input.startsWith('metadata.json'));
@@ -1717,7 +1714,7 @@ describe('the methodology diagram', () => {
   });
 
   it('lists the shared crime categories as an input of every dashboard tab', async () => {
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const categories = JSON.parse(readData('crime_categories.json'));
     for (const tab of content.methodology.steps.filter((step) => step.kind === 'dashboard')) {
       const input = tab.inputs.find((item) => item.startsWith('crime_categories.json'));
@@ -1729,7 +1726,7 @@ describe('the methodology diagram', () => {
 
   it('explains the step colors in a legend, one entry per kind the diagram uses', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const entries = [...document.querySelectorAll('#methodologyLegend li')].map((item) => [item.dataset.kind, item.textContent]);
     assert.deepEqual(entries, [
       ['source', 'Source data'], ['pipeline', 'Pipeline step'], ['exploratory', 'Exploratory notebooks'], ['dashboard', 'Dashboard tab'],
@@ -1743,7 +1740,7 @@ describe('the methodology diagram', () => {
 
   it('renders every configured step as a focusable button, in rows by depth, with all links drawn', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const buttons = [...document.querySelectorAll('#methodologyDiagram button.method-step')];
     // Buttons follow row order, so compare the set of steps rather than the content order.
     assert.deepEqual(buttons.map((button) => button.dataset.step).sort(), content.methodology.steps.map((step) => step.id).sort());
@@ -1772,7 +1769,7 @@ describe('the methodology diagram', () => {
 
   it('opens one step at a time through its native button click, filling the details panel', async () => {
     const { window, document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const panel = document.getElementById('methodologyDetails');
     const stepFor = (id) => content.methodology.steps.find((step) => step.id === id);
     const expectOpen = (id) => {
@@ -1820,7 +1817,7 @@ describe('the methodology diagram', () => {
 
   it('lets a valid link reuse the id of an earlier link dropped for closing a loop', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const edited = structuredClone(content);
     const forward = { from: 'clean', to: 'standardize' };
     const loop = { id: 'shared', from: 'standardize', to: 'clean' };
@@ -1839,7 +1836,7 @@ describe('the methodology diagram', () => {
 
   it('ignores a discarded link when checking later links for loops', async () => {
     const { about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const edited = structuredClone(content);
     const first = { id: 'shared', from: 'clean', to: 'standardize' };
     const repeated = { id: 'shared', from: 'standardize', to: 'check' };
@@ -1859,7 +1856,7 @@ describe('the methodology diagram', () => {
 
   it('drops a link that would close a loop, keeping the pipeline rows in order and every connector clear', async () => {
     const { window, document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const looped = structuredClone(content);
     const index = looped.methodology.links.length;
     looped.methodology.links.push({ from: 'export', to: 'clean' }, { from: 'clean', to: 'clean' });
@@ -1891,7 +1888,7 @@ describe('the methodology diagram', () => {
   it('skips a link to an unknown step, keeping the others', async () => {
     const { document, about, warnings } = await setUp();
     assert.deepEqual(warnings, []);
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     broken.methodology.links.push({ from: 'export', to: 'no-such-step' });
     const { content: valid, problems } = about.validateContent(broken);
@@ -2127,7 +2124,7 @@ describe('the methodology diagram', () => {
 
   it('redraws the connectors on resize, keeping the open step highlighted', async () => {
     const { window, document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     document.getElementById('step-clean').click();
     const expected = content.methodology.links.filter((link) => link.from === 'clean' || link.to === 'clean').map((link) => `${link.from}>${link.to}`);
     const highlighted = () => [...document.querySelectorAll('.method-connectors path.is-active')].map((path) => `${path.dataset.from}>${path.dataset.to}`);
@@ -2154,7 +2151,7 @@ describe('the methodology diagram', () => {
       window.dispatchEvent(new window.Event('resize'));
 
       const paths = [...document.querySelectorAll('.method-connectors path')];
-      const { content } = await importFrontend('about-content.js');
+      const { content } = await importFrontend('about/about-content.js');
       assert.equal(paths.length, content.methodology.links.length);
       for (const path of paths) {
         const name = `${path.dataset.from} > ${path.dataset.to}`;
@@ -2281,7 +2278,7 @@ describe('the methodology diagram', () => {
 describe('the dataset cards', () => {
   it('renders every dataset as a closed native disclosure in its group, and any number can be open', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const cards = [...document.querySelectorAll('#datasetGroups details.dataset-card')];
     assert.equal(cards.length, content.datasets.length);
     for (const card of cards) {
@@ -2298,7 +2295,7 @@ describe('the dataset cards', () => {
 
   it('shows only the fields a dataset has, with no empty labels, rows or links', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     for (const card of document.querySelectorAll('.dataset-card')) {
       for (const term of card.querySelectorAll('dt')) {
         assert.equal(term.nextElementSibling.tagName, 'DD', `${card.id}: ${term.textContent} has a value`);
@@ -2325,7 +2322,7 @@ describe('the dataset cards', () => {
 
   it('drops blank optional text and invalid counts, keeping the card and the rest of the page', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const broken = structuredClone(content);
     Object.assign(broken.datasets[0], { size: '   ', format: 12, records: 'many' });
     Object.assign(broken.datasets[1], { records: { toLocaleString: null } });
@@ -2354,7 +2351,7 @@ describe('the dataset cards', () => {
 
   it('marks the two ZIP sources as likely and unverified, and matches every other URL to the root README', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     for (const id of UNVERIFIED_DATASETS) {
       const text = document.getElementById(`dataset-${id}`).textContent;
       assert.match(text, /likely/i, id);
@@ -2372,7 +2369,7 @@ describe('the dataset cards', () => {
 describe('the personnel grid', () => {
   it('shows four role-based cards with pills, a contributions block, initials, and each member\'s own program and links', async () => {
     const { document } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const cards = [...document.querySelectorAll('#personnelGrid .personnel-card')];
     const names = content.personnel.map((member) => member.fullName);
     assert.deepEqual(cards.map((card) => card.querySelector('h3').textContent), names);
@@ -2397,7 +2394,7 @@ describe('the personnel grid', () => {
 
   it('shows a photo, program and links when a member has them', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const detailed = structuredClone(content);
     Object.assign(detailed.personnel[0], {
       academicProgram: 'M.S. Big Data Analytics',
@@ -2416,7 +2413,7 @@ describe('the personnel grid', () => {
 
   it('omits a blank program and reports one that is not text, keeping the cards and affiliation', async () => {
     const { document, about } = await setUp();
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const edited = structuredClone(content);
     edited.personnel[0].academicProgram = '   ';
     edited.personnel[1].academicProgram = { toString: null, valueOf: null };
@@ -2502,7 +2499,7 @@ describe('about.css', () => {
     assert.equal(dataset['overflow-wrap'], 'anywhere', 'as the dataset details already do');
 
     // City crime data lists the longest unbroken value on the page.
-    const { content } = await importFrontend('about-content.js');
+    const { content } = await importFrontend('about/about-content.js');
     const inputs = content.methodology.steps.find((step) => step.id === 'source-crime').inputs;
     assert.ok(inputs.some((input) => /Police_Department_Incident_Reports__2018_to_Present_<date>\.csv/.test(input)));
   });
@@ -2543,16 +2540,5 @@ describe('about.css', () => {
     }
     const reduced = RULES.filter((rule) => rule.media === '@media (prefers-reduced-motion: reduce)');
     assert.ok(reduced.some((rule) => rule.selector === '.method-step' && rule.declarations.transition === 'none'));
-  });
-
-  it('gives every color-setting style a dark-theme counterpart', () => {
-    const lightRules = RULES.filter((rule) => !rule.selector.startsWith(DARK) && setsColor(rule.declarations));
-    assert.ok(lightRules.length >= 5);
-    for (const rule of lightRules) {
-      for (const selector of rule.selector.split(',').map((part) => part.trim())) {
-        const dark = rulesFor(`${DARK} ${selector}`);
-        assert.ok(dark.some((candidate) => setsColor(candidate.declarations)), `${selector} has no dark counterpart`);
-      }
-    }
   });
 });

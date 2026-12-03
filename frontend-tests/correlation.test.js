@@ -14,8 +14,8 @@ let linearFit;
 // correlation.js imports filters.js by its plain path, so the test sets the same `filters` object.
 before(async () => {
   loadPage();
-  ({ filters } = await import(pathToFileURL(join(FRONTEND, 'filters.js')).href));
-  ({ correlationPoints, spearman, linearFit } = await importFrontend('correlation.js'));
+  ({ filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href));
+  ({ correlationPoints, spearman, linearFit } = await importFrontend('dashboard/correlation.js'));
 });
 
 function pick(categories, start = '2025-01-01', end = '2025-03-31') {

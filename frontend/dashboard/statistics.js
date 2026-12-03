@@ -1,8 +1,8 @@
 // Statistics tab: Descriptive metrics, distribution box plots, Lorenz inequality curves,
 // interactive threshold queries, and sortable/searchable raw offense data table with CSV export.
 
-import { PER_RESIDENTS, datesBetween, populationFor } from './data.js';
-import { baseLayout, currentTheme, drawChart, formatDate, formatNumber, themeColors } from './display.js';
+import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
+import { baseLayout, currentTheme, drawChart, formatDate, formatNumber, themeColors } from '../shared/display.js';
 import { categoryMatches, filters } from './filters.js';
 
 const PAGE_SIZE = 25;

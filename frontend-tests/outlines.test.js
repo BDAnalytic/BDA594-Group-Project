@@ -7,7 +7,7 @@ import { importFrontend, loadPage } from './helpers/page.js';
 import { FRONTEND } from './helpers/paths.js';
 
 const { document } = loadPage('index.html');
-const { drawOutline, projectOutline } = await importFrontend('outlines.js');
+const { drawOutline, projectOutline } = await importFrontend('shared/outlines.js');
 
 // A box centered on the equator, two degrees wide and one tall, so the cosine stretch is 1.
 const WIDE_BOX = [[[[0, -0.5], [2, -0.5], [2, 0.5], [0, 0.5], [0, -0.5]]]];
