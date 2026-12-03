@@ -178,10 +178,10 @@
 /* Home page (index.html) */
 .home-page {
   --home-answer-size: var(--size-body);         /* each card's answer */
-  --home-city-name-size: var(--size-list);
+  --home-city-name-size: 28px;
   --home-city-value-size: 24px;                 /* keep at 24 px or more: the city colors need large text */
-  --home-city-detail-size: var(--size-small);
-  --home-link-size: var(--size-body);           /* "Open Compare" and the other card links */
+  --home-city-detail-size: 16px;
+  --home-link-size: 24px;           /* "Open Compare" and the other card links */
 }
 
 /* Dashboard (dashboard.html) */
@@ -243,8 +243,8 @@
 .about-page {
   /* Introduction */
   --about-intro-title-size: 24px;
-  --about-intro-subtitle-size: 20px;
-  --about-intro-affiliation-size: var(--size-label);
+  --about-intro-subtitle-size: 18px;
+  --about-intro-affiliation-size: 18px;
   --about-stat-value-size: 25px;
   --about-stat-name-size: 18px; /* var(--size-list); */
   --about-stat-unit-size: 14px;
