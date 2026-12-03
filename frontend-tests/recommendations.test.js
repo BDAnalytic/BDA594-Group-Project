@@ -28,6 +28,15 @@ describe('the Recommendations page', () => {
     assert.doesNotMatch(document.querySelector('main').textContent, / -AI/);
   });
 
+  it('puts a download button on the scorecard, the timeline and the events table', () => {
+    const labels = [...document.querySelectorAll('.figure-download')].map((button) => button.getAttribute('aria-label'));
+    assert.deepEqual(labels, [
+      `Download ${text.scorecard.title} as PNG`,
+      `Download ${text.timeline.title} as PNG`,
+      'Download NIBRS events table as PNG',
+    ]);
+  });
+
   it('rates each city on every question, with the percentages from the raw exports', () => {
     const rows = [...document.querySelectorAll('#scorecardRows tr')];
     assert.equal(rows.length, 7);

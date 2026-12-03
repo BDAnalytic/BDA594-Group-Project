@@ -297,3 +297,32 @@ describe('Crime mix boxed labels after a resize while Compare is hidden', () => 
     assert.match(weapons.hovertemplate, /^%\{y\}, Weapons: %\{x:\.1f\}%/);
   });
 });
+
+describe('the download buttons', () => {
+  const labels = (selector) => [...document.querySelectorAll(selector)].map((button) => button.getAttribute('aria-label'));
+
+  it('sit beside every chart heading, named after the figure', () => {
+    assert.deepEqual(labels('[data-figure] + .figure-download'), [
+      'Download Offenses by category as PNG',
+      'Download Crime mix as PNG',
+      'Download Day of week as PNG',
+      'Download Hour of day as PNG',
+      'Download Daily offense distribution as PNG',
+      'Download Cumulative concentration (Lorenz curve) as PNG',
+      'Download Filtered offense records as PNG',
+      'Download Offenses over time as PNG',
+    ]);
+  });
+
+  it('come with every Correlation chart and every map panel', () => {
+    openTab('correlation');
+    openTab('map');
+    const correlation = labels('#correlationCharts .correlation-head .figure-download');
+    assert.equal(correlation.length, document.querySelectorAll('#correlationCharts .chart').length);
+    assert.ok(correlation.every((label) => /^Download (Los Angeles|San Diego|San Francisco) as PNG$/.test(label)), correlation.join());
+    for (const panel of document.querySelectorAll('#mapGrid .map-city')) {
+      const title = panel.querySelector('.map-city-title').textContent;
+      assert.deepEqual(labels(`#mapGrid [data-city="${panel.dataset.city}"] .figure-download`), [`Download ${title} as PNG`]);
+    }
+  });
+});

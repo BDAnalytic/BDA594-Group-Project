@@ -25,6 +25,7 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 | `shared/outlines.js` | Projects GeoJSON areas to SVG paths, turned and fitted to a box, for the banner's county outlines |
 | `shared/data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `shared/display.js` | City and crime-group colors, category shades and Trends line shades for light and dark mode, label ink, number and date formats, shared Plotly drawing |
+| `shared/figure-export.js` | The download button on every chart, map, timeline and table, which saves it as a 300 dpi PNG (see [Saving a figure](#saving-a-figure)) |
 | `data/` | Small pre-aggregated files written by `crime-pipeline export` (committed to git) |
 | `images/` | The cities' emblems shown in the banner |
 | `Dockerfile`, `Dockerfile.dockerignore` | nginx image that serves this folder (see [Deploying](#deploying)) |
@@ -114,7 +115,7 @@ Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check
 
 `tokens.test.js` checks the stylesheets against `shared/tokens.css`: every page loads it first, no other stylesheet holds a raw color, a raw text size or a dark-mode color rule, each page has a token block named after its `<main>` class that sets only its own or shared tokens, dark mode redefines only tokens that light mode has, and every token used is defined and every token defined is used.
 
-`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines and the theme toggle. `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `content.test.js` checks that `content.js` has no problems as checked in, how links and bold render, and that each kind of editing mistake is reported with where it is. `recommendations.test.js` covers the Recommendations page: the signed opening, the scorecard against `data/source_samples.json`, the raw rows shown exactly as exported with their numbered notes, the timeline lanes and that every citation points to a listed source. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
+`home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines and the theme toggle. `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `content.test.js` checks that `content.js` has no problems as checked in, how links and bold render, and that each kind of editing mistake is reported with where it is. `recommendations.test.js` covers the Recommendations page: the signed opening, the scorecard against `data/source_samples.json`, the raw rows shown exactly as exported with their numbered notes, the timeline lanes and that every citation points to a listed source. `figure-export.test.js` checks the 300 dpi tag a saved PNG carries, its file name, and that every chart, the records table, the timeline and the Recommendations tables have a download button; `page.test.js` and `recommendations.test.js` check the buttons' labels, including one per Correlation chart and map panel. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
 
 `correlation.test.js` covers the Correlation tab's maths and points on small made-up data: the ZIP and LAPD-area points for the picked categories and whole months, the population floor and missing values, Spearman's ρ (ties, 2 and 3 points, flat series) and the trend line. `correlation-tab.test.js` loads `dashboard.html` and `app.js` on the checked-in data and drives the tab with real pill clicks: one chart per toggled city with a real ρ, SD and SF offenses that are not zero, and a redraw (or none, for Measure) when the crimes, dates, factor, scale, cities or theme change. It also drives the Reset zoom button through a Plotly stub that keeps the layout and changes its ranges in place, as Plotly does: shown after a zoom of either axis or either end of the y range, hidden after a reset, a double-click or a redraw, kept when only the x axis is reset (on the linear scale), a double-click that goes back to the right range after a redraw or a scale change, back after a chart is emptied and drawn again, and Plotly's own zoom tip off on these charts and still on for the others. The tab's trend line, log axis, colors and layout still need a browser check.
 
@@ -202,6 +203,18 @@ Offenses over time, with a line for each selected city and each picked crime. Th
 - The map only draws ZIPs whose polygon overlaps the city's box. The export tags each polygon with that city (`CITY_BOUNDS` in `backend/pipeline/crime_pipeline/export.py`). Some San Diego reports carry addresses far outside the city, and drawing them would skew the colors. Those offenses still count in the header total and the trend.
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
+
+### Saving a figure
+
+Every chart, map panel and table on the dashboard, and the scorecard, timeline and events table on the Recommendations page, has a round download button at the right end of its heading. It saves the figure as a PNG 6.5 inches wide at 300 dpi (1950 pixels), the width of a letter page with 1-inch margins. The file is tagged as 300 dpi, so Word, Google Docs and PowerPoint place it at that size. It is named after the tab or page, the figure and the date, such as `compare-offenses-by-category-2026-12-03.png`.
+
+The image shows the figure as it is on screen, in the current theme, without its heading or notes:
+
+- **Plotly charts** are redrawn 6.5 inches wide from Plotly's SVG, at 3.125 times their size, with the page's fonts embedded. Lines and text are drawn at that resolution, not stretched, and labels can wrap differently than on a wide screen.
+- **The timeline and tables** keep their on-screen layout and are drawn at whatever resolution makes them 6.5 inches wide, with [html-to-image](https://github.com/bubkoo/html-to-image). Their text therefore prints smaller when the window is wide.
+- **Maps** also keep their on-screen layout. `dashboard/map.js` draws them itself: base tiles from up to two zoom levels deeper, so streets stay sharp, then the shaded areas and the tile credit. The zoom buttons and the row's color legend are left out. html-to-image would put every tile inside one SVG image, which crashes Safari.
+
+html-to-image loads from jsDelivr the first time a figure is saved. It reads the page's fonts, which is why `dashboard.html` and `recommendations.html` load their Google Fonts and Leaflet stylesheets with `crossorigin`. A figure that fails to save logs the error in the browser console.
 
 ## Banner
 
@@ -306,6 +319,7 @@ What the page and its `data/` files come from. Publishers, links and dates are i
 | `ca_socioeconomic_2018_present.csv` (likely Census American Community Survey 5-year estimates by ZCTA; unverified) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
 | Leaflet 1.9.4 (unpkg CDN) | The Map tab |
 | Plotly.js 3.1.0 (Plotly CDN) | Trends and Compare charts |
+| html-to-image 1.11.11 (jsDelivr CDN) | Saving the timeline and tables as images, and the fonts in saved charts |
 | Google Fonts: Bebas Neue, Barlow Condensed, JetBrains Mono, Source Sans 3 | Page and chart fonts |
 | Esri World Light Gray and World Dark Gray Canvas basemaps | Base map tiles for light and dark mode |
 

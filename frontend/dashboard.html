@@ -6,11 +6,11 @@
   <title>California City Crime Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap" crossorigin>
   <link rel="stylesheet" href="shared/tokens.css">
   <link rel="stylesheet" href="shared/base.css">
   <link rel="stylesheet" href="dashboard/dashboard.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
   <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
 </head>
 <body>
@@ -66,17 +66,17 @@
       <h2>Compare cities</h2>
       <p class="subtle">How the selected cities differ in volume, crime mix and timing. Hover a bar or point for its value.</p>
 
-      <h3>Offenses by category</h3>
+      <h3 data-figure="compareCategories">Offenses by category</h3>
       <div id="compareCategories" class="chart"></div>
       <p id="compareCategoriesNote" class="subtle chart-note"></p>
 
-      <h3>Crime mix</h3>
+      <h3 data-figure="compareMix">Crime mix</h3>
       <div id="compareMix" class="chart"></div>
       <p id="compareMixNote" class="subtle chart-note"></p>
 
       <div class="compare-grid">
         <div>
-          <h3>Day of week</h3>
+          <h3 data-figure="compareWeekdays">Day of week</h3>
           <div class="panel-controls">
             <div class="filter-field">
               <span class="field-label" id="compareWeekdayShowLabel">Show</span>
@@ -87,7 +87,7 @@
           <p id="compareWeekdaysNote" class="subtle chart-note"></p>
         </div>
         <div>
-          <h3>Hour of day</h3>
+          <h3 data-figure="compareHours">Hour of day</h3>
           <div id="compareHours" class="chart"></div>
           <p id="compareHoursNote" class="subtle chart-note"></p>
         </div>
@@ -104,12 +104,12 @@
       <!-- Charts Row -->
       <div class="compare-grid stats-block">
         <div>
-          <h3>Daily offense distribution</h3>
+          <h3 data-figure="statsBoxChart">Daily offense distribution</h3>
           <p class="subtle">Box-and-whisker plot of daily offense volumes (showing median, quartiles, and outliers).</p>
           <div id="statsBoxChart" class="chart"></div>
         </div>
         <div>
-          <h3>Cumulative concentration (Lorenz curve)</h3>
+          <h3 data-figure="statsLorenzChart">Cumulative concentration (Lorenz curve)</h3>
           <p class="subtle">Gini inequality and share of total offenses concentrated across days.</p>
           <div id="statsLorenzChart" class="chart"></div>
         </div>
@@ -130,7 +130,7 @@
       <div class="stats-records">
         <div class="stats-records-head">
           <div>
-            <h3>Filtered offense records</h3>
+            <h3 data-figure="statsDataTable">Filtered offense records</h3>
             <p class="subtle" id="statsTableCount">Showing daily aggregated records</p>
           </div>
           <div class="stats-records-tools">
@@ -192,7 +192,7 @@
     </section>
 
     <section id="trendsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Trends" hidden>
-      <h2>Offenses over time</h2>
+      <h2 data-figure="trendChart">Offenses over time</h2>
       <div class="panel-controls">
         <div class="filter-field">
           <span class="field-label" id="trendPlotTypeLabel">Plot type</span>

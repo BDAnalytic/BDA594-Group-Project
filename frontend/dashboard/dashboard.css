@@ -164,6 +164,16 @@
   color: var(--text-secondary);
 }
 
+/* The heading's row is a grid item, so margins on the heading would stay inside it and pull the
+   download button above the title's center. The row takes the margins instead. */
+.map-city > .figure-head {
+  margin: 22px 0 10px;
+}
+
+.section-card .map-city .map-city-title {
+  margin: 0;
+}
+
 /* Beats .section-card h3, so panel titles read as headings rather than subheadings. */
 .section-card .map-city-title {
   font-family: var(--font-heading);
@@ -470,8 +480,10 @@ button.pill.city-toggle[aria-pressed="false"] {
   min-width: 0;
 }
 
+/* Pushed right, with the download button beside it. */
 .correlation-reset {
   flex: none;
+  margin-left: auto;
 }
 
 /* Keeps its space while hidden, so the chart does not move when it appears. */

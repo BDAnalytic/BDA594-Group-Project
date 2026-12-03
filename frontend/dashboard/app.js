@@ -7,6 +7,7 @@ import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { renderCorrelation } from './correlation.js';
 import { loadData } from '../shared/data.js';
 import { currentTheme, formatNumber } from '../shared/display.js';
+import { addFigureDownloads } from '../shared/figure-export.js';
 import { categoryMatches, describeSelection, filters, paintCityToggles, setUpFilterBar } from './filters.js';
 import { renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
 import { renderTrends, setUpTrends } from './trends.js';
@@ -81,6 +82,7 @@ async function init() {
     },
   });
   setUpFooter();
+  addFigureDownloads();
   // The home page links straight to a tab, such as dashboard.html#map.
   const linkedTab = window.location.hash.slice(1);
   if (linkedTab in RENDERERS) showTab(linkedTab);

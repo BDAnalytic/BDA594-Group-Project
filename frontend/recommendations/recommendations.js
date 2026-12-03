@@ -6,6 +6,7 @@ import { setUpBanner } from '../shared/banner.js';
 import { content } from '../shared/content.js';
 import { fillPlaceholders, isLinkAddress, reportContentProblems, richText } from '../shared/content-format.js';
 import { themeColors } from '../shared/display.js';
+import { addFigureDownloads } from '../shared/figure-export.js';
 import { setUpFooter } from '../shared/footer.js';
 
 const CITIES = [['LA', 'Los Angeles'], ['SD', 'San Diego'], ['SF', 'San Francisco']];
@@ -391,6 +392,7 @@ async function init() {
   renderEventsTable();
   renderRecommendations();
   renderTimeline();
+  addFigureDownloads();
   watchPopups();
   let frame = 0;
   window.addEventListener('resize', () => {

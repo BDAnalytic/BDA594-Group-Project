@@ -3,6 +3,7 @@
 // LAPD reports where crimes happened by area only.
 
 import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from '../shared/display.js';
+import { downloadButton } from '../shared/figure-export.js';
 import { categoryMatches, filters } from './filters.js';
 import { createPills } from './pills.js';
 
@@ -197,6 +198,7 @@ function blockFor(city, name) {
     head.append(title, reset);
     const chart = document.createElement('div');
     chart.className = 'chart';
+    head.append(downloadButton(() => name, [chart]));
     const note = document.createElement('p');
     note.className = 'subtle chart-note';
     wrapper.append(head, chart, note);

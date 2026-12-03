@@ -343,3 +343,67 @@ input[type="date"] { color: var(--text); }
   text-align: right;
   font-family: var(--font-data);
 }
+
+/* A figure's download button (figure-export.js), at the right end of its heading's line. The row
+   adds no box of its own, so the heading's margins stay as they were. */
+.figure-head {
+  position: relative;
+}
+
+.figure-head > :first-child {
+  padding-right: 44px;
+}
+
+.figure-head > .figure-download {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+/* A button for a figure with no heading of its own, on a line above it. */
+.figure-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 8px;
+}
+
+button.figure-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+button.figure-download:hover {
+  color: var(--accent-on-tint);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+button.figure-download:focus-visible {
+  outline: 2px solid var(--accent-mark);
+  outline-offset: 2px;
+}
+
+button.figure-download:disabled {
+  cursor: progress;
+  opacity: .6;
+}
+
+.figure-download-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

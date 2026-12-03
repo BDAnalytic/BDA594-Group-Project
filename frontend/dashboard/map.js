@@ -7,6 +7,7 @@ import { PER_RESIDENTS } from '../shared/data.js';
 import {
   THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate, mapRowRamp, themeColors,
 } from '../shared/display.js';
+import { besideHeading, downloadButton } from '../shared/figure-export.js';
 import { categoryMatches, filters, selectionItems } from './filters.js';
 
 // The combined row's sequential blue ramp, light (few offenses) to dark (many).
@@ -14,6 +15,9 @@ const SEQUENTIAL = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184
 const NO_DATA_COLOR = '#d1d5db';
 /** Past this many selection items there is no room for a map row per crime. */
 export const MAX_MAP_ROWS = 3;
+// The deepest zoom the base tiles come in, and how long a saved image waits for sharper ones.
+const TILE_MAX_ZOOM = 16;
+const TILE_WAIT_MS = 10000;
 
 const elements = Object.fromEntries([
   'mapNote', 'mapLegend', 'mapGrid', 'mapRows', 'mapRowsToggle',
@@ -190,8 +194,11 @@ function lapdCityData(data, months, matches) {
   return { features, valueOf, tooltipOf, values: features.map(valueOf), notes };
 }
 
-/** Creates a city's panel in `grid`: heading, note and its own Leaflet map. */
-function createPanel(data, code, grid, shortTitle) {
+/**
+ * Creates a city's panel in the row's grid: heading with a download button, note and its own Leaflet
+ * map. A per-crime row's panels save under the row's title and the city's.
+ */
+function createPanel(data, code, row) {
   const section = document.createElement('section');
   section.className = 'map-city';
   section.dataset.city = code;
@@ -199,7 +206,7 @@ function createPanel(data, code, grid, shortTitle) {
   const title = document.createElement('h3');
   title.className = 'map-city-title';
   const unit = code === 'LA' ? 'LAPD areas' : 'ZIP codes';
-  title.textContent = shortTitle ? data.cities[code].name : `${data.cities[code].name} · ${unit}`;
+  title.textContent = row.shortTitles ? data.cities[code].name : `${data.cities[code].name} · ${unit}`;
 
   const note = document.createElement('p');
   note.className = 'map-city-note';
@@ -208,12 +215,99 @@ function createPanel(data, code, grid, shortTitle) {
   chart.className = 'map-chart chart';
 
   section.append(title, note, chart);
-  grid.append(section);
+  row.grid.append(section);
 
   const map = L.map(chart);
-  const tileLayer = L.tileLayer(THEMES[currentTheme()].tiles, { attribution: 'Tiles &copy; Esri', maxZoom: 16 }).addTo(map);
+  const tileLayer = L.tileLayer(THEMES[currentTheme()].tiles, { attribution: 'Tiles &copy; Esri', maxZoom: TILE_MAX_ZOOM, crossOrigin: true }).addTo(map);
+  const panel = { section, map, tileLayer, areaLayer: null, districtLayer: null, note, fitted: false };
 
-  return { section, map, tileLayer, areaLayer: null, districtLayer: null, note, fitted: false };
+  const figureName = () => (row.title ? `${row.title.textContent} · ${title.textContent}` : title.textContent);
+  besideHeading(title, downloadButton(figureName, (width) => mapCanvas(panel, width)));
+  return panel;
+}
+
+/** Base tiles from up to two zoom levels deeper than on screen, added over the panel's own; resolves once they load. */
+async function sharperTiles(panel) {
+  const extraZoom = Math.max(0, Math.min(2, TILE_MAX_ZOOM - panel.map.getZoom()));
+  const sharp = L.tileLayer(THEMES[currentTheme()].tiles, {
+    tileSize: 256 / 2 ** extraZoom,
+    zoomOffset: extraZoom,
+    maxZoom: TILE_MAX_ZOOM,
+    crossOrigin: true,
+  });
+  const loaded = new Promise((resolve) => { sharp.once('load', resolve); });
+  sharp.addTo(panel.map);
+  await Promise.race([loaded, new Promise((resolve) => { setTimeout(resolve, TILE_WAIT_MS); })]);
+  return sharp;
+}
+
+/** Draws an element's on-screen box onto the canvas, `ratio` times its size, relative to `origin`. */
+function drawAt(context, source, origin, ratio) {
+  const box = source.getBoundingClientRect();
+  const left = Math.round((box.left - origin.left) * ratio);
+  const top = Math.round((box.top - origin.top) * ratio);
+  const right = Math.round((box.right - origin.left) * ratio);
+  const bottom = Math.round((box.bottom - origin.top) * ratio);
+  context.drawImage(source, left, top, right - left, bottom - top);
+}
+
+/**
+ * The panel's map as a canvas `width` pixels wide: base tiles up to two zoom levels deeper than on
+ * screen, so streets stay sharp, then the shaded areas and the tile credit. It draws the tiles and
+ * shapes directly, because an html-to-image copy holds every tile inside one SVG, which crashes Safari.
+ */
+async function mapCanvas(panel, width) {
+  const container = panel.map.getContainer();
+  const origin = container.getBoundingClientRect();
+  const ratio = width / origin.width;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = Math.round(origin.height * ratio);
+  const context = canvas.getContext('2d');
+  context.fillStyle = getComputedStyle(container).backgroundColor;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  const sharp = await sharperTiles(panel);
+  try {
+    for (const tile of sharp.getContainer().querySelectorAll('img')) {
+      if (tile.complete && tile.naturalWidth) drawAt(context, tile, origin, ratio);
+    }
+  } finally {
+    sharp.remove();
+  }
+
+  const shapes = container.querySelector('.leaflet-overlay-pane svg');
+  if (shapes) {
+    const box = shapes.getBoundingClientRect();
+    const copy = shapes.cloneNode(true);
+    copy.setAttribute('width', String(box.width * ratio));
+    copy.setAttribute('height', String(box.height * ratio));
+    copy.style.transform = '';
+    const image = new Image();
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+    await image.decode();
+    context.drawImage(image, Math.round((box.left - origin.left) * ratio), Math.round((box.top - origin.top) * ratio));
+  }
+
+  drawCredit(context, container.querySelector('.leaflet-control-attribution'), ratio);
+  return canvas;
+}
+
+/** The tile credit in the bottom right corner, as Leaflet shows it. */
+function drawCredit(context, credit, ratio) {
+  if (!credit) return;
+  const style = getComputedStyle(credit);
+  const padding = 5 * ratio;
+  context.font = `${parseFloat(style.fontSize) * ratio}px ${style.fontFamily}`;
+  context.textBaseline = 'middle';
+  const text = credit.textContent.trim();
+  const boxWidth = context.measureText(text).width + 2 * padding;
+  const boxHeight = parseFloat(style.fontSize) * ratio * 1.6;
+  const { width, height } = context.canvas;
+  context.fillStyle = style.backgroundColor;
+  context.fillRect(width - boxWidth, height - boxHeight, boxWidth, boxHeight);
+  context.fillStyle = style.color;
+  context.fillText(text, width - boxWidth + padding, height - boxHeight / 2);
 }
 
 function paintPanel(panel, { features, valueOf, tooltipOf }, breaks, ramp) {
@@ -236,7 +330,7 @@ function paintRow(row, data, visible, months, matches, ramp) {
   const cityData = {};
 
   for (const code of Object.keys(data.cities)) {
-    row.panels[code] ??= createPanel(data, code, row.grid, row.shortTitles);
+    row.panels[code] ??= createPanel(data, code, row);
     const panel = row.panels[code];
     const show = visible.includes(code);
     panel.section.hidden = !show;
@@ -284,7 +378,7 @@ function ensureRow(item) {
   grid.className = 'map-grid';
 
   section.append(title, legend, grid);
-  const row = { section, legend, grid, panels: {}, lastVisibleCount: null, shortTitles: true };
+  const row = { section, title, legend, grid, panels: {}, lastVisibleCount: null, shortTitles: true };
   rows.set(key, row);
   return row;
 }

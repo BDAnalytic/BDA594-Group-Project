@@ -6,7 +6,7 @@
   <title>Recommendations</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap" crossorigin>
   <link rel="stylesheet" href="shared/tokens.css">
   <link rel="stylesheet" href="shared/base.css">
   <link rel="stylesheet" href="recommendations/recommendations.css">
@@ -24,10 +24,10 @@
     </section>
 
     <section id="scorecard" class="section-card">
-      <h2 id="scorecardTitle"></h2>
+      <h2 id="scorecardTitle" data-figure="scorecardTable"></h2>
       <p id="scorecardIntro" class="subtle"></p>
       <div class="stats-table-wrap">
-        <table class="stats-table scorecard">
+        <table id="scorecardTable" class="stats-table scorecard">
           <thead><tr id="scorecardHead"></tr></thead>
           <tbody id="scorecardRows"></tbody>
         </table>
@@ -41,7 +41,7 @@
     </section>
 
     <section id="timeline" class="section-card">
-      <h2 id="timelineTitle"></h2>
+      <h2 id="timelineTitle" data-figure="eventTimeline timelineLegend"></h2>
       <p id="timelineIntro" class="subtle"></p>
       <p id="timelineHint" class="subtle timeline-hint"></p>
       <div class="scroll-hint">
@@ -50,9 +50,10 @@
         </div>
       </div>
       <div id="timelineLegend" class="nibrs-legend"></div>
+      <div class="figure-bar" data-figure="eventsTable" data-figure-name="NIBRS events table"></div>
       <div class="scroll-hint">
         <div class="stats-table-wrap">
-          <table class="stats-table events-table">
+          <table id="eventsTable" class="stats-table events-table">
             <thead><tr id="eventsHead"></tr></thead>
             <tbody id="eventsRows"></tbody>
           </table>
