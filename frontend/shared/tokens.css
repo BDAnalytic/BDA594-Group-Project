@@ -305,9 +305,9 @@
 
   .about-page {
     --about-section-title-size: 24px;
-    --about-paragraph-size: var(--size-ui);
-    --about-list-size: var(--size-ui);
-    --about-stat-value-size: 26px;
+    --about-paragraph-size: 20px;
+    --about-list-size: 18px;
+    --about-stat-value-size: 16px;
   }
 }
 
