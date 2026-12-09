@@ -26,7 +26,8 @@ button, .banner-cta {
     scroll-behavior: auto !important;
   }
 }
-input[type="date"] { color: var(--text); }
+/* A field to type in is found by its edge, so the edge reaches 3:1 against the surface. */
+input[type="date"] { color: var(--text); border-color: var(--control-border); }
 .status { margin-top: 18px; font-size: var(--status-size); }
 .dashboard-container { min-width: 0; max-width: 1500px; width: 100%; margin: 0 auto; padding: var(--space-lg); }
 .header-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-md); border: 1px solid var(--accent-tint); border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 22px; background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 70%); box-shadow: var(--shadow-banner); }
@@ -34,6 +35,118 @@ input[type="date"] { color: var(--text); }
 .section-card { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 18px; margin-bottom: 22px; box-shadow: var(--shadow-card); }
 .section-card h2 { margin: 0 0 6px; font-family: var(--font-heading); font-size: var(--card-title-size); font-weight: 600; letter-spacing: .03em; }
 .section-card h3 { margin: 22px 0 10px; font-family: var(--font-label); font-size: var(--card-subtitle-size); font-weight: 500; letter-spacing: .02em; }
+
+/* State messages (feedback.js): loading, nothing to show, missing or partial data, and failures.
+   One line of text, an optional quieter line and an optional button. */
+.state-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--status-size);
+  line-height: var(--leading-note);
+}
+
+.state-message p {
+  margin: 0;
+}
+
+.state-text {
+  font-weight: 600;
+}
+
+.state-detail {
+  flex: 1 1 24ch;
+}
+
+.state-action {
+  width: auto;
+  margin-left: auto;
+  padding: 6px var(--space-sm);
+}
+
+.state-info,
+.state-loading {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.state-partial {
+  border-color: var(--notice-border);
+  background: var(--notice-bg);
+  color: var(--notice-text);
+}
+
+.state-error {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+
+/* The count of settings changed from their defaults (controls.js), beside the label it belongs to.
+   It carries a number and a hidden sentence, so it does not rely on its color. */
+.modified-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-family: var(--font-data);
+  font-size: var(--badge-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.modified-badge[hidden] {
+  display: none;
+}
+
+/* A button that resets one named scope (controls.js). */
+button.reset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 0;
+  padding: 6px var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: var(--reset-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+button.reset-button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+button.reset-button:focus-visible,
+.state-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.reset-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .error { color: var(--error-text); background: var(--error-bg); border: 1px solid var(--error-border); border-radius: var(--radius-sm); padding: 10px; }
 
@@ -372,11 +485,44 @@ input[type="date"] { color: var(--text); }
   padding-right: 44px;
 }
 
-.figure-head > .figure-download {
+/* A figure's tools, in one row: the download button and any control a tab adds beside it. */
+.figure-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.figure-head > .figure-tools {
   position: absolute;
   top: 50%;
   right: 0;
   transform: translateY(-50%);
+}
+
+/* What a save is doing and how it ended, beside the button. It sits over the end of a long heading
+   for the few seconds it shows, so it has a surface of its own. */
+.figure-status {
+  padding: 2px var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--status-size);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.figure-status-error {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+  white-space: normal;
+}
+
+.figure-status[hidden] {
+  display: none;
 }
 
 /* A button for a figure with no heading of its own, on a line above it. */

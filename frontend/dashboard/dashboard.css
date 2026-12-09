@@ -1,5 +1,11 @@
 /* Dashboard page only: its tabs, the shared filter bar, charts, maps and the Statistics tab. */
 
+/* While the data loads, each chart's place is held by a quiet block of its eventual size. */
+.dashboard-page[aria-busy="true"] .chart:empty {
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
 .chart { width: 100%; min-height: 430px; }
 .map-chart { min-height: 650px; }
 /* leaflet.css loads after this file and sets its own font, so match its specificity plus one class. */
@@ -481,14 +487,16 @@ button.pill.city-toggle[aria-pressed="false"] {
   min-width: 0;
 }
 
-/* Pushed right, with the download button beside it. */
-.correlation-reset {
+/* The tools sit at the right end: Reset zoom, with the download button beside it. */
+.correlation-head .figure-tools {
   flex: none;
   margin-left: auto;
 }
 
-/* The Trends Counts button only applies with a rolling average, so it leaves the row otherwise. */
-#trendCounts[hidden] {
+/* A pill's display rule would show it through the hidden attribute. The Trends Counts button, for one,
+   only applies with a rolling average, so it leaves the row otherwise. Reset zoom is the exception:
+   it keeps its space while hidden (below). */
+button.pill[hidden]:not(.correlation-reset) {
   display: none;
 }
 
@@ -496,6 +504,14 @@ button.pill.city-toggle[aria-pressed="false"] {
 .correlation-reset[hidden] {
   display: inline-flex;
   visibility: hidden;
+}
+
+/* On a phone the reserved space would push the chart's heading onto a third line, so the button
+   takes its place only once there is a zoom to reset. */
+@media (max-width: 520px) {
+  .correlation-reset[hidden] {
+    display: none;
+  }
 }
 
 @media (max-width: 800px) {
@@ -641,7 +657,7 @@ button.pill.city-toggle[aria-pressed="false"] {
   padding: 6px 14px;
   color: var(--text);
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--dashboard-threshold-input-size);

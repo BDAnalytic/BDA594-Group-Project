@@ -116,6 +116,9 @@ const PAIRS = [
   ['--accent-on-tint', ['--accent-soft', '--accent-tint', '--accent-tint-hover'], TEXT],
   ['--error-text', ['--error-bg'], TEXT],
   ['--notice-text', ['--notice-bg'], TEXT],
+  ['--info-text', ['--info-bg'], TEXT],
+  // The edge of a field to type in is how the reader finds it.
+  ['--control-border', ['--surface', '--surface-raised'], LARGE_OR_MARK],
   ['--success', ['--surface'], TEXT],
   ['--warning', ['--surface'], TEXT],
   ['--danger', ['--surface'], TEXT],

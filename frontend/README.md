@@ -27,6 +27,9 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 | `shared/data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `shared/display.js` | City and crime-group colors, category shades and Trends line shades for light and dark mode, label ink, number and date formats, shared Plotly drawing |
 | `shared/figure-export.js` | The download button on every chart, map, timeline and table, which saves it as a 300 dpi PNG (see [Saving a figure](#saving-a-figure)) |
+| `shared/feedback.js` | The messages a page shows about its own state: loading, nothing to show, missing or partial data, and errors with a way to try again; also the one live region that tells screen readers what just happened |
+| `shared/controls.js` | Two small controls for filter areas: a badge that counts settings changed from their defaults, and a reset button |
+| `shared/section-nav.js` | The contents list and section picker for a long page: marks the section being read, moves to a section, and keeps the address in step. The About page uses it |
 | `data/` | Small pre-aggregated files written by `crime-pipeline export` (committed to git) |
 | `images/` | The cities' emblems shown in the banner |
 | `Dockerfile`, `Dockerfile.dockerignore` | nginx image that serves this folder (see [Deploying](#deploying)) |
@@ -60,7 +63,8 @@ Colors are written in OKLCH, `oklch(lightness% chroma hue)`, so a lighter or str
 |---|---|---|
 | Neutral | `--page-bg`, `--surface-*`, `--text-*`, `--border*`, `--line` | The page, cards, text and rules |
 | Accent and states | `--accent-*`, `--focus-ring` | Links, and the pressed, hovered and focused states of controls |
-| Status | `--success`, `--warning`, `--danger`, `--error-*`, `--notice-*` | Feedback: what worked, what to watch and what failed |
+| Status | `--success`, `--warning`, `--danger`, `--error-*`, `--notice-*`, `--info-*` | Feedback: what worked, what to watch, what failed and what is under way |
+| Controls | `--control-border` | The edge of a field the reader types in, at 3:1 against its surface |
 | City identity | `--city-la`, `--city-sd`, `--city-sf` | Los Angeles blue, San Diego orange and San Francisco teal, on every chart |
 | Crime groups | `--group-violent` to `--group-other` | Categorical series that are never a city's color |
 | Sequential | `--sequential-1` to `--sequential-7`, `--map-row-1` to `--map-row-3`, `--map-no-data` | Few to many on the maps, in one hue; gray for areas with no data |
@@ -138,6 +142,8 @@ Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check
 `home.test.js` covers the home page: which crimes and dates the findings use, the findings and the area and poverty-quarter calculations on small made-up data, and the page on the checked-in data (its cards, links, scope note and theme toggle). `banner.test.js` covers the shared banner on all three pages: the buttons each page shows, the same title and emblems everywhere, the county outlines, the theme toggle, and the saved theme (stored on a switch, applied by `theme.js`, nothing else stored). `outlines.test.js` covers turning and fitting an outline, and outlines with nothing to draw. `footer.test.js` checks that every page ends with the same footer. `content.test.js` checks that `content.js` has no problems as checked in, how links and bold render, and that each kind of editing mistake is reported with where it is. `recommendations.test.js` covers the Recommendations page: the signed opening, the scorecard against `data/source_samples.json`, the raw rows shown exactly as exported with their numbered notes, the timeline lanes and that every citation points to a listed source. `figure-export.test.js` checks the 300 dpi tag a saved PNG carries, its file name, and that every chart, the records table, the timeline and the Recommendations tables have a download button; `page.test.js` and `recommendations.test.js` check the buttons' labels, including one per Correlation chart and map panel. `tab-links.test.js` checks the tab order (Compare, Statistics, Correlation, Map, Trends), that the dashboard opens on Compare, and that `dashboard.html#map` and `dashboard.html#correlation` open on those tabs.
 
 `correlation.test.js` covers the Correlation tab's maths and points on small made-up data: the ZIP and LAPD-area points for the picked categories and whole months, the population floor and missing values, Spearman's ρ (ties, 2 and 3 points, flat series) and the trend line. `correlation-tab.test.js` loads `dashboard.html` and `app.js` on the checked-in data and drives the tab with real pill clicks: one chart per toggled city with a real ρ, SD and SF offenses that are not zero, and a redraw (or none, for Measure) when the crimes, dates, factor, scale, cities or theme change. It also drives the Reset zoom button through a Plotly stub that keeps the layout and changes its ranges in place, as Plotly does: shown after a zoom of either axis or either end of the y range, hidden after a reset, a double-click or a redraw, kept when only the x axis is reset (on the linear scale), a double-click that goes back to the right range after a redraw or a scale change, back after a chart is emptied and drawn again, and Plotly's own zoom tip off on these charts and still on for the others. The tab's trend line, log axis, colors and layout still need a browser check.
+
+`components.test.js` covers the shared pieces on their own: the state messages and their roles, the live region, the modified badge and reset button, the figure heading row, what a save says while it runs and after it works or fails, and the section navigation on a page that is not the About page. `dashboard-states.test.js` runs the dashboard through loading, a data file that fails to load, a retry that works, and a tab that fails to draw while the filters and the other tabs keep working.
 
 `about.test.js` covers the About page: its sections and navigation, the content validator, the introduction and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid (names and initials read from `about-content.js`), where the ` -AI` markers may appear, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
 
@@ -227,6 +233,7 @@ Offenses over time, with a line for each selected city and each picked crime. Th
 - The map only draws ZIPs whose polygon overlaps the city's box. The export tags each polygon with that city (`CITY_BOUNDS` in `backend/pipeline/crime_pipeline/export.py`). Some San Diego reports carry addresses far outside the city, and drawing them would skew the colors. Those offenses still count in the header total and the trend.
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
+- While the data loads, a message above the tabs says so and each chart's place is held. If a data file fails to load, the message names the file and offers a Try again button. If one tab fails to draw, that tab says so and offers the same button; the filters keep their selection and the other tabs still work. The messages come from `shared/feedback.js`.
 
 ### Saving a figure
 
@@ -238,7 +245,9 @@ The image shows the figure as it is on screen, in the current theme, without its
 - **The timeline and tables** keep their on-screen layout and are drawn at whatever resolution makes them 6.5 inches wide, with [html-to-image](https://github.com/bubkoo/html-to-image). Their text therefore prints smaller when the window is wide.
 - **Maps** also keep their on-screen layout. `dashboard/map.js` draws them itself: base tiles from up to two zoom levels deeper, so streets stay sharp, then the shaded areas and the tile credit. The zoom buttons and the row's color legend are left out. html-to-image would put every tile inside one SVG image, which crashes Safari.
 
-html-to-image loads from jsDelivr the first time a figure is saved. It reads the page's fonts, which is why `dashboard.html` and `recommendations.html` load their Google Fonts and Leaflet stylesheets with `crossorigin`. A figure that fails to save logs the error in the browser console.
+html-to-image loads from jsDelivr the first time a figure is saved. It reads the page's fonts, which is why `dashboard.html` and `recommendations.html` load their Google Fonts and Leaflet stylesheets with `crossorigin`.
+
+A short line beside the button says "Saving…" while the image is made, then "Saved" for four seconds. If the save fails, it says so and stays until the next try, and the error goes to the browser console. Screen readers hear the same result. The line is not part of the image. `figureHead` in `shared/figure-export.js` builds the heading row, and returns the tools group so a figure can put a control of its own beside the download button, as the Correlation charts do with Reset zoom.
 
 ## Banner
 

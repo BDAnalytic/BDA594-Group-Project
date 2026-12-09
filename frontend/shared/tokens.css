@@ -71,6 +71,8 @@
   /* Every page: labels, status lines and tables */
   --field-label-size: var(--size-label);
   --status-size: var(--size-label);
+  --badge-size: 12px;                        /* the count of changed settings */
+  --reset-size: var(--size-small);           /* reset buttons */
   --meta-size: var(--page-text-size);        /* summary lines, such as the dashboard's selection */
   --table-size: var(--size-small);
   --table-header-size: 11.5px;
@@ -100,6 +102,7 @@
   --border: oklch(92.8% 0.006 264.5);             /* card and table borders */
   --border-strong: oklch(87.2% 0.009 258.3);      /* input, pill and button borders */
   --line: oklch(71.4% 0.019 261.3);               /* timeline axis, diagram connectors, neutral markers */
+  --control-border: oklch(65% 0.02 260);          /* the edge of a field to type in: 3:1 against its surface */
 
   /* Accent blue */
   --accent: oklch(54.6% 0.215 262.9);             /* filled buttons, pressed pills, the eyebrow */
@@ -126,6 +129,9 @@
   --notice-text: oklch(47.32% 0.1247 46.2);
   --notice-bg: oklch(98.7% 0.021 95.3);
   --notice-border: oklch(87.9% 0.1534 91.61);
+  --info-text: oklch(44.3% 0.1 240.8);            /* neutral information: loading, and what a setting does */
+  --info-bg: oklch(95.1% 0.025 236.8);
+  --info-border: oklch(82.8% 0.101 230.3);
 
   /* About page diagram: one color per kind of step */
   --kind-exploratory: oklch(66.58% 0.1574 58.32);
@@ -226,6 +232,7 @@
   --border: oklch(37.3% 0.031 259.7);
   --border-strong: oklch(44.6% 0.026 256.8);
   --line: oklch(55.1% 0.023 264.4);
+  --control-border: oklch(55.5% 0.02 260);
 
   --accent-text: oklch(80.9% 0.096 251.8);
   --accent-mark: oklch(80.9% 0.096 251.8);
@@ -247,6 +254,9 @@
   --notice-text: oklch(92.4% 0.115 95.7);
   --notice-bg: oklch(28.6% 0.064 53.8);
   --notice-border: oklch(47.32% 0.1247 46.2);
+  --info-text: oklch(90.1% 0.055 230.9);
+  --info-bg: oklch(29.3% 0.063 243.2);
+  --info-border: oklch(44.3% 0.1 240.8);
 
   --kind-exploratory: oklch(83.69% 0.1644 84.43);
   --kind-dashboard: oklch(78.45% 0.1325 181.91);

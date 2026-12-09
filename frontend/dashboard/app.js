@@ -7,6 +7,7 @@ import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { renderCorrelation } from './correlation.js';
 import { loadData } from '../shared/data.js';
 import { currentTheme, formatNumber } from '../shared/display.js';
+import { showState, stateMessage } from '../shared/feedback.js';
 import { addFigureDownloads } from '../shared/figure-export.js';
 import { categoryMatches, describeSelection, filters, paintCityToggles, setUpFilterBar } from './filters.js';
 import { renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
@@ -40,9 +41,24 @@ function selectionTotal() {
   return total;
 }
 
+/**
+ * Draws the open tab. A tab that fails to draw says so in its own panel and leaves the filter bar and
+ * the other tabs working; its version stays behind, so the next filter change or visit tries again.
+ */
 function renderActiveTab() {
-  RENDERERS[activeTab](data);
-  renderedVersion[activeTab] = version;
+  const name = activeTab;
+  const panel = elements.tabBar.ownerDocument.getElementById(`${name}Panel`);
+  try {
+    RENDERERS[name](data);
+    renderedVersion[name] = version;
+    showState(panel);
+  } catch (error) {
+    console.error(error);
+    showState(panel, 'error', 'This tab could not be drawn.', {
+      detail: 'Your filters are unchanged, and the other tabs still work.',
+      action: { label: 'Try again', onClick: () => { if (activeTab === name) renderActiveTab(); } },
+    });
+  }
 }
 
 function render() {
@@ -91,21 +107,51 @@ async function init() {
     if (tab) showTab(tab.dataset.tab);
   });
 
+  await load();
+}
+
+/**
+ * Loads the data and draws the page. Until it arrives, a message above the tabs says so and each
+ * chart's place is held. A failed load says what failed and offers another try; nothing has been
+ * selected yet, so there is no selection to lose.
+ */
+async function load() {
+  const main = elements.tabBar.closest('main');
+  // One message above the tabs, where the reader is looking while the page fills in.
+  // A retry is a second call, so the message it replaces is found on the page, not remembered here.
+  let message = elements.tabBar.parentElement.querySelector(':scope > .state-message');
+  const say = (kind, text, options) => {
+    message?.remove();
+    message = kind ? stateMessage(kind, text, options) : null;
+    if (message) elements.tabBar.before(message);
+  };
+  main.setAttribute('aria-busy', 'true');
+  elements.status.classList.remove('error');
+  elements.status.textContent = 'Loading data…';
+  say('loading', 'Loading data…');
   try {
     data = await loadData();
-    setUpFilterBar(data, render);
-    setUpTrends(data);
-    setUpCompare(data);
-    setUpMap(data);
-    setUpStatistics(data);
-    render();
-    const { metadata } = data;
-    elements.status.textContent = `Data exported ${metadata.exported_at.slice(0, 10)} from crime.db built ${metadata.database_built_at.slice(0, 10)}.`;
   } catch (error) {
     console.error(error);
+    main.removeAttribute('aria-busy');
     elements.status.textContent = `Error loading data: ${error.message}`;
     elements.status.classList.add('error');
+    say('error', 'The data could not be loaded.', {
+      detail: `${error.message}. Check your connection and try again.`,
+      action: { label: 'Try again', onClick: load },
+    });
+    return;
   }
+  main.removeAttribute('aria-busy');
+  say();
+  setUpFilterBar(data, render);
+  setUpTrends(data);
+  setUpCompare(data);
+  setUpMap(data);
+  setUpStatistics(data);
+  render();
+  const { metadata } = data;
+  elements.status.textContent = `Data exported ${metadata.exported_at.slice(0, 10)} from crime.db built ${metadata.database_built_at.slice(0, 10)}.`;
 }
 
 init();

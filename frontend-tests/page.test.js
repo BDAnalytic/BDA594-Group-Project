@@ -302,7 +302,7 @@ describe('the download buttons', () => {
   const labels = (selector) => [...document.querySelectorAll(selector)].map((button) => button.getAttribute('aria-label'));
 
   it('sit beside every chart heading, named after the figure', () => {
-    assert.deepEqual(labels('[data-figure] + .figure-download'), [
+    assert.deepEqual(labels('[data-figure] + .figure-tools > .figure-download'), [
       'Download Offenses by category as PNG',
       'Download Crime mix as PNG',
       'Download Day of week as PNG',

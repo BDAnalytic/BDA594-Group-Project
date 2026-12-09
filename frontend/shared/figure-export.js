@@ -2,6 +2,11 @@
 // Plotly charts are redrawn at that width; page elements such as maps, the timeline and tables keep
 // their layout and are drawn at whatever resolution makes them that wide. html-to-image embeds the
 // page's web fonts, which it can read because the pages load their remote stylesheets with crossorigin.
+//
+// Every figure's heading row is the same shell: the heading, then a group of tools at the right end
+// (figureHead). The download button is one tool; a tab adds its own, such as Reset zoom, beside it.
+
+import { announce } from './feedback.js';
 
 const DPI = 300;
 const WIDTH_INCHES = 6.5;
@@ -11,6 +16,9 @@ const CSS_PX_PER_INCH = 96;
 const CHART_WIDTH = WIDTH_INCHES * CSS_PX_PER_INCH;
 const SCALE = DPI / CSS_PX_PER_INCH;
 const GAP_CSS_PX = 16;
+// How long "Saved" stays beside the button.
+const STATUS_MS = 4000;
+// How long \
 const HTML_TO_IMAGE = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm';
 const ICON = '<svg class="figure-download-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 
@@ -91,7 +99,7 @@ async function figureCanvas(figures, background) {
   const pages = figures.filter((figure) => !isPlotlyChart(figure));
   const pixelRatio = WIDTH_PX / Math.max(...pages.map((figure) => figure.offsetWidth), 1);
   const htmlToImage = await import(HTML_TO_IMAGE);
-  const filter = (node) => !(node instanceof Element && node.matches('.figure-download'));
+  const filter = (node) => !(node instanceof Element && node.matches('.figure-download, .figure-status'));
 
   const parts = [];
   for (const figure of figures) {
@@ -146,18 +154,39 @@ export function downloadButton(nameOf, figures) {
   button.title = `Download PNG (${DPI} dpi)`;
   button.innerHTML = ICON;
   button.setAttribute('aria-label', `Download ${nameOf()} as PNG`);
+  // A short line beside the button: what the save is doing, then how it ended. It is not part of the image.
+  const status = document.createElement('span');
+  status.className = 'figure-status';
+  status.hidden = true;
+  let clearStatus = null;
+  const say = (text, { failed = false, lasts = 0 } = {}) => {
+    clearTimeout(clearStatus);
+    status.textContent = text;
+    status.hidden = !text;
+    status.classList.toggle('figure-status-error', failed);
+    if (lasts) clearStatus = setTimeout(() => say(''), lasts);
+  };
+  // The button is disabled while it works, so a second click cannot start a second save of the figure.
   button.addEventListener('click', async () => {
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
+    if (!status.isConnected) button.before(status);
+    say('Saving…');
     try {
       const background = getComputedStyle(button.closest('.section-card') ?? document.body).backgroundColor;
       const section = button.closest('[role="tabpanel"]')?.getAttribute('aria-label')
         ?? document.querySelector('main').className.match(/([\w-]+)-page\b/)[1];
       const canvas = typeof figures === 'function' ? await figures(WIDTH_PX) : await figureCanvas(figures, background);
-      await save(canvas, fileName(section, nameOf()));
+      const name = fileName(section, nameOf());
+      await save(canvas, name);
       release(canvas);
+      say('Saved', { lasts: STATUS_MS });
+      announce(`Saved ${name}`);
     } catch (error) {
       console.error(error);
+      // Stays until the next try. The first save loads a helper from the internet, the usual cause.
+      say('Could not save. Check your connection and try again.', { failed: true });
+      announce(`Could not save ${nameOf()} as an image. Check your connection and try again.`);
     } finally {
       button.disabled = false;
       button.removeAttribute('aria-busy');
@@ -166,12 +195,25 @@ export function downloadButton(nameOf, figures) {
   return button;
 }
 
-/** Puts `button` at the right end of the heading's line, leaving the heading's own spacing as it was. */
-export function besideHeading(heading, button) {
+/**
+ * A figure's heading row: the heading, then its tools grouped at the right end. Wraps the heading where
+ * it stands, leaving the heading's own spacing as it was, and returns the tools group so a tab can add
+ * a control of its own beside the download button.
+ */
+export function figureHead(heading, ...tools) {
   const row = document.createElement('div');
   row.className = 'figure-head';
+  const group = document.createElement('div');
+  group.className = 'figure-tools';
+  group.append(...tools);
   heading.replaceWith(row);
-  row.append(heading, button);
+  row.append(heading, group);
+  return group;
+}
+
+/** Puts `button` at the right end of the heading's line: a figure head with one tool. */
+export function besideHeading(heading, button) {
+  figureHead(heading, button);
 }
 
 /**

@@ -195,10 +195,13 @@ function blockFor(city, name) {
     reset.textContent = 'Reset zoom';
     reset.setAttribute('aria-label', `Reset zoom: ${name}`);
     reset.hidden = true;
-    head.append(title, reset);
     const chart = document.createElement('div');
     chart.className = 'chart';
-    head.append(downloadButton(() => name, [chart]));
+    // The same tools group as every figure head: this chart's Reset zoom, then its download button.
+    const tools = document.createElement('div');
+    tools.className = 'figure-tools';
+    tools.append(reset, downloadButton(() => name, [chart]));
+    head.append(title, tools);
     const note = document.createElement('p');
     note.className = 'subtle chart-note';
     wrapper.append(head, chart, note);
