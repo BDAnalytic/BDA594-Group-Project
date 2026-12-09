@@ -77,4 +77,46 @@ describe('the shared banner', () => {
     assert.equal(toggle.title, 'Switch to dark mode');
     assert.deepEqual(themeChanges, ['light']);
   });
+
+  it('saves the theme, and only the theme, when the reader switches it', async () => {
+    const { document } = await bannerOn('dashboard.html');
+    const storage = document.defaultView.localStorage;
+    assert.equal(storage.length, 0, 'nothing is stored until the reader switches the theme');
+    document.getElementById('themeToggle').click();
+    assert.equal(storage.getItem('bda594-theme'), 'light');
+    document.getElementById('themeToggle').click();
+    assert.equal(storage.getItem('bda594-theme'), 'dark');
+    assert.equal(storage.length, 1);
+    assert.equal(document.defaultView.sessionStorage.length, 0);
+    assert.equal(document.cookie, '');
+  });
+
+  it('opens in the saved theme: theme.js applies it in the <head> and the toggle offers the other one', async () => {
+    const source = readFileSync(join(FRONTEND, 'shared/theme.js'), 'utf8');
+    for (const [saved, expected] of [['light', 'light'], ['dark', 'dark'], ['purple', 'dark'], [null, 'dark']]) {
+      const { window, document } = loadPage('index.html');
+      if (saved) window.localStorage.setItem('bda594-theme', saved);
+      new Function('window', 'document', source)(window, document);
+      assert.equal(document.documentElement.dataset.theme, expected, `saved ${saved}`);
+      const { setUpBanner } = await importFrontend('shared/banner.js');
+      await setUpBanner();
+      assert.equal(document.getElementById('themeToggle').title, expected === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
+    }
+  });
+
+  it('keeps its default when storage is blocked, as in an embedded page', () => {
+    const source = readFileSync(join(FRONTEND, 'shared/theme.js'), 'utf8');
+    const { document } = loadPage('index.html');
+    const blocked = { get localStorage() { throw new Error('blocked'); } };
+    assert.doesNotThrow(() => new Function('window', 'document', source)(blocked, document));
+    assert.equal(document.documentElement.dataset.theme, 'dark');
+  });
+
+  it('loads theme.js first in every page, before the stylesheets', () => {
+    for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
+      const head = readFileSync(join(FRONTEND, file), 'utf8').split('</head>')[0];
+      assert.ok(head.includes('<script src="shared/theme.js"></script>'), file);
+      assert.ok(head.indexOf('shared/theme.js') < head.indexOf('rel="stylesheet"'), `: before the first stylesheet`);
+    }
+  });
 });

@@ -4,7 +4,7 @@
 .opinion p {
   margin: 0 0 14px;
   font-size: var(--recommendations-opinion-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .team-signature {
@@ -66,7 +66,7 @@
   bottom: 1px;
   width: 48px;
   pointer-events: none;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: linear-gradient(90deg, transparent, var(--surface));
 }
 
@@ -257,7 +257,7 @@
   padding: 4px 10px;
   border: 1px solid var(--who);
   border-left-width: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   background: var(--surface);
   text-align: left;
@@ -271,7 +271,7 @@
 }
 
 .event-badge:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -296,7 +296,7 @@
   border: 1px solid var(--who);
   border-radius: 10px;
   font-size: var(--recommendations-timeline-popup-size);
-  line-height: 1.45;
+  line-height: var(--leading-note);
   white-space: normal;
   color: var(--text);
   background: var(--surface-raised);
@@ -405,7 +405,7 @@
 .recommendation-list li {
   margin-bottom: 12px;
   font-size: var(--recommendations-list-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 /* Each recommendation's bold title on its own line, its explanation underneath. */
@@ -417,7 +417,7 @@
   margin: 0;
   padding-left: 24px;
   font-size: var(--recommendations-sources-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .recommendations-page .section-card a {

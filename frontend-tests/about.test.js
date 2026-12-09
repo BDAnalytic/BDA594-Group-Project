@@ -164,10 +164,10 @@ describe('the About page shell', () => {
     assert.equal(banner.querySelector('[aria-current="page"]').getAttribute('href'), 'about.html');
   });
 
-  it('loads only the About modules, the stylesheets and the fonts', async () => {
+  it('loads only the saved-theme script, the About modules, the stylesheets and the fonts', async () => {
     const { document } = await setUp();
     const scripts = [...document.querySelectorAll('script')].map((script) => script.getAttribute('src'));
-    assert.deepEqual(scripts, ['about/about.js']);
+    assert.deepEqual(scripts, ['shared/theme.js', 'about/about.js']);
     const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute('href'));
     assert.deepEqual(sheets.filter((href) => !href.startsWith('https://fonts.googleapis.com')), ['shared/tokens.css', 'shared/base.css', 'about/about.css']);
     assert.equal(sheets.filter((href) => href.startsWith('https://fonts.googleapis.com')).length, 1);

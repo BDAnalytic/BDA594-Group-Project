@@ -13,7 +13,7 @@
 // `hoverBox` is the opaque fill and border of the Trends hover box, set off from the card behind it.
 export const THEMES = {
   light: {
-    cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#1baf7a' },
+    cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#24a474' },
     groups: { Violent: '#eda100', Property: '#e87ba4', Vehicle: '#008300', Society: '#6250d6', Other: '#e34948' },
     shade: { lighten: 0.55, darken: 0.45 },
     line: { toward: '#000000', spread: 0.55 },
@@ -39,6 +39,50 @@ export const THEMES = {
     grid: '#374151',
     outline: '#d1d5db',
     tiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  },
+};
+
+// The combined map row's sequential blue ramp, light (few offenses) to dark (many), and the gray of an
+// area with no residents or no population data. Both are the same in light and dark mode.
+export const SEQUENTIAL_RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'];
+export const NO_DATA_COLOR = '#d1d5db';
+
+// The token in shared/tokens.css that each color above mirrors. The stylesheet writes them in OKLCH;
+// Plotly, Leaflet and the saved images need sRGB hex, so the hex values live here and
+// frontend-tests/palette.test.js fails when a token and its hex differ. `themed` names a path into
+// THEMES.light and THEMES.dark; `fixed` gives one hex for both themes.
+export const COLOR_TOKENS = {
+  themed: {
+    '--city-la': 'cities.LA',
+    '--city-sd': 'cities.SD',
+    '--city-sf': 'cities.SF',
+    '--group-violent': 'groups.Violent',
+    '--group-property': 'groups.Property',
+    '--group-vehicle': 'groups.Vehicle',
+    '--group-society': 'groups.Society',
+    '--group-other': 'groups.Other',
+    '--map-row-1': 'mapRows.0',
+    '--map-row-2': 'mapRows.1',
+    '--map-row-3': 'mapRows.2',
+    '--diverging-low': 'weekdayScale.low',
+    '--diverging-high': 'weekdayScale.high',
+    '--diverging-ink': 'weekdayScale.ink',
+    '--chart-surface': 'surface',
+    '--chart-text': 'text',
+    '--chart-grid': 'grid',
+    '--chart-outline': 'outline',
+    '--chart-hover-fill': 'hoverBox.fill',
+    '--chart-hover-border': 'hoverBox.border',
+  },
+  fixed: {
+    '--sequential-1': SEQUENTIAL_RAMP[0],
+    '--sequential-2': SEQUENTIAL_RAMP[1],
+    '--sequential-3': SEQUENTIAL_RAMP[2],
+    '--sequential-4': SEQUENTIAL_RAMP[3],
+    '--sequential-5': SEQUENTIAL_RAMP[4],
+    '--sequential-6': SEQUENTIAL_RAMP[5],
+    '--sequential-7': SEQUENTIAL_RAMP[6],
+    '--map-no-data': NO_DATA_COLOR,
   },
 };
 

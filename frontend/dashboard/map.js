@@ -5,14 +5,12 @@ import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 
 import { PER_RESIDENTS } from '../shared/data.js';
 import {
-  THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate, mapRowRamp, themeColors,
+  NO_DATA_COLOR, SEQUENTIAL_RAMP as SEQUENTIAL, THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate,
+  mapRowRamp, themeColors,
 } from '../shared/display.js';
 import { besideHeading, downloadButton } from '../shared/figure-export.js';
 import { categoryMatches, filters, selectionItems } from './filters.js';
 
-// The combined row's sequential blue ramp, light (few offenses) to dark (many).
-const SEQUENTIAL = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'];
-const NO_DATA_COLOR = '#d1d5db';
 /** Past this many selection items there is no room for a map row per crime. */
 export const MAX_MAP_ROWS = 3;
 // The deepest zoom the base tiles come in, and how long a saved image waits for sharper ones.

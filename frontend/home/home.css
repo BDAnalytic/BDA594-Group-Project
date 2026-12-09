@@ -1,7 +1,7 @@
 /* Home page only: the finding cards, one per dashboard tab. */
 
 .finding-link:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -38,7 +38,7 @@
 .finding-answer {
   margin: 4px 0 16px;
   font-size: var(--home-answer-size);
-  line-height: 1.45;
+  line-height: var(--leading-note);
 }
 
 .finding-cities {

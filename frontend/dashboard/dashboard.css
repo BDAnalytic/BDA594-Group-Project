@@ -11,7 +11,7 @@
   margin: 0;
   padding: 6px;
   background: var(--surface-sunken);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   width: fit-content;
 }
 
@@ -22,7 +22,7 @@
   color: var(--text-secondary);
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-heading);
   font-size: var(--dashboard-tab-size);
   font-weight: 600;
@@ -104,11 +104,11 @@
   gap: 4px 16px;
   padding: 10px 14px;
   margin-bottom: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text);
   font-size: var(--dashboard-map-legend-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .map-legend:empty {
@@ -186,7 +186,7 @@
   margin: 0;
   font-size: var(--dashboard-map-panel-note-size);
   color: var(--text-muted);
-  line-height: 1.45;
+  line-height: var(--leading-note);
 }
 
 /* A per-crime row: its own title and legend above a grid of city panels. */
@@ -219,7 +219,7 @@
   padding: 16px 18px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -277,7 +277,7 @@
 .date-range input[type="date"] {
   width: auto;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: var(--dashboard-date-size);
   font-weight: 400;
 }
@@ -307,8 +307,9 @@ button.pill {
   color: var(--text-secondary);
   background: var(--surface-raised);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--dashboard-pill-size);
+  transition-duration: var(--motion-select);
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
@@ -343,7 +344,7 @@ button.pill[aria-pressed="mixed"]:hover {
 }
 
 button.pill:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -384,11 +385,11 @@ button.pill:disabled:hover {
 
 .segmented button.pill:first-child {
   margin-left: 0;
-  border-radius: 999px 0 0 999px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 
 .segmented button.pill:last-child {
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 
 .segmented button.pill:hover,
@@ -430,7 +431,7 @@ button.pill.city-toggle[aria-pressed="false"] {
   margin: 0;
   padding: 8px 12px;
   border: 1px solid var(--notice-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--notice-text);
   background: var(--notice-bg);
   font-size: var(--dashboard-filter-note-size);
@@ -537,7 +538,7 @@ button.pill.city-toggle[aria-pressed="false"] {
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: 3px solid var(--city);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -615,7 +616,7 @@ button.pill.city-toggle[aria-pressed="false"] {
 .stats-threshold-card {
   background: var(--wash);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 16px;
 }
 
@@ -641,7 +642,7 @@ button.pill.city-toggle[aria-pressed="false"] {
   color: var(--text);
   background: var(--surface-raised);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--dashboard-threshold-input-size);
 }
@@ -681,7 +682,7 @@ button.pill.city-toggle[aria-pressed="false"] {
 .stats-group-tag {
   padding: 2px 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--dashboard-records-group-size);
 }
 

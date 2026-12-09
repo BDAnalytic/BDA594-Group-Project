@@ -35,6 +35,18 @@ const BANNER_HTML = `
     </button>
   </div>`;
 
+// The key shared/theme.js reads in each page's <head> to apply the saved theme before the first paint.
+const THEME_KEY = 'bda594-theme';
+
+/** Remembers the theme for the reader's next page or visit. Nothing else on the site is stored. */
+function saveTheme(theme) {
+  try {
+    window.localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    // Storage is blocked, as it can be in an embedded page: the theme lasts for this page only.
+  }
+}
+
 /** Applies a theme. The toggle's hidden text and tooltip name the action it offers. */
 function setTheme(toggle, theme) {
   document.documentElement.dataset.theme = theme;
@@ -62,9 +74,10 @@ function pageLink({ id, href, label }, currentPage) {
 }
 
 /**
- * Fills the page's #siteBanner and opens the page in dark mode. `onThemeChange` runs after each
- * toggle, for the page to redraw anything colored by the theme. Returns a promise that settles once
- * the county outlines are drawn, or skipped with a console warning when their file can't load.
+ * Fills the page's #siteBanner. The page opens in the theme theme.js applied in the <head>: the one the
+ * reader last chose, or dark. `onThemeChange` runs after each toggle, for the page to redraw anything
+ * colored by the theme. Returns a promise that settles once the county outlines are drawn, or skipped
+ * with a console warning when their file can't load.
  */
 export function setUpBanner({ onThemeChange = () => {} } = {}) {
   const banner = document.getElementById('siteBanner');
@@ -79,9 +92,11 @@ export function setUpBanner({ onThemeChange = () => {} } = {}) {
   banner.querySelector('.banner-emblems').replaceChildren(...EMBLEMS.map(emblem));
 
   const toggle = banner.querySelector('#themeToggle');
-  setTheme(toggle, 'dark');
+  setTheme(toggle, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
   toggle.addEventListener('click', () => {
-    setTheme(toggle, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    setTheme(toggle, theme);
+    saveTheme(theme);
     onThemeChange();
   });
 

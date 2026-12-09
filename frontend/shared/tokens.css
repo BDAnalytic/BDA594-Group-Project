@@ -12,8 +12,24 @@
    Narrow screens switch some sizes in the media queries at the end of this file; a page's block
    overrides those as well, so add a matching media query when a page needs its own phone size.
 
-   Colors: light mode is the :root block; dark mode, below it, redefines only the colors. The charts
-   and maps take their colors from THEMES in shared/display.js instead. */
+   Colors are written in OKLCH (lightness % chroma hue), so a lighter or stronger step of one hue is a
+   change to one number. Light mode is the :root block; dark mode, below it, redefines only the colors.
+   Each family has one job:
+   - surfaces, text and borders: the neutral page;
+   - accent: links and the pressed, hovered and focused states of controls;
+   - status: success, warning, danger, errors and notices;
+   - city, crime group, sequential, diverging and map-row colors: the data in charts and maps.
+
+   Plotly, Leaflet and the saved images need sRGB hex, so shared/display.js keeps the data colors as
+   hex and names the token each one mirrors (COLOR_TOKENS). frontend-tests/palette.test.js converts
+   every token here to sRGB and fails when the two differ, when a color leaves the sRGB gamut, or when
+   a text color loses its contrast. Change a data color in both files.
+
+   Browsers before 2023 (Chrome 111, Safari 15.4, Firefox 113) do not read oklch(); there is no second
+   palette for them.
+
+   Spacing, corner radius, line height and motion follow the colors in :root and do not change with
+   the theme. */
 
 :root {
   color-scheme: light;
@@ -63,116 +79,196 @@
   --footer-size: var(--size-small);
 
   /* Page and surfaces */
-  --page-bg: #f9fafb;
-  --surface: #fff;               /* cards, panels, timeline badges */
-  --surface-raised: #fff;        /* inputs, pills, secondary buttons, pop-ups */
-  --surface-muted: #f3f4f6;      /* legends and static pills */
-  --surface-sunken: #e5e7eb;     /* the dashboard's tab bar */
-  --surface-hover: #f3f4f6;      /* hovered tabs, city pills, secondary buttons, diagram steps */
-  --wash: rgba(0, 0, 0, .02);    /* table headers, hovered table rows, the threshold card */
+  --page-bg: oklch(98.5% 0.002 247.8);
+  --surface: oklch(100% 0 0);               /* cards, panels, timeline badges */
+  --surface-raised: oklch(100% 0 0);        /* inputs, pills, secondary buttons, pop-ups */
+  --surface-muted: oklch(96.7% 0.003 264.5);      /* legends and static pills */
+  --surface-sunken: oklch(92.8% 0.006 264.5);     /* the dashboard's tab bar */
+  --surface-hover: oklch(96.7% 0.003 264.5);      /* hovered tabs, city pills, secondary buttons, diagram steps */
+  --wash: oklch(0% 0 0 / .02);    /* table headers, hovered table rows, the threshold card */
 
   /* Text */
-  --text: #111827;
-  --text-strong: #111827;        /* About page card titles */
-  --text-secondary: #374151;     /* field labels, tabs, pills, map titles */
-  --text-soft: #4b5563;          /* timeline labels, table-of-contents links */
-  --text-muted: #6b7280;         /* notes, units, the footer */
-  --text-faint: #9ca3af;         /* disabled and switched-off pills */
-  --text-on-accent: #fff;        /* text on a filled blue button */
+  --text: oklch(21% 0.032 264.7);
+  --text-strong: oklch(21% 0.032 264.7);        /* About page card titles */
+  --text-secondary: oklch(37.3% 0.031 259.7);     /* field labels, tabs, pills, map titles */
+  --text-soft: oklch(44.6% 0.026 256.8);          /* timeline labels, table-of-contents links */
+  --text-muted: oklch(55.1% 0.023 264.4);         /* notes, units, the footer */
+  --text-faint: oklch(71.4% 0.019 261.3);         /* disabled and switched-off pills */
+  --text-on-accent: oklch(100% 0 0);        /* text on a filled blue button */
 
   /* Borders and lines */
-  --border: #e5e7eb;             /* card and table borders */
-  --border-strong: #d1d5db;      /* input, pill and button borders */
-  --line: #9ca3af;               /* timeline axis, diagram connectors, neutral markers */
+  --border: oklch(92.8% 0.006 264.5);             /* card and table borders */
+  --border-strong: oklch(87.2% 0.009 258.3);      /* input, pill and button borders */
+  --line: oklch(71.4% 0.019 261.3);               /* timeline axis, diagram connectors, neutral markers */
 
   /* Accent blue */
-  --accent: #2563eb;             /* filled buttons, pressed pills, the eyebrow */
-  --accent-hover: #1d4ed8;       /* hovered filled buttons */
-  --accent-text: #1d4ed8;        /* links, the current tab and page, highlighted numbers */
-  --accent-mark: #2563eb;        /* kickers, icons, active lines, focus rings */
-  --accent-stripe: #2563eb;      /* the current contents link, pipeline steps */
-  --accent-border: #2563eb;      /* pressed and hovered pill borders */
-  --accent-soft: #eff6ff;        /* hovered pills, the open diagram step, the banner's glow */
-  --accent-tint: #dbeafe;        /* half-pressed pills, avatars, the banner border */
-  --accent-tint-hover: #bfdbfe;
-  --accent-on-tint: #1d4ed8;     /* text on the soft and tinted blues */
+  --accent: oklch(54.6% 0.215 262.9);             /* filled buttons, pressed pills, the eyebrow */
+  --accent-hover: oklch(48.8% 0.217 264.4);       /* hovered filled buttons */
+  --accent-text: oklch(48.8% 0.217 264.4);        /* links, the current tab and page, highlighted numbers */
+  --accent-mark: oklch(54.6% 0.215 262.9);        /* kickers, icons, active lines, focus rings */
+  --accent-stripe: oklch(54.6% 0.215 262.9);      /* the current contents link, pipeline steps */
+  --accent-border: oklch(54.6% 0.215 262.9);      /* pressed and hovered pill borders */
+  --accent-soft: oklch(97% 0.014 254.6);        /* hovered pills, the open diagram step, the banner's glow */
+  --accent-tint: oklch(93.2% 0.032 255.6);        /* half-pressed pills, avatars, the banner border */
+  --accent-tint-hover: oklch(88.2% 0.057 254.1);
+  --accent-on-tint: oklch(48.8% 0.217 264.4);     /* text on the soft and tinted blues */
 
   /* Status */
-  --success: #15803d;
-  --success-tint: rgba(22, 163, 74, .1);
-  --warning: #b45309;
-  --danger: #b91c1c;
-  --danger-tint: rgba(220, 38, 38, .1);
-  --peak: #ef4444;               /* peak hours on the Statistics tab */
-  --error-text: #991b1b;
-  --error-bg: #fef2f2;
-  --error-border: #fecaca;
-  --notice-text: #92400e;
-  --notice-bg: #fffbeb;
-  --notice-border: #fcd34d;
+  --success: oklch(52.7% 0.137 150.1);
+  --success-tint: oklch(62.7% 0.17 149.2 / .1);
+  --warning: oklch(55.53% 0.1455 49);
+  --danger: oklch(50.5% 0.19 27.5);
+  --danger-tint: oklch(57.7% 0.215 27.3 / .1);
+  --peak: oklch(63.7% 0.208 25.3);               /* peak hours on the Statistics tab */
+  --error-text: oklch(44.4% 0.161 26.9);
+  --error-bg: oklch(97.1% 0.013 17.4);
+  --error-border: oklch(88.5% 0.059 18.3);
+  --notice-text: oklch(47.32% 0.1247 46.2);
+  --notice-bg: oklch(98.7% 0.021 95.3);
+  --notice-border: oklch(87.9% 0.1534 91.61);
 
   /* About page diagram: one color per kind of step */
-  --kind-exploratory: #d97706;
-  --kind-dashboard: #0d9488;
+  --kind-exploratory: oklch(66.58% 0.1574 58.32);
+  --kind-dashboard: oklch(60.02% 0.1038 184.7);
 
-  /* Must match NO_DATA_COLOR in dashboard/map.js, which paints those areas on the map. */
-  --map-no-data: #d1d5db;
+  /* Mirrors NO_DATA_COLOR in shared/display.js, which paints those areas on the map. */
+  --map-no-data: oklch(87.2% 0.009 258.3);
+
+  /* Focus ring, on every control */
+  --focus-ring: var(--accent-mark);
+
+  /* Data colors. Each mirrors a hex value in shared/display.js (see the note at the top). */
+  /* City identity: Los Angeles blue, San Diego orange, San Francisco teal */
+  --city-la: oklch(57.53% 0.1626 255.53);
+  --city-sd: oklch(67.1% 0.175 40.6);
+  --city-sf: oklch(64% 0.13 162.3);   /* dark enough for a line or a figure to reach 3:1 on the white surface */
+  /* Crime groups: categorical, never a city's color */
+  --group-violent: oklch(76.44% 0.1612 75.12);
+  --group-property: oklch(71.6% 0.141 357.4);
+  --group-vehicle: oklch(52.9% 0.18 142.5);
+  --group-society: oklch(52.7% 0.197 283.4);
+  --group-other: oklch(62.3% 0.191 24.9);
+  /* Sequential, few to many: the map's shading. One hue, lightness falling in even steps. */
+  --sequential-1: oklch(90.5% 0.041 252.8);
+  --sequential-2: oklch(81.2% 0.079 253.4);
+  --sequential-3: oklch(71.7% 0.118 253.6);
+  --sequential-4: oklch(62.2% 0.161 255.1);
+  --sequential-5: oklch(52.7% 0.15 255.9);
+  --sequential-6: oklch(43.3% 0.128 256.5);
+  --sequential-7: oklch(33.8% 0.103 256.9);
+  /* The base hue of each per-crime map row: purple, green, amber */
+  --map-row-1: oklch(54.1% 0.247 293);
+  --map-row-2: oklch(52.7% 0.137 150.1);
+  --map-row-3: oklch(55.53% 0.1455 49);
+  /* Diverging, below to above a midpoint: the Day of week grid, with the surface at the midpoint.
+     Teal and amber, so neither side reads as good or bad. */
+  --diverging-low: oklch(70.4% 0.064 189.3);
+  --diverging-high: oklch(72.5% 0.092 58.5);
+  --diverging-ink: oklch(15% 0 0);
+  /* Chart text, gridlines, outlines and the hover box */
+  --chart-surface: var(--surface);
+  --chart-text: var(--text-secondary);
+  --chart-grid: var(--border);
+  --chart-outline: var(--text-soft);
+  --chart-hover-fill: oklch(100% 0 0);
+  --chart-hover-border: var(--line);
+
+  /* Spacing between and inside blocks */
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+
+  /* Corner radius */
+  --radius-sm: 8px;        /* notes, table frames, small insets */
+  --radius-control: 9px;   /* buttons and inputs */
+  --radius-md: 12px;       /* cards on narrow screens, panels inside a card */
+  --radius-card: 14px;
+  --radius-lg: 16px;       /* the banner */
+  --radius-pill: 999px;
+
+  /* Line height */
+  --leading-note: 1.45;    /* notes and status lines */
+  --leading-body: 1.6;     /* summary lines and running text */
+
+  /* Motion. A change of state starts at once and finishes within these times; the stylesheets switch
+     them off under prefers-reduced-motion. */
+  --motion-hover: 100ms;   /* hover and focus */
+  --motion-select: 150ms;  /* a pill or step being pressed */
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
 
   /* Shadows */
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, .04);
-  --shadow-banner: 0 2px 8px rgba(30, 64, 175, .08);
-  --shadow-tab: 0 1px 3px rgba(0, 0, 0, .12);
-  --shadow-raised: 0 2px 10px rgba(0, 0, 0, .18);
-  --shadow-popup: 0 6px 20px rgba(0, 0, 0, .2);
+  --shadow-card: 0 1px 3px oklch(0% 0 0 / .04);
+  --shadow-banner: 0 2px 8px oklch(42.4% 0.181 265.6 / .08);
+  --shadow-tab: 0 1px 3px oklch(0% 0 0 / .12);
+  --shadow-raised: 0 2px 10px oklch(0% 0 0 / .18);
+  --shadow-popup: 0 6px 20px oklch(0% 0 0 / .2);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --page-bg: #030712;
-  --surface: #111827;
-  --surface-raised: #1f2937;
-  --surface-muted: #1f2937;
-  --surface-sunken: #1f2937;
-  --surface-hover: #374151;
-  --wash: rgba(255, 255, 255, .02);
+  --page-bg: oklch(13% 0.027 261.7);
+  --surface: oklch(21% 0.032 264.7);
+  --surface-raised: oklch(27.8% 0.03 256.8);
+  --surface-muted: oklch(27.8% 0.03 256.8);
+  --surface-sunken: oklch(27.8% 0.03 256.8);
+  --surface-hover: oklch(37.3% 0.031 259.7);
+  --wash: oklch(100% 0 0 / .02);
 
-  --text: #e5e7eb;
-  --text-strong: #f3f4f6;
-  --text-secondary: #d1d5db;
-  --text-soft: #d1d5db;
-  --text-muted: #9ca3af;
-  --text-faint: #6b7280;
+  --text: oklch(92.8% 0.006 264.5);
+  --text-strong: oklch(96.7% 0.003 264.5);
+  --text-secondary: oklch(87.2% 0.009 258.3);
+  --text-soft: oklch(87.2% 0.009 258.3);
+  --text-muted: oklch(71.4% 0.019 261.3);
+  --text-faint: oklch(55.1% 0.023 264.4);
 
-  --border: #374151;
-  --border-strong: #4b5563;
-  --line: #6b7280;
+  --border: oklch(37.3% 0.031 259.7);
+  --border-strong: oklch(44.6% 0.026 256.8);
+  --line: oklch(55.1% 0.023 264.4);
 
-  --accent-text: #93c5fd;
-  --accent-mark: #93c5fd;
-  --accent-stripe: #60a5fa;
-  --accent-border: #3b82f6;
-  --accent-soft: #172554;
-  --accent-tint: #1e3a8a;
-  --accent-tint-hover: #1e40af;
-  --accent-on-tint: #bfdbfe;
+  --accent-text: oklch(80.9% 0.096 251.8);
+  --accent-mark: oklch(80.9% 0.096 251.8);
+  --accent-stripe: oklch(71.4% 0.143 254.6);
+  --accent-border: oklch(62.3% 0.188 259.8);
+  --accent-soft: oklch(28.2% 0.087 267.9);
+  --accent-tint: oklch(37.9% 0.138 265.5);
+  --accent-tint-hover: oklch(42.4% 0.181 265.6);
+  --accent-on-tint: oklch(88.2% 0.057 254.1);
 
-  --success: #4ade80;
-  --success-tint: rgba(74, 222, 128, .14);
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --danger-tint: rgba(248, 113, 113, .16);
-  --error-text: #fecaca;
-  --error-bg: #450a0a;
-  --error-border: #991b1b;
-  --notice-text: #fde68a;
-  --notice-bg: #422006;
-  --notice-border: #92400e;
+  --success: oklch(80% 0.182 151.7);
+  --success-tint: oklch(80% 0.182 151.7 / .14);
+  --warning: oklch(83.69% 0.1644 84.43);
+  --danger: oklch(71.1% 0.166 22.2);
+  --danger-tint: oklch(71.1% 0.166 22.2 / .16);
+  --error-text: oklch(88.5% 0.059 18.3);
+  --error-bg: oklch(25.8% 0.089 26);
+  --error-border: oklch(44.4% 0.161 26.9);
+  --notice-text: oklch(92.4% 0.115 95.7);
+  --notice-bg: oklch(28.6% 0.064 53.8);
+  --notice-border: oklch(47.32% 0.1247 46.2);
 
-  --kind-exploratory: #fbbf24;
-  --kind-dashboard: #2dd4bf;
+  --kind-exploratory: oklch(83.69% 0.1644 84.43);
+  --kind-dashboard: oklch(78.45% 0.1325 181.91);
 
-  --shadow-banner: 0 2px 8px rgba(0, 0, 0, .28);
+  /* Data colors, stepped for the dark surface */
+  --city-la: oklch(62.2% 0.161 255.1);
+  --city-sd: oklch(62.2% 0.173 40.1);
+  --city-sf: oklch(62.12% 0.1283 163.11);
+  --group-violent: oklch(67% 0.143 73.2);
+  --group-property: oklch(62.2% 0.171 0.8);
+  --group-society: oklch(67% 0.145 286.8);
+  --group-other: oklch(66.9% 0.159 22.3);
+  --map-row-1: oklch(60.6% 0.219 292.7);
+  --map-row-2: oklch(63.1% 0.153 152.6);
+  --map-row-3: oklch(66.58% 0.1574 58.32);
+  --diverging-low: oklch(51.1% 0.086 186.4);
+  --diverging-high: oklch(55.53% 0.1455 49);
+  --diverging-ink: oklch(100% 0 0);
+  --chart-text: var(--text);
+  --chart-hover-fill: oklch(13% 0.027 261.7);
+
+  --shadow-banner: 0 2px 8px oklch(0% 0 0 / .28);
 }
 
 /* Home page (index.html) */

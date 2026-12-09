@@ -46,7 +46,7 @@ describe('tokens.css', () => {
 
   it('holds every color: the other stylesheets use tokens instead of raw values', () => {
     for (const [path, css] of OTHER_SHEETS) {
-      const raw = css.match(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/gi) ?? [];
+      const raw = css.match(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi) ?? [];
       assert.deepEqual(raw, [], `${path} has raw colors`);
     }
   });
