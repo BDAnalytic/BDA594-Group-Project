@@ -1,0 +1,10 @@
+# Text files are LF in the repository and in every checkout, so the tests that read source text
+# (frontend-tests/about.test.js) pass on Windows as they do on macOS and Linux.
+* text=auto eol=lf
+# Data files keep the bytes they were committed with.
+*.csv -text
+*.json -text
+*.geojson -text
+*.ipynb -text
+*.png binary
+*.pdf binary
