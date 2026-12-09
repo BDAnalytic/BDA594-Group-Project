@@ -1,4 +1,5 @@
 // Trends tab: offenses over time, with a line per city and picked crime, in panels per city, per crime or on one plot.
+// A rolling average is drawn over the daily counts, which the Counts button dims, hides or emphasizes.
 
 import { PER_RESIDENTS, addDays, datesBetween, populationFor } from '../shared/data.js';
 import {
@@ -21,25 +22,58 @@ const PANEL_GAP = 0.07;
 const TITLE_LINE_CHARS = 34;
 const NARROW = window.matchMedia('(max-width: 800px)');
 
+/** The averaging windows, in days, each Rolling average pill draws. */
+const ROLLING_WINDOWS = { 0: [], 7: [7], 28: [28], both: [7, 28] };
+/** The Counts button's states, in the order a click moves through them. */
+export const COUNTS_MODES = ['dimmed', 'hidden', 'emphasized'];
+const COUNTS_LABELS = { dimmed: 'Counts: Dimmed', hidden: 'Counts: Hidden', emphasized: 'Counts: Emphasized' };
+export const FADED_OPACITY = 0.35;
+/**
+ * How each part of a line is drawn: its width as a share of the line's own width (2 px for a
+ * crime, 3.5 px for a summed line) and whether it is faded. A part left out is not drawn. 'plain'
+ * is the chart with no average. The 28-day line is always the wider average, so the two stay
+ * apart by width alone: color and dash already name the city and crime.
+ */
+const SERIES_STYLES = {
+  plain: { counts: { scale: 1, faded: false } },
+  dimmed: { counts: { scale: 0.5, faded: true }, 7: { scale: 1, faded: false }, 28: { scale: 1.5, faded: false } },
+  hidden: { 7: { scale: 1, faded: false }, 28: { scale: 1.5, faded: false } },
+  emphasized: { counts: { scale: 1, faded: false }, 7: { scale: 0.5, faded: true }, 28: { scale: 0.75, faded: true } },
+};
+
 const elements = Object.fromEntries([
-  'trendPlotType', 'trendGranularity', 'trendRolling', 'trendIndexed', 'trendIncludeSum', 'trendChart', 'trendNote',
+  'trendPlotType', 'trendGranularity', 'trendRolling', 'trendCounts', 'trendIndexed', 'trendChart', 'trendNote',
 ].map((id) => [id, document.getElementById(id)]));
 
 let plotTypePills = null;
 let granularityPills = null;
 let rollingPills = null;
+// Kept while the button is hidden, so it comes back as it was left.
+let countsMode = 'dimmed';
 
 const HOVER_FORMATS = { day: '%a %b %-d, %Y', week: 'Week of %b %-d, %Y', month: '%B %Y' };
 
 function readOptions() {
   const granularity = granularityPills.value;
+  const windows = granularity === 'day' ? ROLLING_WINDOWS[rollingPills.value] : [];
   return {
     plotType: plotTypePills.value,
-    includeSum: elements.trendIncludeSum.getAttribute('aria-pressed') === 'true',
     granularity,
-    rolling: granularity === 'day' ? Number(rollingPills.value) : 0,
+    windows,
+    counts: windows.length ? countsMode : 'plain',
     indexed: elements.trendIndexed.getAttribute('aria-pressed') === 'true',
   };
+}
+
+/** The parts drawn for each line, widest first: the averages, longest first, then the daily counts. */
+function drawnKinds(options) {
+  const styles = SERIES_STYLES[options.counts];
+  return [...[...options.windows].sort((a, b) => b - a), 'counts'].filter((kind) => styles[kind]);
+}
+
+/** The longest average shown, or null with no average. */
+function longestWindow(options) {
+  return options.windows.length ? Math.max(...options.windows) : null;
 }
 
 /**
@@ -108,9 +142,8 @@ function completePeriods(points, granularity) {
   return complete.map(([date, value]) => ({ date, value }));
 }
 
-/** Values scaled so the first non-empty point is 100; all null when that point is 0. */
-function indexToFirst(points) {
-  const base = points.find((point) => point.value !== null)?.value;
+/** Values scaled so `base` is 100; all null when there is no base or it is 0. */
+function indexTo(points, base) {
   return points.map((point) => ({
     date: point.date,
     value: base && point.value !== null ? (point.value / base) * 100 : null,
@@ -118,85 +151,79 @@ function indexToFirst(points) {
 }
 
 /**
- * The plotted points for one city and set of categories: smoothed over all its data, then cut to
- * the date range. Returns { points, zeroBaseline }; zeroBaseline is true when indexing found a
- * first value of 0, which leaves every point null.
+ * The plotted parts of one city and set of categories: a Map from 'counts' or an average's window
+ * to its points, each smoothed over all the city's data and then cut to the date range. Returns
+ * { series, zeroBaseline }. Indexed parts all share one base, the first value of the longest
+ * average shown (or of the counts with no average), so the counts and averages stay on one scale;
+ * zeroBaseline is true when that value is 0, which leaves every point null.
  */
 function lineSeries(data, city, categories, options) {
-  let points = dailyValues(data, city, categories);
-  if (options.rolling > 1) points = trailingAverage(points, options.rolling);
-  points = points.filter((point) => point.date >= filters.start && point.date <= filters.end);
-  if (options.granularity !== 'day') points = completePeriods(points, options.granularity);
-  if (!options.indexed) return { points, zeroBaseline: false };
-  const base = points.find((point) => point.value !== null)?.value;
-  return { points: indexToFirst(points), zeroBaseline: base === 0 };
+  const daily = dailyValues(data, city, categories);
+  const series = new Map();
+  for (const kind of drawnKinds(options)) {
+    let points = kind === 'counts' ? daily : trailingAverage(daily, kind);
+    points = points.filter((point) => point.date >= filters.start && point.date <= filters.end);
+    if (options.granularity !== 'day') points = completePeriods(points, options.granularity);
+    series.set(kind, points);
+  }
+  if (!options.indexed) return { series, zeroBaseline: false };
+  const base = series.get(longestWindow(options) ?? 'counts').find((point) => point.value !== null)?.value;
+  for (const [kind, points] of series) series.set(kind, indexTo(points, base));
+  return { series, zeroBaseline: base === 0 };
 }
 
 /**
- * Which lines to draw and how to arrange them, from the selection items and the controls.
- * Past MAX_ITEMS items only the summed lines are drawn, on one plot. In Per crime the sum
- * would dwarf each crime, so it is left out there.
+ * How to arrange the lines, from the selection items and the controls. Past MAX_ITEMS items only
+ * one summed line per city is drawn, on one plot.
  */
 function plan(items, options) {
   const overLimit = items.length > MAX_ITEMS;
-  const plotType = overLimit ? 'combined' : options.plotType;
-  const sumAllowed = !overLimit && plotType !== 'crime';
-  const showSum = overLimit || (sumAllowed && options.includeSum);
   return {
     overLimit,
-    plotType,
-    sumAllowed,
-    showItems: !overLimit,
-    showSum,
+    plotType: overLimit ? 'combined' : options.plotType,
     // Each city has one line, so end labels and a legend can name lines by city alone.
-    cityOnly: overLimit || (items.length === 1 && !showSum),
+    cityOnly: overLimit || items.length === 1,
   };
 }
 
 /**
- * One entry per line: { city, label, endLabel, points, zeroBaseline, color, dash, width, panel }.
- * The label names the city and the item, or Total for a summed line; the end label names the city
+ * One entry per line: { label, endLabel, series, zeroBaseline, color, dash, width, panel }. The
+ * label names the city and the item, or Total for a summed line; the end label names the city
  * alone. A crime line's color is its item's in Per city and its city's otherwise, and on the
- * combined plot its dash is the item's. A total is always solid, thicker and in its city's color.
- * Every city's total comes before every crime line: Plotly draws traces in order, so the thicker
- * totals sit underneath and never hide a crime line or marker they overlap, from any city.
+ * combined plot its dash is the item's. A summed line is solid, thicker and in its city's color.
  */
 function trendLines(data, items, options, layout, theme) {
-  const picked = new Set(filters.categories);
-  const totals = [];
-  const crimeLines = [];
+  const lines = [];
   filters.cities.forEach((code, cityIndex) => {
     const cityName = data.cities[code].name;
-    const panelOf = (itemIndex) => {
-      if (layout.plotType === 'city') return cityIndex;
-      return layout.plotType === 'crime' ? itemIndex : 0;
-    };
-    if (layout.showSum) {
-      totals.push({
-        city: code,
+    if (layout.overLimit) {
+      lines.push({
         label: `${cityName} · Total`,
         endLabel: cityName,
-        ...lineSeries(data, code, picked, options),
+        ...lineSeries(data, code, new Set(filters.categories), options),
         color: theme.cities[code],
         dash: 'solid',
         width: SUM_WIDTH,
-        panel: layout.plotType === 'city' ? cityIndex : 0,
+        panel: 0,
       });
+      return;
     }
-    if (layout.showItems) {
-      items.forEach((item, itemIndex) => crimeLines.push({
-        city: code,
+    items.forEach((item, itemIndex) => {
+      let panel = 0;
+      if (layout.plotType === 'city') panel = cityIndex;
+      if (layout.plotType === 'crime') panel = itemIndex;
+      lines.push({
         label: `${cityName} · ${item.name}`,
         endLabel: cityName,
         ...lineSeries(data, code, new Set(item.categories), options),
         color: layout.plotType === 'city' ? itemLineColor(data, item) : theme.cities[code],
         dash: layout.plotType === 'combined' ? DASHES[itemIndex] : 'solid',
         width: LINE_WIDTH,
-        panel: panelOf(itemIndex),
-      }));
-    }
+        panel,
+      });
+    });
   });
-  return [...totals, ...crimeLines];
+  return lines;
 }
 
 /** Panel titles: one per city, one per item, or a single untitled plot. */
@@ -217,30 +244,119 @@ function wrapWords(text, maxChars) {
   return lines;
 }
 
+/** '7-day average' or '7- and 28-day averages'. */
+function averagesName(windows) {
+  return windows.length === 1 ? `${windows[0]}-day average` : `${windows[0]}- and ${windows[1]}-day averages`;
+}
+
 /** The y-axis title as lines: what is measured, per what period, and for rates the population used. */
 function yAxisTitleLines(options) {
   const unit = filters.measure === 'rate' ? 'Offenses per 100,000 residents' : 'Offenses';
-  const period = options.rolling > 1 ? `per day, ${options.rolling}-day average` : `per ${options.granularity}`;
+  let period = `per ${options.granularity}`;
+  if (options.windows.length) {
+    const averages = averagesName(options.windows);
+    period = options.counts === 'hidden' ? `per day, ${averages}` : `per day, with ${averages}`;
+  }
   const parts = [`${unit} ${period}`];
-  if (options.indexed) parts.unshift(`Index, first ${options.granularity} shown = 100:`);
+  const longest = longestWindow(options);
+  if (options.indexed) parts.unshift(`Index, first ${longest ? `${longest}-day average` : options.granularity} shown = 100:`);
   if (filters.measure === 'rate') parts.push('(Census population of each year; 2026 uses 2025)');
   return wrapWords(parts.join(' '), TITLE_LINE_CHARS);
 }
 
-function valueFormat(options) {
-  if (options.indexed) return ',.0f';
-  if (filters.measure === 'rate') return ',.2f';
-  return options.rolling > 1 ? ',.1f' : ',.0f';
+/** Decimal places shown for a count or an average. */
+function valueDigits(kind, options) {
+  if (options.indexed) return 0;
+  if (filters.measure === 'rate') return 2;
+  return kind === 'counts' ? 0 : 1;
 }
 
-/** City names at the end of each line, nudged apart so they don't overlap. */
-function endLabels(lines, options, plotHeight) {
-  const values = lines.flatMap((line) => line.points.map((point) => point.value)).filter((value) => value !== null);
+function formatValue(value, digits) {
+  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/**
+ * A line's hover row for the point at index i, with its averages beside the count:
+ * 'San Diego · Violent: 14 (7-day 11.3 · 28-day 10.9)', or the averages alone with counts hidden.
+ */
+function hoverText(line, i, options) {
+  const averages = options.windows
+    .map((window) => [window, line.series.get(window)[i].value])
+    .filter(([, value]) => value !== null)
+    .map(([window, value]) => `${window}-day ${formatValue(value, valueDigits(window, options))}`);
+  if (!line.series.has('counts')) return `${line.label}: ${averages.join(' · ')}`;
+  const count = line.series.get('counts')[i].value;
+  const countText = count === null ? '–' : formatValue(count, valueDigits('counts', options));
+  return averages.length ? `${line.label}: ${countText} (${averages.join(' · ')})` : `${line.label}: ${countText}`;
+}
+
+/**
+ * Plotly mode for one part of a line. Months always get markers. Days and weeks are plain lines,
+ * except a part with a single value: Plotly draws nothing for a lone point in 'lines' mode.
+ */
+function lineMode(points, options) {
+  if (options.granularity === 'month') return 'lines+markers';
+  const values = points.filter((point) => point.value !== null);
+  return values.length === 1 ? 'lines+markers' : 'lines';
+}
+
+/**
+ * The Plotly traces, one per drawn part of each line. Faded parts come first, so Plotly draws
+ * them beneath every full-strength line; within a line the wider parts go first. One part of each
+ * line carries its hover row and legend entry, the counts when drawn and otherwise the shortest
+ * average, and the others are skipped by hover, so the hover box keeps one row per line.
+ */
+function chartTraces(lines, options) {
+  const styles = SERIES_STYLES[options.counts];
+  const kinds = drawnKinds(options);
+  const carrierKind = styles.counts ? 'counts' : Math.min(...options.windows);
+  const format = `,.${valueDigits('counts', options)}f`;
+  const layered = [];
+  for (const line of lines) {
+    for (const kind of kinds) {
+      const points = line.series.get(kind);
+      const style = styles[kind];
+      const carrier = kind === carrierKind;
+      const trace = {
+        x: points.map((point) => point.date),
+        y: points.map((point) => point.value),
+        type: 'scatter',
+        mode: lineMode(points, options),
+        name: carrier ? line.label : `${line.label} · ${kind === 'counts' ? 'daily count' : `${kind}-day average`}`,
+        legendgroup: line.label,
+        line: { color: line.color, width: line.width * style.scale, dash: line.dash },
+        // A total's marker is larger, so it rings a crime marker that lands on the same point.
+        marker: { color: line.color, size: line.width === SUM_WIDTH ? SUM_MARKER_SIZE : MARKER_SIZE },
+        yaxis: line.panel > 0 ? `y${line.panel + 1}` : 'y',
+      };
+      if (style.faded) trace.opacity = FADED_OPACITY;
+      if (!carrier) {
+        trace.hoverinfo = 'skip';
+        trace.showlegend = false;
+      } else if (options.windows.length) {
+        trace.customdata = points.map((_, i) => hoverText(line, i, options));
+        trace.hovertemplate = '%{customdata}<extra></extra>';
+      } else {
+        trace.hovertemplate = `${line.label}: %{y:${format}}<extra></extra>`;
+      }
+      layered.push({ faded: style.faded, trace });
+    }
+  }
+  return [...layered.filter((entry) => entry.faded), ...layered.filter((entry) => !entry.faded)].map((entry) => entry.trace);
+}
+
+/**
+ * City names at the end of each line, nudged apart so they don't overlap. Each sits at the end of
+ * the line's most prominent part: the counts when emphasized or alone, otherwise the longest average.
+ */
+function endLabels(lines, traces, options, plotHeight) {
+  const values = traces.flatMap((trace) => trace.y).filter((value) => value !== null);
   const top = Math.max(...values);
   const bottom = options.indexed ? Math.min(...values) : 0;
   const pixelsPerUnit = plotHeight / ((top - bottom) || 1);
+  const labelKind = options.counts === 'emphasized' ? 'counts' : (longestWindow(options) ?? 'counts');
   const ends = lines
-    .map((line) => ({ label: line.endLabel, end: line.points.findLast((point) => point.value !== null) }))
+    .map((line) => ({ label: line.endLabel, end: line.series.get(labelKind).findLast((point) => point.value !== null) }))
     .filter((line) => line.end)
     .sort((a, b) => b.end.value - a.end.value);
 
@@ -257,16 +373,23 @@ function endLabels(lines, options, plotHeight) {
 }
 
 /** First to last plotted date, padded by half a month when monthly markers sit on the ends. */
-function dateRange(lines, options) {
-  const dates = lines.flatMap((line) => line.points.map((point) => point.date)).sort();
+function dateRange(traces, options) {
+  const dates = traces.flatMap((trace) => trace.x).sort();
   const padDays = options.granularity === 'month' ? 15 : 0;
   return [addDays(dates[0], -padDays), addDays(dates.at(-1), padDays)];
 }
 
+/** Why a line can't be indexed: what its base is, and that it is zero. */
+function zeroBaseReason(options, plural) {
+  const longest = longestWindow(options);
+  if (longest) return `${plural ? 'every line\'s' : 'its'} first ${longest}-day average is 0`;
+  return `${plural ? 'every line has' : 'it has'} no offenses in its first ${options.granularity}`;
+}
+
 /**
- * Why a chart with no values to plot is empty. Indexing blanks a line whose first value is 0, even
- * when the range has data after it; other lines are empty because their city has no complete
- * periods in the range. The two causes can mix, for example when one city's data ends early.
+ * Why a chart with no values to plot is empty. Indexing blanks a line whose base is 0, even when
+ * the range has data after it; other lines are empty because their city has no complete periods
+ * in the range. The two causes can mix, for example when one city's data ends early.
  */
 function emptyChartMessage(lines, options) {
   const period = options.granularity === 'day' ? 'days' : `complete ${options.granularity}s`;
@@ -274,30 +397,53 @@ function emptyChartMessage(lines, options) {
   const emptyCities = [...new Set(lines.filter((line) => !line.zeroBaseline).map((line) => line.endLabel))];
   if (!zeroBaseline) return `No ${period} in this date range. Widen the range or pick a shorter period.`;
   if (!emptyCities.length) {
-    return `Can't index to 100: every line has no offenses in its first ${options.granularity}. Turn off indexing or move the start date.`;
+    return `Can't index to 100: ${zeroBaseReason(options, true)}. Turn off indexing or move the start date.`;
   }
   const verb = emptyCities.length === 1 ? 'has' : 'have';
+  const longest = longestWindow(options);
+  const othersReason = longest
+    ? `the other lines' first ${longest}-day averages are 0`
+    : `the other lines have no offenses in their first ${options.granularity}`;
   return `Nothing to draw. ${joinNames(emptyCities)} ${verb} no ${period} in this date range,<br>`
-    + `and the other lines have no offenses in their first ${options.granularity}, so they can't be indexed to 100.`;
+    + `and ${othersReason}, so they can't be indexed to 100.`;
+}
+
+/** What the averages and the counts' styling mean, for the note under the chart. */
+function averageNotes(options) {
+  const { windows, counts } = options;
+  const sentences = [windows.length === 1
+    ? `The ${windows[0]}-day average for each day is the mean of that day and the ${windows[0] - 1} days before it.`
+    : `Each average for a day is the mean of that day and the ${windows.map((window) => window - 1).join(' or ')} days before it; the ${Math.max(...windows)}-day line is the thicker one.`];
+  if (counts === 'dimmed') sentences.push('The faint thin lines are the daily counts.');
+  if (counts === 'hidden') sentences.push('Daily counts are hidden.');
+  if (counts === 'emphasized') {
+    sentences.push(`The daily counts are drawn full strength; the faint ${windows.length === 1 ? 'line is the average' : 'lines are the averages'}.`);
+  }
+  sentences.push(counts === 'hidden' ? 'Hover a day to read its averages.' : 'Hover a day to read its count and averages together.');
+  return sentences;
 }
 
 function notes(data, lines, options, layout) {
   const sentences = [`Crimes shown: ${describeCrimes(data)}.`];
   if (layout.overLimit) {
     sentences.push(`Showing one summed line per city: pick ${MAX_ITEMS} or fewer crimes to see each separately. A whole crime group counts as one.`);
-  } else if (layout.plotType === 'crime') {
-    sentences.push('Include sum is unavailable in Per crime: the total would dwarf each crime\'s own line.');
   }
   if (!layout.cityOnly) sentences.push('Hover the chart to see which city and crime each line is.');
   if (options.granularity === 'week') sentences.push('Weeks start on Monday.');
   if (options.granularity !== 'day') {
     sentences.push(`${options.granularity === 'week' ? 'Weeks' : 'Months'} not fully inside the date range or a city's data are left out.`);
   }
-  if (options.rolling > 1) sentences.push(`Each point averages that day and the ${options.rolling - 1} days before it.`);
+  if (options.windows.length) sentences.push(...averageNotes(options));
   if (options.indexed) {
-    sentences.push(`Each line is scaled so its first ${options.granularity} shown is 100, to compare change rather than size.`);
+    const longest = longestWindow(options);
+    if (longest) {
+      const counts = options.counts === 'hidden' ? '' : ', and its daily counts share that scale';
+      sentences.push(`Each line is scaled so its first ${longest}-day average shown is 100, to compare change rather than size${counts}.`);
+    } else {
+      sentences.push(`Each line is scaled so its first ${options.granularity} shown is 100, to compare change rather than size.`);
+    }
     const flat = lines.filter((line) => line.zeroBaseline);
-    for (const line of flat) sentences.push(`${line.label} can't be indexed: it has no offenses in its first ${options.granularity}.`);
+    for (const line of flat) sentences.push(`${line.label} can't be indexed: ${zeroBaseReason(options, false)}.`);
   }
   if (filters.measure === 'rate') sentences.push('Rates use each city\'s Census population for the year; 2026 uses the 2025 estimate.');
   for (const code of filters.cities) {
@@ -314,14 +460,12 @@ function periodLabel(date, granularity) {
   return granularity === 'week' ? `Week of ${formatDate(date)}` : formatDate(date);
 }
 
-/**
- * Plotly mode for a line. Months always get markers. Days and weeks are plain lines, except a
- * line with a single value: Plotly draws nothing for a lone point in 'lines' mode.
- */
-function lineMode(line, options) {
-  if (options.granularity === 'month') return 'lines+markers';
-  const values = line.points.filter((point) => point.value !== null);
-  return values.length === 1 ? 'lines+markers' : 'lines';
+/** The Counts button shows its state in its label, and reads as pressed away from the default. */
+function paintCountsButton(visible) {
+  const button = elements.trendCounts;
+  button.hidden = !visible;
+  button.textContent = COUNTS_LABELS[countsMode];
+  button.setAttribute('aria-pressed', String(countsMode !== 'dimmed'));
 }
 
 /** Draws the Trends chart from the shared filters and this tab's controls. */
@@ -331,28 +475,15 @@ export function renderTrends(data) {
   const layout = plan(items, options);
   rollingPills.setDisabled(options.granularity !== 'day');
   plotTypePills.setDisabled(layout.overLimit);
-  elements.trendIncludeSum.disabled = !layout.sumAllowed;
+  paintCountsButton(options.windows.length > 0);
 
   const theme = themeColors();
   const lines = trendLines(data, items, options, layout, theme);
+  const traces = chartTraces(lines, options);
   const panels = panelTitles(data, items, layout);
-  const hasData = lines.some((line) => line.points.some((point) => point.value !== null));
-  const format = valueFormat(options);
+  const hasData = traces.some((trace) => trace.y.some((value) => value !== null));
   const singlePanel = panels.length === 1;
   const showEndLabels = singlePanel && layout.cityOnly && !NARROW.matches && hasData;
-
-  const traces = lines.map((line) => ({
-    x: line.points.map((point) => point.date),
-    y: line.points.map((point) => point.value),
-    type: 'scatter',
-    mode: lineMode(line, options),
-    name: line.label,
-    line: { color: line.color, width: line.width, dash: line.dash },
-    // A total's marker is larger, so it rings a crime marker that lands on the same point.
-    marker: { color: line.color, size: line.width === SUM_WIDTH ? SUM_MARKER_SIZE : MARKER_SIZE },
-    yaxis: line.panel > 0 ? `y${line.panel + 1}` : 'y',
-    hovertemplate: `${line.label}: %{y:${format}}<extra></extra>`,
-  }));
 
   const height = singlePanel ? 480 : 120 + 190 * panels.length;
   const titleLines = yAxisTitleLines(options);
@@ -381,13 +512,13 @@ export function renderTrends(data) {
   };
   if (showEndLabels) {
     // End labels would otherwise stretch the autorange past the last date.
-    const range = dateRange(lines, options);
+    const range = dateRange(traces, options);
     plotLayout.xaxis.range = range;
     plotLayout.xaxis.rangeslider.range = range;
   }
   // With one plotted period Plotly would pad the lone date by a millisecond and label clock times,
   // so the axis spans a few days around it and its only tick names the period.
-  const plottedDates = new Set(lines.flatMap((line) => line.points.filter((point) => point.value !== null).map((point) => point.date)));
+  const plottedDates = new Set(traces.flatMap((trace) => trace.x.filter((_, i) => trace.y[i] !== null)));
   if (plottedDates.size === 1) {
     const [date] = plottedDates;
     const range = [addDays(date, -SINGLE_PERIOD_PAD_DAYS[options.granularity]), addDays(date, SINGLE_PERIOD_PAD_DAYS[options.granularity])];
@@ -403,7 +534,7 @@ export function renderTrends(data) {
     // A lone city or crime panel keeps its heading; the combined plot has none.
     plotLayout.yaxis = { ...axisStyle, title: { text: yTitle } };
     if (panels[0]) plotLayout.annotations.push(heading(panels[0], 1));
-    if (showEndLabels) plotLayout.annotations.push(...endLabels(lines, options, (height - margin.t - margin.b) * 0.8));
+    if (showEndLabels) plotLayout.annotations.push(...endLabels(lines, traces, options, (height - margin.t - margin.b) * 0.8));
   } else {
     // Panels share the x axis, drawn under the bottom panel; each keeps its own y scale.
     plotLayout.xaxis.anchor = `y${panels.length}`;
@@ -447,12 +578,15 @@ export function setUpTrends(data) {
     { value: '0', label: 'None' },
     { value: '7', label: '7-day' },
     { value: '28', label: '28-day' },
+    { value: 'both', label: 'Both' },
   ], '0', redraw);
-  for (const toggle of [elements.trendIndexed, elements.trendIncludeSum]) {
-    toggle.addEventListener('click', () => {
-      const on = toggle.getAttribute('aria-pressed') === 'true';
-      toggle.setAttribute('aria-pressed', String(!on));
-      redraw();
-    });
-  }
+  elements.trendCounts.addEventListener('click', () => {
+    countsMode = COUNTS_MODES[(COUNTS_MODES.indexOf(countsMode) + 1) % COUNTS_MODES.length];
+    redraw();
+  });
+  elements.trendIndexed.addEventListener('click', () => {
+    const on = elements.trendIndexed.getAttribute('aria-pressed') === 'true';
+    elements.trendIndexed.setAttribute('aria-pressed', String(!on));
+    redraw();
+  });
 }

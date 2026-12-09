@@ -63,13 +63,20 @@ const sum = (values) => values.reduce((total, value) => total + value, 0);
 const note = () => document.getElementById('trendNote').textContent;
 const toggle = (id) => document.getElementById(id);
 
-/** Every control back to its start: All crimes, Per city, Day, no rolling average, no toggles. */
+/** Clicks the Counts button until it shows `label`. */
+function setCounts(label) {
+  for (let i = 0; i < 3 && toggle('trendCounts').textContent !== label; i += 1) toggle('trendCounts').click();
+  assert.equal(toggle('trendCounts').textContent, label);
+}
+
+/** Every control back to its start: All crimes, Per city, Day, no rolling average, counts dimmed, no index. */
 function setUp() {
   clickPill(document, 'groupPills', 'All');
   clickPill(document, 'trendPlotType', 'Per city');
   clickPill(document, 'trendGranularity', 'Day');
   clickPill(document, 'trendRolling', 'None');
-  for (const id of ['trendIndexed', 'trendIncludeSum']) toggle(id).setAttribute('aria-pressed', 'false');
+  setCounts('Counts: Dimmed');
+  toggle('trendIndexed').setAttribute('aria-pressed', 'false');
   renderTrends(data);
 }
 
@@ -113,8 +120,6 @@ describe('Plot type with five items', () => {
     }
     assert.deepEqual(layout.annotations.map((label) => label.text), GROUPS.map((group) => `<b>${group}</b>`));
     assert.equal(layout.height, 120 + 190 * 5);
-    assert.equal(toggle('trendIncludeSum').disabled, true);
-    assert.match(note(), /Include sum is unavailable in Per crime: the total would dwarf each crime's own line\./);
   });
 
   it('Combined: one plot with the city as color and the item as dash, named for hover', () => {
@@ -135,42 +140,6 @@ describe('Plot type with five items', () => {
     assert.equal(layout.showlegend, false);
     assert.equal(layout.yaxis2, undefined);
     assert.equal(layout.height, 480);
-  });
-});
-
-describe('Include sum', () => {
-  it('starts off, and adds a thicker city-colored total line per city in Per city and Combined', () => {
-    setUp();
-    assert.equal(toggle('trendIncludeSum').getAttribute('aria-pressed'), 'false');
-    assert.equal(drawn.traces.length, 10);
-    toggle('trendIncludeSum').click();
-    const perCity = drawn.traces;
-    assert.equal(perCity.length, 12);
-    // Every total comes before every crime line, so the totals are drawn beneath all of them.
-    assert.ok(perCity.slice(0, 2).every((trace) => trace.line.width === SUM_WIDTH));
-    assert.ok(perCity.slice(2).every((trace) => trace.line.width !== SUM_WIDTH));
-    for (const [i, code] of Object.keys(CITIES).entries()) {
-      const total = perCity[i];
-      assert.equal(total.name, `${CITIES[code].name} · Total`);
-      assert.deepEqual(total.line, { color: CITY_COLORS[code], width: SUM_WIDTH, dash: 'solid' });
-      assert.equal(total.yaxis, i === 0 ? 'y' : 'y2');
-      assert.equal(sum(total.y), sum(GROUPS.map((group) => dailyTotal(code, group))) * DAYS);
-    }
-    clickPill(document, 'trendPlotType', 'Combined');
-    const combined = drawn.traces;
-    assert.equal(combined.length, 12);
-    assert.ok(combined.filter((trace) => trace.line.width === SUM_WIDTH).every((trace) => trace.yaxis === 'y'));
-  });
-
-  it('is left out in Per crime even when switched on', () => {
-    setUp();
-    toggle('trendIncludeSum').click();
-    clickPill(document, 'trendPlotType', 'Per crime');
-    assert.equal(drawn.traces.length, 10);
-    assert.equal(toggle('trendIncludeSum').disabled, true);
-    clickPill(document, 'trendPlotType', 'Combined');
-    assert.equal(drawn.traces.length, 12);
-    assert.equal(toggle('trendIncludeSum').disabled, false);
   });
 });
 
@@ -195,7 +164,6 @@ describe('One item: Burglary alone', () => {
     assert.deepEqual(traces.map((trace) => trace.hovertemplate), [hover('Los Angeles · Burglary'), hover('San Diego · Burglary')]);
     assert.deepEqual(traces.map((trace) => sum(trace.y)), [burglaryTotal('LA'), burglaryTotal('SD')]);
     assert.deepEqual(layout.annotations.map((label) => label.text), ['<b>Los Angeles</b>', '<b>San Diego</b>']);
-    assert.equal(toggle('trendIncludeSum').disabled, false);
   });
 
   it('Per crime: one Burglary panel keeps its heading, with a city-colored line per city and city end labels', () => {
@@ -207,8 +175,6 @@ describe('One item: Burglary alone', () => {
     assert.equal(layout.yaxis2, undefined);
     // The heading, then the end labels from the highest line down: San Diego has twice LA's counts.
     assert.deepEqual(layout.annotations.map((label) => label.text), ['<b>Burglary</b>', 'San Diego', 'Los Angeles']);
-    assert.equal(toggle('trendIncludeSum').disabled, true);
-    assert.match(note(), /Include sum is unavailable in Per crime/);
   });
 
   it('Combined: one plot named by city and crime, with city end labels and no heading', () => {
@@ -218,33 +184,22 @@ describe('One item: Burglary alone', () => {
       ['Los Angeles · Burglary', 'y', CITY_COLORS.LA, 'solid'], ['San Diego · Burglary', 'y', CITY_COLORS.SD, 'solid'],
     ]);
     assert.deepEqual(layout.annotations.map((label) => label.text), ['San Diego', 'Los Angeles']);
-    assert.equal(toggle('trendIncludeSum').disabled, false);
     assert.doesNotMatch(note(), /Hover the chart/);
   });
 
-  for (const plotType of ['Per city', 'Combined']) {
-    it(`${plotType}: Include sum adds a thicker city-colored total line, told apart from Burglary in hover`, () => {
-      pickBurglary(plotType);
-      toggle('trendIncludeSum').click();
-      const { traces, layout } = drawn;
-      const axisOf = (i) => (plotType === 'Per city' && i === 1 ? 'y2' : 'y');
-      // Each total has the same values as its city's Burglary line. Plotly draws traces in order, so
-      // the thicker totals all go first, beneath every Burglary line, and all stay in the hover box.
-      assert.deepEqual(traces.map((trace) => [trace.name, trace.yaxis, trace.line.width]), [
-        ['Los Angeles · Total', axisOf(0), SUM_WIDTH], ['San Diego · Total', axisOf(1), SUM_WIDTH],
-        ['Los Angeles · Burglary', axisOf(0), 2], ['San Diego · Burglary', axisOf(1), 2],
-      ]);
-      assert.deepEqual(traces[0].y, traces[2].y);
-      assert.deepEqual(traces[0].line, { color: CITY_COLORS.LA, width: SUM_WIDTH, dash: 'solid' });
-      assert.deepEqual(traces[1].line, { color: CITY_COLORS.SD, width: SUM_WIDTH, dash: 'solid' });
-      assert.equal(traces[0].hovertemplate, hover('Los Angeles · Total'));
-      assert.equal(traces[2].hovertemplate, hover('Los Angeles · Burglary'));
-      assert.equal(sum(traces[0].y), burglaryTotal('LA'));
-      // Two lines per city, so the city alone no longer names a line: no end labels.
-      assert.ok(layout.annotations.every((label) => label.text.startsWith('<b>')));
-      assert.match(note(), /Hover the chart to see which city and crime each line is\./);
-    });
-  }
+  it('Combined with an average: one end label per city, at the end of its average line', () => {
+    pickBurglary('Combined');
+    clickPill(document, 'trendRolling', '7-day');
+    const { traces, layout } = drawn;
+    assert.equal(traces.length, 4);
+    assert.deepEqual(layout.annotations.map((label) => [label.text, label.y]), [
+      ['San Diego', dailyTotal('SD', 'Burglary')], ['Los Angeles', dailyTotal('LA', 'Burglary')],
+    ]);
+    // Only each city's hover row carries a legend entry.
+    assert.deepEqual(traces.filter((trace) => trace.showlegend !== false).map((trace) => trace.name), [
+      'Los Angeles · Burglary', 'San Diego · Burglary',
+    ]);
+  });
 });
 
 describe('Seven items', () => {
@@ -262,7 +217,6 @@ describe('Seven items', () => {
     it(`from ${plotType}: one summed line per city, controls disabled, then ${plotType} returns`, () => {
       setUp();
       clickPill(document, 'trendPlotType', plotType);
-      toggle('trendIncludeSum').click();
       pickSevenItems();
       const { traces, layout } = drawn;
       assert.deepEqual(traces.map((trace) => [trace.name, trace.yaxis, trace.line.width]), [
@@ -274,21 +228,30 @@ describe('Seven items', () => {
       assert.deepEqual(layout.annotations.map((label) => label.text), ['San Diego', 'Los Angeles']);
       assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined']
         .map((label) => [label, String(label === plotType), true]));
-      assert.equal(toggle('trendIncludeSum').disabled, true);
       assert.match(note(), /Showing one summed line per city: pick 6 or fewer crimes to see each separately\. A whole crime group counts as one\./);
 
       clickPill(document, 'groupPills', 'All');
       const restored = drawn;
       assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined']
         .map((label) => [label, String(label === plotType), false]));
-      const itemTraces = restored.traces.filter((trace) => trace.line.width !== SUM_WIDTH);
-      assert.equal(itemTraces.length, 10);
+      assert.equal(restored.traces.length, 10);
+      assert.ok(restored.traces.every((trace) => trace.line.width === 2));
       assert.deepEqual([...new Set(restored.traces.map((trace) => trace.yaxis))], RESTORED[plotType].axes);
       assert.deepEqual(restored.layout.annotations.map((label) => label.text), RESTORED[plotType].headings);
-      // Include sum stayed on, so its lines return wherever the mode allows them.
-      assert.equal(restored.traces.length, plotType === 'Per crime' ? 10 : 12);
     });
   }
+
+  it('gives the summed lines the same counts and average treatment, scaled to their width', () => {
+    setUp();
+    pickSevenItems();
+    clickPill(document, 'trendRolling', 'Both');
+    assert.deepEqual(drawn.traces.map((trace) => [trace.name, trace.line.width, trace.opacity]), [
+      ['Los Angeles · Total', SUM_WIDTH / 2, 0.35], ['San Diego · Total', SUM_WIDTH / 2, 0.35],
+      ['Los Angeles · Total · 28-day average', SUM_WIDTH * 1.5, undefined], ['Los Angeles · Total · 7-day average', SUM_WIDTH, undefined],
+      ['San Diego · Total · 28-day average', SUM_WIDTH * 1.5, undefined], ['San Diego · Total · 7-day average', SUM_WIDTH, undefined],
+    ]);
+    clickPill(document, 'trendRolling', 'None');
+  });
 });
 
 describe('Period, rolling average and index', () => {
@@ -299,9 +262,15 @@ describe('Period, rolling average and index', () => {
     assert.deepEqual(drawn.traces[0].y, [dailyTotal('LA', 'Violent') * 7, dailyTotal('LA', 'Violent') * 7]);
     clickPill(document, 'trendGranularity', 'Day');
     clickPill(document, 'trendRolling', '7-day');
-    assert.ok(drawn.traces.every((trace) => trace.y.slice(0, 6).every((value) => value === null) && trace.y.length === DAYS));
+    const averages = () => drawn.traces.filter((trace) => trace.name.endsWith('7-day average'));
+    assert.equal(averages().length, 10);
+    assert.ok(averages().every((trace) => trace.y.slice(0, 6).every((value) => value === null) && trace.y.length === DAYS));
     toggle('trendIndexed').click();
     assert.ok(drawn.traces.every((trace) => trace.y[6] === 100));
+    assert.match(note(), /Each line is scaled so its first 7-day average shown is 100, to compare change rather than size, and its daily counts share that scale\./);
+    toggle('trendIndexed').click();
+    clickPill(document, 'trendRolling', 'None');
+    toggle('trendIndexed').click();
     assert.match(note(), /Each line is scaled so its first day shown is 100/);
   });
 
@@ -350,22 +319,25 @@ describe('Period, rolling average and index', () => {
       input.dispatchEvent(new window.Event('change', { bubbles: true }));
     }
     clickPill(document, 'trendRolling', '7-day');
-    const [, laHomicide] = drawn.traces;
-    assert.equal(laHomicide.name, 'Los Angeles · Homicide');
+    const trace = (name) => drawn.traces.find((entry) => entry.name === name);
+    const laHomicide = trace('Los Angeles · Homicide · 7-day average');
     // The window ending January 14 is January 8-14: no Homicides, so exactly 0.
     assert.equal(laHomicide.y[0], 0);
     assert.ok(laHomicide.y[1] > 0);
 
     toggle('trendIndexed').click();
-    const [laProperty, laHomicideIndexed] = drawn.traces;
-    assert.equal(laProperty.name, 'Los Angeles · Property');
+    const laProperty = trace('Los Angeles · Property · 7-day average');
     // Property's indexed line is valid; Homicide can't be indexed rather than reaching ~1e16.
     assert.ok(Math.abs(laProperty.y[0] - 100) < 1e-9);
     assert.ok(laProperty.y.every((value) => Math.abs(value - 100) < 1e-6));
-    assert.ok(laHomicideIndexed.y.every((value) => value === null));
-    assert.match(note(), /Los Angeles · Homicide can't be indexed: it has no offenses in its first day\./);
+    // The counts share the average's base, so they go blank with it.
+    for (const name of ['Los Angeles · Homicide · 7-day average', 'Los Angeles · Homicide']) {
+      assert.ok(trace(name).y.every((value) => value === null), name);
+    }
+    assert.match(note(), /Los Angeles · Homicide can't be indexed: its first 7-day average is 0\./);
 
     toggle('trendIndexed').click();
+    clickPill(document, 'trendRolling', 'None');
     data.populations = populations;
     data.dailyCounts = original;
     clickPill(document, 'measurePills', 'Offense count');
@@ -445,56 +417,19 @@ describe('Period, rolling average and index', () => {
     assert.deepEqual(xaxis.ticktext, [label]);
   }
 
-  for (const plotType of ['Per city', 'Combined']) {
-    it(`${plotType}: a one-week total under a single crime keeps a visible, larger marker`, () => {
-      setUp();
-      clickPill(document, 'trendPlotType', plotType);
-      clickPill(document, 'categoryPills', 'Burglary');
-      clickPill(document, 'trendGranularity', 'Week');
-      typeRange('2025-01-06', '2025-01-12');
-      toggle('trendIncludeSum').click();
-      const { traces } = drawn;
-      assert.deepEqual(traces.map((trace) => trace.name), [
-        'Los Angeles · Total', 'San Diego · Total', 'Los Angeles · Burglary', 'San Diego · Burglary',
-      ]);
-      for (let i = 0; i < 2; i += 1) {
-        const [total, burglary] = [traces[i], traces[i + 2]];
-        // Same single point; the total is drawn first with a larger marker, so it rings the crime marker.
-        assert.deepEqual([total.x, total.y], [burglary.x, burglary.y]);
-        assert.deepEqual([total.mode, burglary.mode], ['lines+markers', 'lines+markers']);
-        assert.ok(total.marker.size > burglary.marker.size, `${total.marker.size} vs ${burglary.marker.size}`);
-        assert.equal(total.marker.color, total.line.color);
-      }
-      assertSinglePeriodAxis(['2025-01-02', '2025-01-10'], '2025-01-06', 'Week of Jan 6, 2025');
-      clickPill(document, 'rangePills', 'All data');
-    });
-  }
-
-  it('Combined: draws every total beneath every crime, so another city\'s total never covers a crime marker', () => {
+  it('gives a one-week summed line a visible, larger marker', () => {
     setUp();
-    // San Diego's Burglaries on January 8 set to LA's 7, so San Diego's total meets LA's Burglary point.
-    const isSdBurglary = (row) => row.city === 'SD' && row.category === 'Burglary' && row.date === '2025-01-08';
-    const original = data.dailyCounts;
-    data.dailyCounts = original.map((row) => (isSdBurglary(row) ? { ...row, count: 7 } : row));
-    clickPill(document, 'trendPlotType', 'Combined');
-    clickPill(document, 'categoryPills', 'Burglary');
-    toggle('trendIncludeSum').click();
-    typeRange('2025-01-08', '2025-01-08');
+    pickSevenItems();
+    clickPill(document, 'trendGranularity', 'Week');
+    typeRange('2025-01-06', '2025-01-12');
     const { traces } = drawn;
-    const indexOf = (name) => traces.findIndex((trace) => trace.name === name);
-    const sdTotal = traces[indexOf('San Diego · Total')];
-    const laBurglary = traces[indexOf('Los Angeles · Burglary')];
-    assert.deepEqual([sdTotal.x, sdTotal.y], [laBurglary.x, laBurglary.y]);
-    assert.deepEqual(sdTotal.y, [7]);
-    // San Diego's larger total marker is drawn first, so LA's Burglary marker sits on top of it.
-    assert.ok(indexOf('San Diego · Total') < indexOf('Los Angeles · Burglary'));
-    assert.ok(sdTotal.marker.size > laBurglary.marker.size);
-    // Every total precedes every crime line.
-    const lastTotal = Math.max(indexOf('Los Angeles · Total'), indexOf('San Diego · Total'));
-    const firstCrime = Math.min(indexOf('Los Angeles · Burglary'), indexOf('San Diego · Burglary'));
-    assert.ok(lastTotal < firstCrime);
-
-    data.dailyCounts = original;
+    assert.deepEqual(traces.map((trace) => trace.name), ['Los Angeles · Total', 'San Diego · Total']);
+    for (const trace of traces) {
+      assert.equal(trace.mode, 'lines+markers');
+      assert.equal(trace.marker.size, 14);
+      assert.equal(trace.marker.color, trace.line.color);
+    }
+    assertSinglePeriodAxis(['2025-01-02', '2025-01-10'], '2025-01-06', 'Week of Jan 6, 2025');
     clickPill(document, 'rangePills', 'All data');
   });
 
@@ -530,5 +465,123 @@ describe('Period, rolling average and index', () => {
       'No complete months in this date range. Widen the range or pick a shorter period.',
     ]);
     toggle('trendIndexed').click();
+  });
+});
+
+describe('Rolling average drawn over the counts', () => {
+  const LABELS = Object.values(CITIES).flatMap((city) => GROUPS.map((group) => `${city.name} · ${group}`));
+  const counts = () => toggle('trendCounts');
+  const style = (trace) => [trace.name, trace.line.width, trace.opacity];
+
+  it('shows the Counts button only with an average on the Day period, and remembers its state', () => {
+    setUp();
+    assert.equal(counts().hidden, true);
+    clickPill(document, 'trendRolling', '7-day');
+    assert.equal(counts().hidden, false);
+    assert.deepEqual([counts().textContent, counts().getAttribute('aria-pressed')], ['Counts: Dimmed', 'false']);
+    counts().click();
+    assert.deepEqual([counts().textContent, counts().getAttribute('aria-pressed')], ['Counts: Hidden', 'true']);
+    counts().click();
+    assert.deepEqual([counts().textContent, counts().getAttribute('aria-pressed')], ['Counts: Emphasized', 'true']);
+    // Week turns the average off, and with it the button, which keeps its state for when Day returns.
+    clickPill(document, 'trendGranularity', 'Week');
+    assert.equal(counts().hidden, true);
+    assert.ok(drawn.traces.every((trace) => trace.opacity === undefined && trace.line.width === 2));
+    clickPill(document, 'trendGranularity', 'Day');
+    assert.deepEqual([counts().hidden, counts().textContent], [false, 'Counts: Emphasized']);
+    clickPill(document, 'trendRolling', 'None');
+    assert.equal(counts().hidden, true);
+    clickPill(document, 'trendRolling', '28-day');
+    assert.equal(counts().textContent, 'Counts: Emphasized');
+    counts().click();
+    assert.equal(counts().textContent, 'Counts: Dimmed', 'the cycle wraps back to the start');
+  });
+
+  it('Dimmed: faint thin counts beneath the full-strength average, with one hover row per line', () => {
+    setUp();
+    clickPill(document, 'trendRolling', '7-day');
+    const { traces } = drawn;
+    // Every faded counts line is drawn first, so no average sits beneath one.
+    assert.deepEqual(traces.map(style), [
+      ...LABELS.map((label) => [label, 1, 0.35]),
+      ...LABELS.map((label) => [`${label} · 7-day average`, 2, undefined]),
+    ]);
+    const [laViolentCounts] = traces;
+    const laViolentAverage = traces[10];
+    const value = dailyTotal('LA', 'Violent');
+    assert.ok(laViolentCounts.y.every((count) => count === value));
+    assert.deepEqual(laViolentAverage.line, { ...laViolentCounts.line, width: 2 });
+    // The counts line carries the hover row, with the average beside the count once it has one.
+    assert.equal(laViolentCounts.hovertemplate, '%{customdata}<extra></extra>');
+    assert.equal(laViolentCounts.customdata[0], `Los Angeles · Violent: ${value}`);
+    assert.equal(laViolentCounts.customdata[6], `Los Angeles · Violent: ${value} (7-day ${value.toFixed(1)})`);
+    assert.ok(traces.slice(10).every((trace) => trace.hoverinfo === 'skip' && trace.showlegend === false));
+    assert.match(note(), /The 7-day average for each day is the mean of that day and the 6 days before it\. The faint thin lines are the daily counts\./);
+    assert.equal(drawn.layout.yaxis.title.text.replaceAll('<br>', ' '), 'Offenses per day, with 7-day average');
+  });
+
+  it('Both: the 28-day line is the wider average, and hover lists each average that has a value', () => {
+    setUp();
+    clickPill(document, 'trendRolling', 'Both');
+    const { traces } = drawn;
+    assert.deepEqual(traces.slice(10, 12).map(style), [
+      ['Los Angeles · Violent · 28-day average', 3, undefined], ['Los Angeles · Violent · 7-day average', 2, undefined],
+    ]);
+    assert.equal(traces.length, 30);
+    // The test data spans 14 days, too few for a 28-day average, so hover names only the 7-day one.
+    assert.ok(traces[10].y.every((value) => value === null));
+    const value = dailyTotal('LA', 'Violent');
+    assert.equal(traces[0].customdata[13], `Los Angeles · Violent: ${value} (7-day ${value.toFixed(1)})`);
+    assert.match(note(), /Each average for a day is the mean of that day and the 6 or 27 days before it; the 28-day line is the thicker one\./);
+  });
+
+  it('Hidden: only the averages, with the shortest one carrying the hover row', () => {
+    setUp();
+    clickPill(document, 'trendRolling', 'Both');
+    setCounts('Counts: Hidden');
+    const { traces } = drawn;
+    assert.equal(traces.length, 20);
+    assert.ok(traces.every((trace) => trace.name.includes('-day average') || LABELS.includes(trace.name)));
+    const laViolent = traces.find((trace) => trace.name === 'Los Angeles · Violent');
+    assert.equal(laViolent.line.width, 2, 'the 7-day line carries the name and hover row');
+    const value = dailyTotal('LA', 'Violent');
+    assert.equal(laViolent.customdata[6], `Los Angeles · Violent: 7-day ${value.toFixed(1)}`);
+    assert.ok(traces.every((trace) => trace.opacity === undefined));
+    assert.match(note(), /Daily counts are hidden\. Hover a day to read its averages\./);
+    assert.equal(drawn.layout.yaxis.title.text.replaceAll('<br>', ' '), 'Offenses per day, 7- and 28-day averages');
+  });
+
+  it('Emphasized: full-strength counts over faint thin averages', () => {
+    setUp();
+    clickPill(document, 'trendRolling', 'Both');
+    setCounts('Counts: Emphasized');
+    const { traces } = drawn;
+    assert.deepEqual(traces.slice(0, 2).map(style), [
+      ['Los Angeles · Violent · 28-day average', 1.5, 0.35], ['Los Angeles · Violent · 7-day average', 1, 0.35],
+    ]);
+    assert.deepEqual(traces.slice(20).map(style), LABELS.map((label) => [label, 2, undefined]));
+    assert.match(note(), /The daily counts are drawn full strength; the faint lines are the averages\./);
+  });
+
+  it('indexes the counts to the average\'s first value, so both share one scale', () => {
+    setUp();
+    clickPill(document, 'trendPlotType', 'Combined');
+    clickPill(document, 'categoryPills', 'Burglary');
+    // San Diego's Burglaries double on January 19, the last day.
+    const isLastSd = (row) => row.city === 'SD' && row.category === 'Burglary' && row.date === '2025-01-19';
+    const original = data.dailyCounts;
+    data.dailyCounts = original.map((row) => (isLastSd(row) ? { ...row, count: row.count * 2 } : row));
+    clickPill(document, 'trendRolling', '7-day');
+    toggle('trendIndexed').click();
+    const trace = (name) => drawn.traces.find((entry) => entry.name === name);
+    const sdCounts = trace('San Diego · Burglary');
+    const sdAverage = trace('San Diego · Burglary · 7-day average');
+    // The counts are plotted from the first day, before the average has a value, against its base.
+    assert.equal(sdCounts.y[0], 100);
+    assert.equal(sdCounts.y[13], 200);
+    assert.ok(Math.abs(sdAverage.y[13] - (800 / 7)) < 1e-9);
+    assert.equal(sdCounts.customdata[13], 'San Diego · Burglary: 200 (7-day 114)');
+    toggle('trendIndexed').click();
+    data.dailyCounts = original;
   });
 });

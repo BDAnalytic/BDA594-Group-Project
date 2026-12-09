@@ -486,6 +486,11 @@ button.pill.city-toggle[aria-pressed="false"] {
   margin-left: auto;
 }
 
+/* The Trends Counts button only applies with a rolling average, so it leaves the row otherwise. */
+#trendCounts[hidden] {
+  display: none;
+}
+
 /* Keeps its space while hidden, so the chart does not move when it appears. */
 .correlation-reset[hidden] {
   display: inline-flex;
