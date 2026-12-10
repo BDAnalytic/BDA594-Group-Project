@@ -321,6 +321,29 @@ button.reset-button:focus-visible,
   height: clamp(72px, 9vw, 120px);
 }
 
+/* The parallax (banner-motion.js): banner-motion.js writes the pointer's offset from the banner's
+   middle, -1 to 1, to --parallax-x and --parallax-y, and each layer shifts by that times its depth.
+   The emblems sit in front and move with the pointer, the nearest (right) one most; the county map
+   sits behind and moves against it. Every change eases out over one shared time, so the layers and the
+   county highlight move as one. */
+.banner-emblems img,
+.county-outlines {
+  transform: translate3d(calc(var(--parallax-x, 0) * var(--depth)), calc(var(--parallax-y, 0) * var(--depth)), 0);
+  transition: transform var(--motion-banner) var(--ease-out);
+}
+
+.banner-emblems img {
+  --depth: var(--banner-depth-emblem);
+}
+
+.banner-emblems img:nth-child(2) {
+  --depth: calc(var(--banner-depth-emblem) * 1.35);
+}
+
+.banner-emblems img:nth-child(3) {
+  --depth: calc(var(--banner-depth-emblem) * 1.7);
+}
+
 @media (max-width: 800px) {
   .banner-emblems {
     margin-right: 0;
@@ -335,6 +358,7 @@ button.reset-button:focus-visible,
    The map is fitted, bottom-aligned, to a box this much taller than the banner, so the height is the
    zoom: at 100% the whole state shows, and taller boxes zoom in and crop inland counties at the top. */
 .county-outlines {
+  --depth: var(--banner-depth-outlines);
   position: absolute;
   left: 0;
   bottom: 0;
@@ -344,11 +368,21 @@ button.reset-button:focus-visible,
   fill: none;
   stroke: var(--accent-text);
   stroke-width: 1;
-  opacity: .24;
 }
 
+/* Each county is faint; the one under the pointer (banner-motion.js) is bolder, brighter and thicker,
+   easing out with the parallax. */
 .county-outlines path {
   vector-effect: non-scaling-stroke;
+  stroke-opacity: .24;
+  transition: stroke-opacity var(--motion-banner) var(--ease-out), stroke-width var(--motion-banner) var(--ease-out),
+    stroke var(--motion-banner) var(--ease-out);
+}
+
+.county-outlines path.is-hovered {
+  stroke: var(--county-hover);
+  stroke-opacity: .9;
+  stroke-width: 2.5;
 }
 
 .site-banner .header-actions {

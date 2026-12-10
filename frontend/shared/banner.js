@@ -5,6 +5,7 @@
 
 import { content } from './content.js';
 import { richText } from './content-format.js';
+import { setUpBannerMotion } from './banner-motion.js';
 import { setUpButtonTips } from './hover-card.js';
 import { drawOutline } from './outlines.js';
 
@@ -128,6 +129,8 @@ export function setUpBanner({ onThemeChange = () => {} } = {}) {
   banner.querySelector('.banner-emblems').replaceChildren(...EMBLEMS.map(emblem));
   document.getElementById('siteNav')?.remove();
   setUpSiteNav(banner, site.pages ?? []);
+  // The emblems and county outlines follow the pointer; the county under it stands out.
+  setUpBannerMotion(banner);
 
   const toggle = banner.querySelector('#themeToggle');
   setTheme(toggle, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');

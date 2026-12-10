@@ -9,7 +9,7 @@ const TOKENS_FILE = 'tokens.css';
 const DARK = ':root[data-theme="dark"]';
 // Custom properties the page scripts set on elements, such as each city's color.
 const SCRIPT_PROPERTIES = ['--city', '--who', '--swatch', '--cities', '--picker-clearance',
-  '--filter-dock-left', '--filter-dock-width', '--filter-dock-height', '--tip-dot'];
+  '--filter-dock-left', '--filter-dock-width', '--filter-dock-height', '--tip-dot', '--parallax-x', '--parallax-y'];
 
 const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const filesEndingIn = (extension) => readdirSync(FRONTEND, { recursive: true })

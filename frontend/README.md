@@ -24,6 +24,7 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 | `shared/content.js` | The written text of the banner, footer, home page and Recommendations page (see [Editing the text](#editing-the-text)) |
 | `shared/content-format.js` | Turns `content.js` text into the page (links and bold) and checks the file, listing mistakes in the browser console |
 | `shared/banner.js` | The banner every page shares: title, intro, a button to every page, the cities' emblems, the county outlines and the theme toggle (see [Banner](#banner)) |
+| `shared/banner-motion.js` | The banner's parallax of the emblems and county map, and the highlight of the county under the pointer |
 | `shared/footer.js` | The footer every page shares: the not-official note, the data disclaimer, a link to the sources and the copyright line (see [Footer](#footer)) |
 | `shared/outlines.js` | Projects GeoJSON areas to SVG paths, turned and fitted to a box, for the banner's county outlines |
 | `shared/data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
@@ -344,6 +345,8 @@ Every page opens with the same banner, drawn by `banner.js` from `content.js` (`
 The right side shows the three cities' emblems from `images/`, in the title's order: the Los Angeles city seal and the San Diego and San Francisco police patches. Each file is 240 px tall and the page shows them at one shared height. On narrow screens they wrap below the buttons.
 
 Behind the text, faint outlines of California's 58 counties sit in the banner's left half. The state is turned 55° counterclockwise, so the coast runs along the bottom edge with the ocean below, from the north coast on the left to San Diego on the right. The map is fitted, bottom-aligned, inside the box that `.county-outlines` sets in `shared/base.css`: its `width` sets how much of the banner the map may span, and its `height` is the zoom. At a height of 100% the whole state shows; above that the map grows and the inland counties are cropped at the top (it is 150% now). The outlines come from `data/county_outlines.geojson`, a 50 KB file of simplified shapes, and are decoration only, hidden from screen readers. Nothing on the page waits for them, and if the file fails to load the banner shows no outlines.
+
+The emblems and the county map follow the mouse (`shared/banner-motion.js`). As the pointer crosses the banner, each emblem shifts a few pixels with it, the right-most most, and the map shifts the other way, so the emblems read as in front and the map as behind (a parallax). The county under the pointer stands out: its outline turns bolder, brighter and thicker. The shift and the highlight are worked out in the same animation frame and ease out over one shared time (`--motion-banner`, `--ease-out`), so they move together; how far each layer shifts is `--banner-depth-emblem` and `--banner-depth-outlines` in `tokens.css`. Leaving the banner eases everything back. Only a mouse or other hovering pointer drives it, never touch. With reduced motion asked for, the layers stay still and only the county highlight shows.
 
 ### Page links while scrolling
 
