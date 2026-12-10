@@ -43,7 +43,7 @@ describe('content.js', () => {
     broken.recommendations.rawRows.notes.SD[0].kind = 'warning';
     broken.recommendations.timeline.deadline = '1/1/2021';
     broken.recommendations.timeline.lanes.SF[0][2] = 'legacy';
-    broken.recommendations.timeline.events[0].sources = [12];
+    broken.recommendations.timeline.events[0].sources = [13];
     delete broken.recommendations.timeline.events[1].sources;
     broken.recommendations.sources.list[0].url = 'le.fbi.gov';
 
@@ -57,7 +57,7 @@ describe('content.js', () => {
       'content.js: recommendations.rawRows.notes.SD[0].kind is "warning"; use one of problem, strength',
       'content.js: recommendations.timeline.deadline is "1/1/2021", not a YYYY-MM-DD date',
       'content.js: recommendations.timeline.lanes.SF[0][2] is "legacy"; use one of own, nibrs',
-      'content.js: recommendations.timeline.events[0].sources cites 12, but the Sources list has 11',
+      'content.js: recommendations.timeline.events[0].sources cites 13, but the Sources list has 12',
       'content.js: recommendations.timeline.events[1].sources is missing; use [] for an event with no source',
       'content.js: recommendations.sources.list[0].url is "le.fbi.gov", not an https:// URL',
     ]);

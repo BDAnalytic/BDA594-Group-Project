@@ -30,7 +30,7 @@ export const content = {
     pageTitle: 'About · California City Crime Dashboard',
     title: 'Reported crimes across three California cities with one shared scale.',
     subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2020, built for a graduate big-data course.',
-    description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto catorgorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
+    description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto categorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
   },
 
   // The total is the sum of the three city totals in the report; update it with the counts above.
@@ -477,12 +477,25 @@ export const content = {
       license: null,
     },
     {
+      id: 'census-counties',
+      group: 'reference',
+      name: 'Generalized county boundaries, 1:5,000,000',
+      provider: 'U.S. Census Bureau, TIGERweb',
+      description: 'Cartographic county outlines that follow the shoreline.',
+      url: 'https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/12',
+      geographicCoverage: 'California\'s 58 counties',
+      timeCoverage: 'ACS 2025 vintage; downloaded 2026-12-02',
+      format: 'ArcGIS REST layer, saved as GeoJSON',
+      usage: 'The county outlines behind the home page banner, simplified to about 1 km.',
+      license: null,
+    },
+    {
       id: 'ca-zip-polygons',
       group: 'reference',
       name: 'California ZIP code polygons (ca_zip_codes.geojson)',
       provider: 'Likely: California Department of Technology (unverified)',
       sourceStatus: 'Likely: CA Zip Code Boundaries, California Department of Technology, derived from Esri\'s USA ZIP Code Boundaries (unverified; field names match).',
-      description: 'ZIP polygons for the whole state; only ZIPs in the SD and SF data are exported.',
+      description: 'ZIP polygons for the whole state; only ZIPs in the SD and SF data that fall on a city\'s map are exported.',
       url: 'https://data.ca.gov/dataset/ca-zip-code-boundaries',
       geographicCoverage: 'California',
       timeCoverage: 'Not recorded',
@@ -577,7 +590,7 @@ export const content = {
       title: 'Statistical interpretation',
       icon: 'statistics',
       prose: [
-        'The dashboard shows descriptive statistics only. Rates depend on population estimates, area estimates depend on simplifying assumptions, and no chart on the site tests a hypothesis or support any causation.',
+        'The dashboard shows descriptive statistics only. Rates depend on population estimates, area estimates depend on simplifying assumptions, and no chart on the site tests a hypothesis or supports any causation.',
       ],
       documented: [
         { text: 'Citywide rates over dates divide each day by the Census city population for its year; there is no 2026 estimate, so 2026 uses 2025.', source: 'backend/DATA_CONTRACT.md' },

@@ -126,7 +126,7 @@ export const content = {
         },
         {
           label: 'Every offense type published',
-          LA: ['partly', 'Since March 2024; its 2020 to 2024 file leaves out most offenses without a victim'],
+          LA: ['partly', 'Partly: its 2020 to 2024 file leaves out most offenses without a victim; its NIBRS file, from March 2024, includes them'],
           SD: ['yes', 'Yes'],
           SF: ['partly', 'Mostly: very few sex offenses'],
         },
@@ -148,7 +148,7 @@ export const content = {
       notes: {
         LA: [
           { kind: 'strength', columns: ['UniqueNIBRNo'], note: 'One row per offense, each with its own ID, so this burglary and vandalism count once each.' },
-          { kind: 'problem', columns: ['AREA NAME'], note: 'Area names are padded with spaces to a fixed width.' },
+          { kind: 'problem', columns: ['Date OCC', 'Time OCC'], note: 'The time appears twice: inside the date, and again as a number with no colon, 0805.' },
           { kind: 'problem', columns: ['NIBR Description'], note: 'Each offense cell packs a statute, legal code, class, description and NIBRS code.' },
           { kind: 'strength', columns: ['LOCATION', 'LAT', 'LON'], note: 'A block address with coordinates.' },
         ],
@@ -202,7 +202,7 @@ export const content = {
         { date: 'February 2016', on: '2016-02-09', city: 'FBI', label: 'FBI sets the 2021 deadline', text: 'The FBI approves January 1, 2021 as the date NIBRS replaces its older summary reporting.', sources: [1] },
         { date: 'May 2018', on: '2018-05-15', city: 'SF', label: 'SF opens a new records system', text: 'San Francisco starts publishing incident reports from its new records system; its 2003 to 2018 reports came from a system being retired.', sources: [6, 7] },
         { date: 'January 2020', on: '2020-01-01', city: 'SD', label: "SD's NIBRS data begins", text: "San Diego's NIBRS-coded open data begins: its earliest published file starts on January 1, 2020.", sources: [3] },
-        { date: 'January 1, 2020', on: '2020-01-02', city: 'dashboard', label: 'Dashboard comparisons begin', text: "This dashboard's comparisons begin: the first date all three cities' files cover. Los Angeles needs two files to reach back this far, joined where LAPD moved to NIBRS in 2024.", sources: [] },
+        { date: 'January 1, 2020', on: '2020-01-02', city: 'dashboard', label: 'Dashboard comparisons begin', text: "This dashboard's comparisons begin: the first date all three cities' files cover. Los Angeles needs two files to reach back this far, joined where LAPD moved to NIBRS in 2024.", sources: [8, 12] },
         { date: 'January 1, 2021', on: '2021-01-01', city: 'FBI', label: 'FBI deadline', text: 'The FBI retires summary reporting, and NIBRS becomes the only national format.', sources: [1, 2] },
         { date: '2021', on: '2021-07-01', city: 'SD', label: 'SD reports to NIBRS', text: "San Diego police begin reporting to NIBRS, according to the city's open data portal. The city's 2025 annual report gives 2023 instead.", sources: [3, 4] },
         { date: '2022', on: '2022-07-01', city: 'SD', label: 'SD region certified', text: "San Diego County agencies are certified under CIBRS, California's NIBRS program.", sources: [5] },
@@ -220,7 +220,7 @@ export const content = {
       items: [
         { title: 'Code every offense to NIBRS.', text: "Shared codes are what make cities comparable. San Diego and Los Angeles now publish them; San Francisco's own categories had to be matched to ours by hand." },
         { title: 'One offense per row, one value per cell.', text: "Los Angeles's packed offense cells and San Diego's joined statutes both needed regular expressions to take apart. A separate column for each field removes that step for every researcher who uses the data." },
-        { title: 'Count offenses, not victims.', text: 'Publish one row per offense and give the number of victims as a column, so a burglary with two victims counts once.' },
+        { title: 'Count offenses, not victims.', text: 'Publish one row per offense and give the number of victims as a column, so a burglary with two victims counts once. Los Angeles\'s NIBRS file now does this; its older file put up to four crimes on one report\'s row.' },
         { title: 'Publish when and where.', text: "Give the time of day in its own column and coordinates at the block or intersection level. San Diego's missing times removed a whole dimension from our comparisons.", evidence: "In the dashboard: [Hour of day on the Compare tab](dashboard.html#compare) has no San Diego line." },
         { title: 'Publish every offense type, or say what is left out.', text: "Los Angeles's 2020 to 2024 file leaves out most offenses without a victim, so most drug and public-order offenses before its 2024 switch are missing, and San Francisco's file holds very few sex offenses. A gap like either one should be stated in the dataset itself.", evidence: 'In the dashboard: [Society crimes per 100,000 residents](dashboard.html?crimes=Society&measure=rate#compare), where the Los Angeles numbers carry an undercount warning.' },
         { title: 'Keep formats stable, and document every change.', text: 'Use one date format, keep column names from one export to the next, and publish a note when the records system changes, as Los Angeles did in March 2024.' },
@@ -244,6 +244,7 @@ export const content = {
         { label: 'Crosstown LA: Public access to Los Angeles crime data begins to go dark (March 2024)', url: 'https://xtown.la/2024/03/27/los-angeles-crime-data/' },
         { label: 'City and County of San Francisco: Budget and Performance presentation, March 2024', url: 'https://sf.gov/sites/default/files/2024-03/B&P%20Presentation%2003.29.24_0.pdf' },
         { label: 'City and County of San Francisco: Civil Service Commission item, December 2025', url: 'https://media.api.sf.gov/documents/12-15-25_Item_13_Review_of_Request_for_PSC_DHRPSC0005938_-_v0.01_Police_Department.pdf' },
+        { label: 'City of Los Angeles: Crime Data from 2020 to Present', url: 'https://data.lacity.org/d/2nrs-mtv8' },
       ],
     },
   },
