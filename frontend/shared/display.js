@@ -264,6 +264,15 @@ function contrastRatio(first, second) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+// The two inks a label printed on a filled mark can take.
+const LIGHT_INK = '#ffffff';
+const DARK_INK = '#111827';
+
+/** The ink, white or near-black, that stands out more on the hex fill `color`, for a label printed on it. */
+export function inkOn(color) {
+  return contrastRatio(LIGHT_INK, color) >= contrastRatio(DARK_INK, color) ? LIGHT_INK : DARK_INK;
+}
+
 /**
  * The group's color moved away from the surface (toward black on light, white on dark) just far
  * enough for a line to reach LINE_CONTRAST against it; unchanged when it already does.

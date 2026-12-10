@@ -481,6 +481,17 @@ button.disclosure {
   margin: 10px 0 14px;
 }
 
+/* A Compare view control that does not apply, such as Sort while only pies are shown. */
+.panel-controls .filter-field[hidden] {
+  display: none;
+}
+
+/* The bars and the pies of one Compare figure, when both are shown, stand apart. */
+#compareCategories:not([hidden]) + .chart,
+#compareMix:not([hidden]) + .chart {
+  margin-top: 24px;
+}
+
 .pill-group {
   display: flex;
   flex-wrap: wrap;
@@ -1108,7 +1119,7 @@ button.pill[hidden]:not(.correlation-reset) {
   clip-path: inset(0 round 5px) fill-box;
 }
 
-/* The Crime mix bars are thicker, so they take a larger radius. */
-#compareMix .barlayer .point > path {
+/* The stacked Crime mix bars are thicker, so they take a larger radius; its sorted panels do not. */
+#compareMix.is-stacked .barlayer .point > path {
   clip-path: inset(0 round 12px) fill-box;
 }

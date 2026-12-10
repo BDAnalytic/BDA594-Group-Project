@@ -68,10 +68,10 @@ function isPlotlyChart(element) {
   return element.classList.contains('js-plotly-plot');
 }
 
-// Rounds all four corners of every bar; Plotly itself rounds only the far end. The Crime mix bars are
-// thicker and take a larger radius. The same radii are in dashboard.css for the page, which a saved
-// image does not see.
-const barCornersCss = (chartId) => `.barlayer .point > path { clip-path: inset(0 round ${chartId === 'compareMix' ? 12 : 5}px) fill-box; }`;
+// Rounds all four corners of every bar; Plotly itself rounds only the far end. The stacked Crime mix
+// bars are thicker and take a larger radius. The same radii are in dashboard.css for the page, which a
+// saved image does not see.
+const barCornersCss = (chart) => `.barlayer .point > path { clip-path: inset(0 round ${chart.classList.contains('is-stacked') ? 12 : 5}px) fill-box; }`;
 
 /**
  * The chart redrawn CHART_WIDTH wide, from Plotly's SVG at print resolution with the page's fonts
@@ -87,7 +87,7 @@ async function plotlyCanvas(chart, htmlToImage) {
   svg.setAttribute('height', String(height * SCALE));
   const fonts = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   fonts.textContent = `${await htmlToImage.getFontEmbedCSS(chart)}
-${barCornersCss(chart.id)}`;
+${barCornersCss(chart)}`;
   svg.prepend(fonts);
 
   const image = new Image();
@@ -101,7 +101,9 @@ ${barCornersCss(chart.id)}`;
 }
 
 /** The figures drawn one under another on the card's background, `WIDTH_PX` wide. */
-async function figureCanvas(figures, background) {
+async function figureCanvas(shown, background) {
+  // A figure switched off on the page, such as Compare's pies while only bars are on, is left out.
+  const figures = shown.filter((figure) => !figure.hidden);
   const pages = figures.filter((figure) => !isPlotlyChart(figure));
   const pixelRatio = WIDTH_PX / Math.max(...pages.map((figure) => figure.offsetWidth), 1);
   const htmlToImage = await import(HTML_TO_IMAGE);
