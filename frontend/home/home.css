@@ -50,6 +50,61 @@
   mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
 }
 
+/* The side strips (carousel.js): a button over each strip where a neighbor shows, moving one slide that
+   way. Each is as wide as the strip, at least 28 px, and shows a chevron and a faint wash on a hover. */
+.period-stage {
+  position: relative;
+}
+
+button.period-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: max(var(--home-carousel-fade), 28px);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--motion-hover) var(--ease-standard);
+}
+
+button.period-edge[hidden] {
+  display: none;
+}
+
+.period-edge-previous {
+  left: 0;
+}
+
+.period-edge-next {
+  right: 0;
+}
+
+button.period-edge svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-standard);
+}
+
+button.period-edge:hover {
+  background: var(--wash);
+}
+
+button.period-edge:hover svg {
+  opacity: 1;
+}
+
 .period-track::-webkit-scrollbar {
   display: none;
 }

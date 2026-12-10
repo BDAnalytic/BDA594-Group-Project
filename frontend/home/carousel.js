@@ -3,7 +3,9 @@
 // the middle with its neighbors showing at the edges, which fade while more slides lie beyond them.
 //
 // Each carousel moves on to the next slide by itself every few seconds, and back to the first after the
-// last. When the reader moves it (a swipe, a sideways scroll, a dot or the arrow keys on the dots), it
+// last. The strips at either side, where the neighbors show, are buttons too: a click there moves one
+// slide that way. When the reader moves it (a swipe, a sideways scroll, a dot, a side strip or the arrow
+// keys on the dots), it
 // waits until they have left it alone for RESUME_MS before moving on by itself again; each move starts
 // that wait over. It never moves while a finger is on it, keyboard focus is inside a slide, it is off
 // screen or the tab is hidden, and never by itself when the reader asks for reduced motion.
@@ -27,7 +29,8 @@ export function nearestSlide(slides, scrollLeft, viewWidth) {
 
 /**
  * Sets up one carousel. `track` is the scrolling row of slides, each headed by an h3 that names it;
- * `dots` gets one button per slide. `label` names the carousel for screen readers, `show` starts each
+ * `dots` gets one button per slide. The track is wrapped in a stage that also holds a button over each
+ * side strip, for the slide that way. `label` names the carousel for screen readers, `show` starts each
  * dot's name ("Show: A week"), and `start` is the slide it opens on.
  * Returns `state()`, for tests, and `show(index)`.
  */
@@ -59,6 +62,28 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
     return button;
   });
   dots.replaceChildren(...dotButtons);
+
+  // The side strips: a click moves one slide that way. They are for the pointer and touch; the keyboard
+  // has the dots and their arrow keys, so the strips stay out of the tab order.
+  const edge = (step) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.tabIndex = -1;
+    button.className = `period-edge ${step < 0 ? 'period-edge-previous' : 'period-edge-next'}`;
+    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${step < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+    button.addEventListener('click', () => {
+      const index = state.current + step;
+      if (index < 0 || index >= slides.length) return;
+      readerMoved();
+      show(index);
+    });
+    return button;
+  };
+  const edges = { previous: edge(-1), next: edge(1) };
+  const stage = document.createElement('div');
+  stage.className = 'period-stage';
+  track.before(stage);
+  stage.append(track, edges.previous, edges.next);
   // Left and right arrows on a dot move to the slide beside it, and the focus with it.
   dots.addEventListener('keydown', (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -75,6 +100,11 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
       if (index === state.current) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
     });
+    // Each strip names the slide it leads to, and is gone where no slide lies that way.
+    for (const [button, index] of [[edges.previous, state.current - 1], [edges.next, state.current + 1]]) {
+      button.hidden = index < 0 || index >= slides.length;
+      if (!button.hidden) button.setAttribute('aria-label', `${showWord}: ${titles[index]}`);
+    }
   }
 
   // The fade on each side shows only while more slides lie beyond it.

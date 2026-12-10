@@ -186,6 +186,35 @@ describe('the home page period carousels', () => {
     assert.equal(track.lastScroll.left, middleOf(0));
   });
 
+  it('moves one slide with a click on a side strip, naming the slide it leads to, with none past the ends', () => {
+    const { region, track, dots, carousel } = freshCarousel({ start: 3 });
+    const [previous, next] = region.querySelectorAll('button.period-edge');
+    assert.equal(track.parentElement.className, 'period-stage', 'the strips sit beside the track, in its stage');
+    assert.equal(previous.tabIndex, -1, 'the keyboard has the dots instead');
+    assert.equal(previous.getAttribute('aria-label'), `${TEXT.show}: ${TITLES[2]}`);
+    assert.equal(next.getAttribute('aria-label'), `${TEXT.show}: ${TITLES[4]}`);
+    previous.click();
+    assert.equal(current(dots()), 2);
+    assert.deepEqual(track.lastScroll, { left: middleOf(2), behavior: 'smooth' });
+    next.click();
+    next.click();
+    assert.equal(carousel.state().current, 4);
+    assert.equal(next.hidden, true, 'no slide past the last');
+    assert.equal(previous.hidden, false);
+    for (let i = 0; i < 4; i += 1) previous.click();
+    assert.equal(carousel.state().current, 0);
+    assert.equal(previous.hidden, true, 'none before the first');
+  });
+
+  it('counts a side strip click as the reader moving it', () => {
+    const { region, carousel } = freshCarousel({ start: 3 });
+    region.querySelector('.period-edge-previous').click();
+    mock.timers.tick(RESUME_MS - 1);
+    assert.equal(carousel.state().current, 2);
+    mock.timers.tick(1);
+    assert.equal(carousel.state().current, 3);
+  });
+
   it('fades only the edges with more slides beyond them', () => {
     const { track } = freshCarousel({ start: 0 });
     track.scrollLeft = 0;
