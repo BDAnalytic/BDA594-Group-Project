@@ -108,6 +108,30 @@ describe('the Recommendations page', () => {
     }
   });
 
+  it('opens each pop-up beside its badge, toward the line, sliding only as far as it must to stay inside the chart', () => {
+    const chartHeight = parseFloat(document.querySelector('#eventTimeline .event-track').style.height);
+    const [above, below] = document.querySelectorAll('#eventTimeline .event');
+    const aboveTop = parseFloat(above.querySelector('.event-badge').style.top);
+    const belowTop = parseFloat(below.querySelector('.event-badge').style.top);
+    // A short pop-up keeps its place: under a badge above the line, over a badge below it.
+    assert.equal(page.popTop('above', aboveTop, 100), aboveTop + 46 + 6);
+    assert.equal(page.popTop('below', belowTop, 100), belowTop - 6 - 100);
+    // A tall one slides until its bottom, or its top, meets the chart's edge.
+    for (const side of ['above', 'below']) {
+      for (const badgeTop of [aboveTop, belowTop]) {
+        for (const height of [150, 250, 290]) {
+          const top = page.popTop(side, badgeTop, height);
+          assert.ok(top >= 0 && top + height <= chartHeight, `${side}, badge at ${badgeTop}, ${height} px tall: ${top}`);
+        }
+      }
+    }
+    // Every pop-up is placed by its top, so none is anchored past the bottom edge.
+    for (const pop of document.querySelectorAll('#eventTimeline .event-pop')) {
+      assert.ok(parseFloat(pop.style.top) >= 0, pop.id);
+      assert.equal(pop.style.bottom, '', pop.id);
+    }
+  });
+
   it('opens one pop-up at a time on a click, with the full sentence and its sources, and closes it on Escape', () => {
     const [first, second] = document.querySelectorAll('#eventTimeline .event');
     const badge = first.querySelector('.event-badge');

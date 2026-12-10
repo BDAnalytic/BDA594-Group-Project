@@ -319,12 +319,29 @@ function layoutEvents() {
     tick.style.left = `${center}px`;
     tick.style.top = `${side === 'above' ? top + BADGE_HEIGHT : AXIS_Y}px`;
     tick.style.height = `${side === 'above' ? AXIS_Y - top - BADGE_HEIGHT : top - AXIS_Y}px`;
-    // The pop-up opens toward the line, so it stays inside the chart.
     const pop = marker.querySelector('.event-pop');
     pop.style.left = `${Math.min(Math.max(left, 0), Math.max(width - POP_WIDTH, 0))}px`;
-    pop.style.top = side === 'above' ? `${top + BADGE_HEIGHT + 6}px` : '';
-    pop.style.bottom = side === 'below' ? `${CHART_HEIGHT - top + 6}px` : '';
+    pop.style.top = `${popTop(side, top, measuredHeight(pop))}px`;
   }
+}
+
+/**
+ * The pop-up's top, in px from the top of the chart. It opens toward the line, next to its badge, and
+ * slides along the chart's height as far as it must to stay inside: the chart scrolls sideways on
+ * narrow screens, so anything past its top or bottom edge would be cut off or add a scrollbar.
+ */
+export function popTop(side, badgeTop, popHeight) {
+  const preferred = side === 'above' ? badgeTop + BADGE_HEIGHT + 6 : badgeTop - 6 - popHeight;
+  return Math.max(0, Math.min(preferred, CHART_HEIGHT - popHeight));
+}
+
+/** A closed pop-up's height, measured while shown out of sight; 0 where the page has no layout. */
+function measuredHeight(pop) {
+  const { display, visibility } = pop.style;
+  Object.assign(pop.style, { display: 'block', visibility: 'hidden' });
+  const height = pop.getBoundingClientRect().height;
+  Object.assign(pop.style, { display, visibility });
+  return height;
 }
 
 /**
