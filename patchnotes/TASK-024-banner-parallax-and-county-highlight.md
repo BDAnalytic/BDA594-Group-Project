@@ -7,12 +7,14 @@
 - **One timing for everything.** The shift and the highlight are worked out in the same animation frame and ease out over the same 450 ms, so they move together. Leaving the banner eases everything back.
 - A mouse or other hovering pointer drives it; touch does not. With reduced motion asked for, the layers stay still and only the highlight shows (without a transition, as everywhere on the site). The banner is shared, so every page has it.
 
-## Follow-up: a parallax of its own for each layer
+## Follow-up: the emblems move only near the pointer
 
-- Each emblem and the map now moves in its own way: the Los Angeles badge turns flat toward the pointer (up to 14°), the San Diego patch swivels in 3D to face it (up to 18°), the San Francisco patch shifts furthest (20 px across, 14 px up and down) and leans a little, and the map drifts the other way (16 px and 10 px).
-- Each layer gets the pointer's offset from its own middle (`layoutCentre`, from the layout before any shift, so the motion does not feed back into itself), not from the banner's. The emblem nearest the pointer moves differently from the others.
-- The values sit beside each layer in `base.css` (`--shift-x`, `--shift-y`, `--tilt`, `--spin`); `--banner-depth-emblem` and `--banner-depth-outlines` are gone from `tokens.css`. The shared 450 ms ease-out is unchanged, so everything stays in step.
-- Tests: `banner-motion.test.js` checks the offset from a layer's own middle, finding that middle, and each layer's offset in a frame.
+- **The map and the emblems move separately.** The map's drift (16 px across, 10 px up and down, against the pointer) and the county highlight work wherever the pointer is on the banner. Each emblem moves only while the pointer is on it or within 48 px of it (`EMBLEM_REACH`), fading out past its edge, so the pointer elsewhere leaves them still.
+- **All three emblems move alike**: up to 8 px toward the pointer and up to 16° in 3D to face it.
+- **Most sensitive at each emblem's centre.** The offset follows an ease-out curve across the emblem (1 - (1 - t)²): a quarter of the way out it is already 0.44 of full and halfway 0.75, levelling off toward the edges.
+- Each layer is measured from its own place as laid out (`layoutBox`, before any shift or turn), so the motion does not feed back into itself.
+- The values sit beside the layers in `base.css` (`--shift-x`, `--shift-y`, `--tilt`); `--banner-depth-emblem` and `--banner-depth-outlines` are gone from `tokens.css`. The shared 450 ms ease-out is unchanged.
+- Tests: `banner-motion.test.js` checks the curve and the fade by distance, finding a layer's box, and the map and emblems moving separately in one frame.
 
 ## Files
 

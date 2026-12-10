@@ -321,44 +321,28 @@ button.reset-button:focus-visible,
   height: clamp(72px, 9vw, 120px);
 }
 
-/* The parallax (banner-motion.js). Each layer gets the pointer's offset from its own middle, -1 to 1
-   across half the banner, in --parallax-x and --parallax-y, so each answers where the pointer is from
-   it. Each layer has its own movement: how far it shifts (--shift-x, --shift-y; negative moves against
-   the pointer), how far it swivels to face the pointer in 3D (--tilt) and how far it turns flat
-   (--spin), all at full offset. Every change eases out over one shared time, so the layers and the
-   county highlight stay in step. */
+/* The parallax (banner-motion.js), in --parallax-x and --parallax-y, -1 to 1. The county map gets the
+   pointer's offset from its middle across half the banner, whenever the pointer is on the banner. Each
+   emblem gets it across the emblem itself, only while the pointer is on it or near it, fading out as
+   the pointer moves away. Each layer says how far it shifts (--shift-x, --shift-y; negative moves
+   against the pointer) and swivels to face the pointer in 3D (--tilt), at full offset. Every change
+   eases out over one shared time, so the layers and the county highlight stay in step. */
 .banner-emblems img,
 .county-outlines {
   --shift-x: 0px;
   --shift-y: 0px;
   --tilt: 0deg;
-  --spin: 0deg;
   transform: perspective(600px)
     translate3d(calc(var(--parallax-x, 0) * var(--shift-x)), calc(var(--parallax-y, 0) * var(--shift-y)), 0)
-    rotateX(calc(var(--parallax-y, 0) * var(--tilt))) rotateY(calc(var(--parallax-x, 0) * var(--tilt) * -1))
-    rotate(calc(var(--parallax-x, 0) * var(--spin)));
+    rotateX(calc(var(--parallax-y, 0) * var(--tilt))) rotateY(calc(var(--parallax-x, 0) * var(--tilt) * -1));
   transition: transform var(--motion-banner) var(--ease-out);
 }
 
-/* The Los Angeles badge turns flat toward the pointer, like a badge rocking on its pin. */
-.banner-emblems img:nth-child(1) {
-  --shift-x: 6px;
-  --shift-y: 6px;
-  --spin: 14deg;
-}
-
-/* The San Diego patch swivels to face the pointer. */
-.banner-emblems img:nth-child(2) {
+/* Every emblem moves alike: it shifts toward the pointer and swivels to face it. */
+.banner-emblems img {
   --shift-x: 8px;
   --shift-y: 8px;
-  --tilt: 18deg;
-}
-
-/* The San Francisco patch floats nearest: it shifts furthest and leans a little. */
-.banner-emblems img:nth-child(3) {
-  --shift-x: 20px;
-  --shift-y: 14px;
-  --tilt: 6deg;
+  --tilt: 16deg;
 }
 
 @media (max-width: 800px) {

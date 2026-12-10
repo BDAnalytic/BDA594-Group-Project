@@ -4,13 +4,13 @@ import { describe, it } from 'node:test';
 import { importFrontend, loadPage } from './helpers/page.js';
 
 const { window, document } = loadPage('index.html');
-const { countyAt, layoutCentre, pointerOffset, setUpBannerMotion } = await importFrontend('shared/banner-motion.js');
+const { countyAt, emblemOffset, layoutBox, pointerOffset, setUpBannerMotion } = await importFrontend('shared/banner-motion.js');
 
 const BOX = { left: 100, top: 50, width: 800, height: 200 };
 
 /**
  * A banner 800 × 200 px at (100, 50), with a stand-in map over the whole banner whose counties each
- * cover a few x values, and two emblems laid out with their middles at (700, 150) and (800, 150).
+ * cover a few x values, and two 100 px emblems laid out at (650, 100) and (750, 100).
  */
 function freshBanner({ reduce = false, hover = true } = {}) {
   window.matchMedia = (query) => ({ matches: query.includes('reduced-motion') ? reduce : hover });
@@ -70,12 +70,22 @@ describe('the banner\'s parallax and county highlight', () => {
     assert.deepEqual(pointerOffset(BOX, 100, 150, { x: 700, y: 150 }), { x: -1, y: 0 });
   });
 
-  it('finds a layer\'s middle as laid out, inside the banner', () => {
+  it('moves an emblem most sensitively at its centre, and only while the pointer is on it or near it', () => {
+    const box = { left: 0, top: 0, width: 100, height: 100 };
+    assert.deepEqual(emblemOffset(box, 62.5, 50), { x: 0.4375, y: 0 }, 'a quarter of the way out: already 0.44');
+    assert.deepEqual(emblemOffset(box, 75, 50), { x: 0.75, y: 0 }, 'halfway: 0.75, the curve levelling off');
+    assert.deepEqual(emblemOffset(box, 100, 50), { x: 1, y: 0 }, 'at its edge: full');
+    assert.deepEqual(emblemOffset(box, 124, 50), { x: 0.5, y: 0 }, 'half the reach past its edge: half strength');
+    assert.deepEqual(emblemOffset(box, 148, 50), { x: 0, y: 0 }, 'at the reach: still');
+    assert.deepEqual(emblemOffset(box, 600, 400), { x: 0, y: 0 }, 'far away: still');
+  });
+
+  it('finds a layer\'s box as laid out, inside the banner', () => {
     const { banner } = freshBanner();
     const svg = banner.querySelector('svg');
     const img = banner.querySelector('img');
-    assert.deepEqual(layoutCentre(img, banner, BOX), { x: 700, y: 150 });
-    assert.deepEqual(layoutCentre(svg, banner, BOX), { x: 500, y: 150 }, 'the map, from its box on screen');
+    assert.deepEqual(layoutBox(img, banner, BOX), { left: 650, top: 100, width: 100, height: 100 });
+    assert.deepEqual(layoutBox(svg, banner, BOX), BOX, 'the map, from its box on screen');
   });
 
   it('finds the county under a point, or none', () => {
@@ -86,11 +96,14 @@ describe('the banner\'s parallax and county highlight', () => {
     assert.equal(countyAt({ getScreenCTM: () => null, querySelectorAll: () => [] }, 350, 100), null, 'no map drawn yet');
   });
 
-  it('gives each layer the pointer\'s offset from its own middle', () => {
+  it('moves the map across the whole banner and each emblem by the pointer near it, in one frame', () => {
     const { move, runFrame, shifts } = freshBanner();
-    move(700, 200);
+    move(740, 175);
     runFrame();
-    assert.deepEqual(shifts(), [['0.500', '0.500'], ['0.000', '0.500'], ['-0.250', '0.500']]);
+    assert.deepEqual(shifts(), [['0.600', '0.250'], ['0.960', '0.750'], ['-0.792', '0.594']]);
+    move(200, 100);
+    runFrame();
+    assert.deepEqual(shifts(), [['-0.750', '-0.500'], ['0.000', '0.000'], ['0.000', '0.000']], 'emblems far away rest');
   });
 
   it('shifts the layers and marks the county under the pointer in the same frame, once a frame', () => {
