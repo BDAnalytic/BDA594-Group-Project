@@ -383,7 +383,7 @@ function renderCharts(data, dailyTotalsByCity) {
     height: chartHeight,
     margin,
     yaxis: {
-      title: { text: unitLabel, font: { size: 12 } },
+      title: { text: unitLabel },
       gridcolor: theme.grid,
       zerolinecolor: theme.grid,
     },
@@ -430,17 +430,17 @@ function renderCharts(data, dailyTotalsByCity) {
     height: chartHeight,
     margin,
     xaxis: {
-      title: { text: '% of days (ranked lowest to highest crime)', font: { size: 11 } },
+      title: { text: '% of days (ranked lowest to highest crime)' },
       range: [0, 100],
       gridcolor: theme.grid,
     },
     yaxis: {
-      title: { text: '% of cumulative offenses', font: { size: 11 } },
+      title: { text: '% of cumulative offenses' },
       range: [0, 100],
       gridcolor: theme.grid,
     },
     // Above the plot, LABEL_GAP off it, like every legend.
-    legend: legendAbove(chartHeight - margin.t - margin.b, { font: { size: 11 } }),
+    legend: legendAbove(chartHeight - margin.t - margin.b),
   };
 
   const lorenzDescribe = ([point]) => {

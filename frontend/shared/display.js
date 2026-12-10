@@ -91,6 +91,10 @@ const PLOT_CONFIG = { responsive: true, displayModeBar: false };
  * and the stylesheet's placeholder min-height would leave a gap under a short chart.
  * `config` adds to the shared Plotly settings for one chart.
  */
+// Chart text sizes, in px: tick labels, legends, headings and labels on the marks; and axis titles.
+export const CHART_FONT_SIZE = 14;
+const AXIS_TITLE_SIZE = 16;
+
 // The space, in px, between a plot and every label that stands outside it: its legend, its axis
 // titles, panel headings and the color bar. Tick labels sit closer, since they belong to their axis.
 export const LABEL_GAP = 18;
@@ -101,7 +105,7 @@ const LEGEND_INSET = 5;
 const HEADING_INSET = 2;
 const X_TITLE_INSET = 1;
 // The height of a heading's line of text, for stacking a legend above it.
-export const HEADING_HEIGHT = 18;
+export const HEADING_HEIGHT = 20;
 // Where a legend keeps its distance from the plot, in px, for drawChart to hold after drawing.
 const LEGEND_OFFSET = Symbol('legend offset');
 
@@ -125,10 +129,14 @@ export function headingAbove(text, top, color) {
   };
 }
 
-/** Starts every axis title LABEL_GAP past its tick labels (holdLabelGaps fine-tunes it); Plotly needs automargin for the standoff. */
+/**
+ * Gives every axis title the title size and starts it LABEL_GAP past its tick labels (holdLabelGaps
+ * fine-tunes it); Plotly needs automargin for the standoff.
+ */
 function spaceAxisTitles(layout) {
   for (const [key, axis] of Object.entries(layout)) {
     if (!/^[xy]axis\d*$/.test(key) || !axis?.title?.text) continue;
+    axis.title.font = { size: AXIS_TITLE_SIZE, ...axis.title.font };
     axis.title.standoff ??= LABEL_GAP - (key.startsWith('x') ? X_TITLE_INSET : 0);
     axis.automargin ??= true;
   }
@@ -313,7 +321,7 @@ export function baseLayout() {
   return {
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { family: bodyFont || undefined, color: theme.text },
+    font: { family: bodyFont || undefined, color: theme.text, size: CHART_FONT_SIZE },
   };
 }
 

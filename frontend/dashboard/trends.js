@@ -3,7 +3,7 @@
 
 import { PER_RESIDENTS, addDays, datesBetween, populationFor } from '../shared/data.js';
 import {
-  HEADING_HEIGHT, LABEL_GAP, baseLayout, drawChart, formatDate, formatMonth, headingAbove, itemLineColor, joinNames, legendAbove,
+  CHART_FONT_SIZE, HEADING_HEIGHT, LABEL_GAP, baseLayout, drawChart, formatDate, formatMonth, headingAbove, itemLineColor, joinNames, legendAbove,
   themeColors,
 } from '../shared/display.js';
 import { describeCrimes, filters, selectionItems } from './filters.js';
@@ -24,7 +24,7 @@ const SINGLE_PERIOD_PAD_DAYS = { day: 1, week: 4, month: 16 };
 // heading to keep it apart from the panel before.
 const PANEL_GAP_PX = 2 * LABEL_GAP + HEADING_HEIGHT + 10;
 // The height of one row of legend entries.
-const LEGEND_ROW_HEIGHT = 22;
+const LEGEND_ROW_HEIGHT = 24;
 // The share of the plot's height the range slider under the x axis takes.
 const SLIDER_THICKNESS = 0.08;
 const TITLE_LINE_CHARS = 34;
@@ -401,11 +401,11 @@ function endLabels(lines, traces, options, plotHeight) {
   let previousPixel = -Infinity;
   return ends.map(({ label, end }) => {
     const pixel = (top - end.value) * pixelsPerUnit;
-    const placed = Math.max(pixel, previousPixel + 16);
+    const placed = Math.max(pixel, previousPixel + CHART_FONT_SIZE + 4);
     previousPixel = placed;
     return {
       x: end.date, y: end.value, xref: 'x', yref: 'y', text: label, showarrow: false,
-      xanchor: 'left', xshift: 6, yshift: pixel - placed, font: { color: themeColors().text, size: 12 },
+      xanchor: 'left', xshift: 6, yshift: pixel - placed, font: { color: themeColors().text },
     };
   });
 }

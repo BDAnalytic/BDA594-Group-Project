@@ -133,7 +133,8 @@ function renderCategories(data, theme) {
     bargap: 0.25,
     bargroupgap: 0.1,
     xaxis: { title: { text: `${measureName()}<br>${formatDate(filters.start)} – ${formatDate(filters.end)}` }, tickformat: ',' },
-    yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)' },
+    // The category names stand as far off the bars as the legend does above them, like the Crime mix's cities.
+    yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)', ticklabelstandoff: LABEL_GAP - 1 },
   });
   drawChart(elements.compareCategories, traces, layout, {}, cardsFor(cards));
 
