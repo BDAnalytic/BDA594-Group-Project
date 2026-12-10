@@ -65,7 +65,7 @@ Colors are written in OKLCH, `oklch(lightness% chroma hue)`, so a lighter or str
 
 | Family | Tokens | Used for |
 |---|---|---|
-| Neutral | `--page-bg`, `--surface-*`, `--text-*`, `--border*`, `--line` | The page, cards, text and rules |
+| Neutral | `--page-bg`, `--surface-*`, `--text-*`, `--border*`, `--line`, `--control-edge*` | The page, cards, text and rules; `--control-edge` and `--control-edge-on` are see-through edges for secondary, pill and save-figure buttons |
 | Accent and states | `--accent-*`, `--focus-ring` | Links, and the pressed, hovered and focused states of controls |
 | Status | `--success`, `--warning`, `--danger`, `--error-*`, `--notice-*`, `--info-*` | Feedback: what worked, what to watch, what failed and what is under way |
 | Controls | `--control-border` | The edge of a field the reader types in, at 3:1 against its surface |

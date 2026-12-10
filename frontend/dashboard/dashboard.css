@@ -497,7 +497,7 @@ button.pill {
   padding: 6px 13px;
   color: var(--text-secondary);
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-pill);
   font-size: var(--dashboard-pill-size);
   transition-duration: var(--motion-select);
@@ -593,7 +593,7 @@ button.pill:disabled:hover {
 button.pill.city-toggle[aria-pressed="true"] {
   color: var(--text);
   background: var(--surface-raised);
-  border-color: var(--line);
+  border-color: var(--control-edge-on);
 }
 
 button.pill.city-toggle[aria-pressed="true"]:hover {

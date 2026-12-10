@@ -12,7 +12,7 @@ body { margin: 0; font-size: var(--page-text-size); }
 .eyebrow { font-family: var(--font-heading); font-size: var(--banner-eyebrow-size); letter-spacing: .02em; color: var(--accent); font-weight: 600; }
 button, input[type="date"] { width: 100%; border-radius: var(--radius-control); border: 1px solid var(--border-strong); padding: 10px 11px; font: inherit; background: var(--surface-raised); }
 button { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); font-weight: 700; cursor: pointer; }
-button.secondary { background: var(--surface-raised); color: var(--text); border-color: var(--border-strong); }
+button.secondary { background: var(--surface-raised); color: var(--text); border-color: var(--control-edge); }
 button.secondary:hover { background: var(--surface-hover); }
 /* A control answers a hover or a press at once and settles within the motion tokens' times. */
 button, .banner-cta {
@@ -734,7 +734,7 @@ button.figure-download {
   padding: 0;
   color: var(--text-secondary);
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-pill);
 }
 

@@ -113,6 +113,9 @@
   --border-strong: oklch(87.2% 0.009 258.3);      /* input, pill and button borders */
   --line: oklch(71.4% 0.019 261.3);               /* timeline axis, diagram connectors, neutral markers */
   --control-border: oklch(65% 0.02 260);          /* the edge of a field to type in: 3:1 against its surface */
+  --control-edge: oklch(21% 0.032 264.7 / .18);   /* secondary, pill and save-figure buttons at rest: the text
+                                                     color, see-through, as visible as --border-strong on a button */
+  --control-edge-on: oklch(21% 0.032 264.7 / .4); /* a city pill switched on: as visible as --line */
 
   /* Accent blue */
   --accent: oklch(54.6% 0.215 262.9);             /* filled buttons, pressed pills, the eyebrow */
@@ -268,6 +271,8 @@
   --border-strong: oklch(44.6% 0.026 256.8);
   --line: oklch(55.1% 0.023 264.4);
   --control-border: oklch(55.5% 0.02 260);
+  --control-edge: oklch(92.8% 0.006 264.5 / .23);
+  --control-edge-on: oklch(92.8% 0.006 264.5 / .39);
 
   --accent-text: oklch(80.9% 0.096 251.8);
   --county-line: oklch(82% 0.09 210);
