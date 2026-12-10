@@ -175,23 +175,41 @@
         </div>
         <div>
           <h3 data-figure="statsLorenzChart">Cumulative concentration (Lorenz curve)</h3>
-          <p class="subtle">Gini inequality and share of total offenses concentrated across days.</p>
+          <p class="subtle">How evenly each city's offenses are spread across its days. The Gini in the key sums it up in one number.</p>
           <div id="statsLorenzChart" class="chart"></div>
+          <details class="explain">
+            <summary>How to read the Lorenz curve and Gini</summary>
+            <dl>
+              <dt>What it measures</dt>
+              <dd>Whether a city's offenses arrive steadily, day after day, or bunch up on a few busy days. It compares the city's days with each other, not one city with another.</dd>
+              <dt>Reading the curve</dt>
+              <dd>Each city's days are lined up from quietest to busiest. Pick a point on the bottom axis and read up: at 50, the curve's height is the share of all the city's offenses that fell on its quieter half of days. If every day were the same, the quieter half would hold exactly half, and the curve would sit on the dashed line. The further a curve sags below the dashed line, the more the offenses are bunched on the busiest days.</dd>
+              <dt>Reading the Gini</dt>
+              <dd>The Gini puts the sag in one number, from 0 to 1: it is twice the area between the dashed line and the curve. At 0 every day is equal; near 1 a few days hold almost everything. A Gini of 0.10 means two days picked at random differ by about 20% of an average day; 0.05 means about 10%. Daily crime in a large city is fairly steady, so values here are small: 0.06 against 0.11 means the second city's days swing nearly twice as much, relative to its average day.</dd>
+              <dt>What moves it</dt>
+              <dd>It describes the days in the selected dates and crimes only. Seasons, a long-term rise or fall, holidays, and a reporting change inside the range all spread the days and raise it; rare crimes, with many days at 0, raise it a lot. It does not measure inequality between people or neighborhoods.</dd>
+            </dl>
+          </details>
         </div>
       </div>
 
       <!-- Threshold Query Card -->
       <div class="stats-threshold-card stats-block">
         <h3>Threshold query</h3>
-        <p class="subtle">Calculate how frequently daily offenses exceed a given volume threshold.</p>
+        <p class="subtle">How often each city's day reaches a number you choose, and how much of its crime those days hold. The box plot above marks the number with a dashed line.</p>
         <div class="stats-threshold-row">
           <label id="statsThresholdLabel" class="stats-threshold-text" for="statsThresholdInput">Threshold (offenses per day):</label>
           <input type="number" id="statsThresholdInput" class="stats-input stats-input-number" placeholder="e.g. 100" min="0" step="any">
-          <span id="statsThresholdOutput" class="subtle stats-threshold-text">Enter a threshold to view exceedance probability.</span>
+          <label class="stats-threshold-switch">
+            <input type="checkbox" id="statsThresholdRecords" disabled>
+            Show only these days in the records
+          </label>
         </div>
+        <div id="statsThresholdOutput" class="stats-threshold-output" aria-live="polite"></div>
         <details class="explain">
           <summary>What the threshold query counts</summary>
-          <p>For each city it counts the days whose value met or exceeded the threshold, so a day exactly at the threshold counts. The percentage is those days out of all the city's days in the selection, days with no offense included. The second percentage is the share of the city's total that those days hold. It is the share seen in this data, not a forecast of future days.</p>
+          <p>For each city it counts the days whose value reached the threshold, so a day exactly at the threshold counts. A day's value is the city's total of the picked crimes that day, in the measure shown. The bar and percentage are those days out of all the city's days in the selection, days with no offense included. The last figure is the share of the city's offenses that fall on those days, counted in offenses in both measures. It is the share seen in this data, not a forecast of future days.</p>
+          <p>"Show only these days in the records" narrows the records table, and its CSV download, to the rows that make up those city-days: one row per category on each such day.</p>
         </details>
       </div>
 

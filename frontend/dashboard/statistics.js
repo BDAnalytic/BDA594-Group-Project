@@ -136,6 +136,14 @@ let tableSortDir = -1; // -1 = desc, 1 = asc
 let tableSearchQuery = '';
 let tablePage = 0;
 let settings = null;
+// The current selection's daily values per city, in the measure shown, and its daily offense counts,
+// for the threshold query.
+let currentDailyTotals = {};
+let currentDailyCounts = {};
+// The city-days at or above the threshold, as "city|date" keys, or null without a valid threshold;
+// and whether the records table shows only those days.
+let thresholdDays = null;
+let thresholdRecordsOnly = false;
 
 // The records table opens sorted by date, newest first.
 const DEFAULT_SORT = { key: 'date', dir: -1 };
@@ -146,7 +154,7 @@ function getElements() {
   if (elements.statsKpiGrid) return elements;
   Object.assign(elements, Object.fromEntries([
     'statsKpiGrid', 'statsBoxChart', 'statsLorenzChart',
-    'statsThresholdInput', 'statsThresholdOutput', 'statsThresholdLabel',
+    'statsThresholdInput', 'statsThresholdOutput', 'statsThresholdLabel', 'statsThresholdRecords',
     'statsTableSearch', 'statsExportCsv', 'statsDataTable', 'statsTableBody',
     'statsTableCount', 'statsPageInfo', 'statsPrevPage', 'statsNextPage', 'statsSettings',
   ].map((id) => [id, document.getElementById(id)])));
@@ -171,7 +179,12 @@ export function fillZeroDays(totalsByDate, start, end) {
 function getFilteredData(data) {
   const rows = [];
   const dailyTotalsByCity = {};
-  for (const c of filters.cities) dailyTotalsByCity[c] = new Map();
+  // The same days counted in offenses whatever the measure, for shares of offenses.
+  const dailyCountsByCity = {};
+  for (const c of filters.cities) {
+    dailyTotalsByCity[c] = new Map();
+    dailyCountsByCity[c] = new Map();
+  }
 
   for (const row of data.dailyCounts) {
     if (!filters.cities.includes(row.city)) continue;
@@ -193,6 +206,8 @@ function getFilteredData(data) {
     const cityMap = dailyTotalsByCity[row.city];
     const cur = cityMap.get(row.date) || 0;
     cityMap.set(row.date, cur + (filters.measure === 'rate' ? rate : row.count));
+    const countMap = dailyCountsByCity[row.city];
+    countMap.set(row.date, (countMap.get(row.date) || 0) + row.count);
   }
 
   for (const cityCode of filters.cities) {
@@ -200,7 +215,7 @@ function getFilteredData(data) {
     if (coverage) fillZeroDays(dailyTotalsByCity[cityCode], maxDate(filters.start, coverage.first_date), minDate(filters.end, coverage.last_date));
   }
 
-  return { rows, dailyTotalsByCity };
+  return { rows, dailyTotalsByCity, dailyCountsByCity };
 }
 
 /* ---------------------------------------------------------------------
@@ -459,6 +474,7 @@ function renderCharts(data, dailyTotalsByCity) {
       gridcolor: theme.grid,
     },
     showlegend: false,
+    ...thresholdMarks(currentThreshold(), Math.max(0, ...cities.flatMap((city) => city.values)), theme, tokens.equalLine),
   };
 
   drawChart(statsBoxChart, boxTraces, boxLayout, {}, ([point]) => (point ? boxCard(cities[point.curveNumber], point, cardUnit) : null));
@@ -531,48 +547,128 @@ function renderCharts(data, dailyTotalsByCity) {
    Interactive Threshold Query Calculation
    --------------------------------------------------------------------- */
 
+/** The threshold typed in, as a number, or null when the box is empty or holds no valid threshold. */
+function currentThreshold() {
+  const text = getElements().statsThresholdInput?.value.trim() ?? '';
+  const value = Number(text);
+  return text && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** The measure's daily unit, as the threshold's label and summary name it. */
+function thresholdUnit() {
+  return filters.measure === 'rate' ? 'offenses per 100,000 residents per day' : 'offenses per day';
+}
+
+/**
+ * One city's threshold figures: of its `values` (each day's value in the measure), the days at or above
+ * `threshold`, and the share of its offenses on those days, from `counts` (each day's offenses).
+ */
+export function thresholdFigures(values, counts, threshold) {
+  let days = 0;
+  let offensesOnDays = 0;
+  let offenses = 0;
+  for (const [date, value] of values) {
+    const count = counts.get(date) ?? 0;
+    offenses += count;
+    if (value >= threshold) {
+      days += 1;
+      offensesOnDays += count;
+    }
+  }
+  return {
+    days,
+    totalDays: values.size,
+    dayShare: values.size ? (days / values.size) * 100 : 0,
+    offenseShare: offenses ? (offensesOnDays / offenses) * 100 : 0,
+  };
+}
+
+/**
+ * Shows the threshold's result: a heading naming the threshold, then a row per city with its days at
+ * or above it, a bar and percentage for their share of its days, and their share of its offenses.
+ * Keeps the city-days found for the records table, and marks the threshold on the box plot.
+ */
 function updateThresholdQuery() {
-  const { statsThresholdInput, statsThresholdOutput, statsThresholdLabel } = getElements();
+  const { statsThresholdInput, statsThresholdOutput, statsThresholdLabel, statsThresholdRecords } = getElements();
   if (!statsThresholdInput || !statsThresholdOutput || !cachedData) return;
 
-  if (statsThresholdLabel) {
-    const unit = filters.measure === 'rate' ? 'offenses per 100,000 residents per day' : 'offenses per day';
-    statsThresholdLabel.textContent = `Threshold (${unit}):`;
-  }
+  const unit = thresholdUnit();
+  if (statsThresholdLabel) statsThresholdLabel.textContent = `Threshold (${unit}):`;
+  statsThresholdInput.placeholder = `e.g. ${thresholdExample()}`;
 
-  const rawVal = statsThresholdInput.value.trim();
-  if (!rawVal) {
-    statsThresholdOutput.textContent = 'Enter a threshold to view exceedance probability.';
+  const text = statsThresholdInput.value.trim();
+  const threshold = currentThreshold();
+  thresholdDays = null;
+  if (statsThresholdRecords) statsThresholdRecords.disabled = threshold === null;
+  markThreshold(threshold);
+  if (!text) {
+    statsThresholdOutput.innerHTML = '<p class="subtle">Enter a threshold to see how many days reach it in each city.</p>';
+    return;
+  }
+  if (threshold === null) {
+    statsThresholdOutput.innerHTML = '<p class="subtle">Please enter a valid non-negative number.</p>';
     return;
   }
 
-  const threshold = Number(rawVal);
-  if (!Number.isFinite(threshold) || threshold < 0) {
-    statsThresholdOutput.textContent = 'Please enter a valid non-negative number.';
-    return;
-  }
-
-  const { dailyTotalsByCity } = getFilteredData(cachedData);
-  const reports = [];
-
-  for (const cityCode of filters.cities) {
+  thresholdDays = new Set();
+  const theme = themeColors();
+  const rows = filters.cities.map((cityCode) => {
     const cityName = cachedData.cities[cityCode]?.name || cityCode;
-    const cityMap = dailyTotalsByCity[cityCode] || new Map();
-    const values = Array.from(cityMap.values());
-    const countAbove = values.filter((v) => v >= threshold).length;
-    const totalDays = values.length;
-    const totalVol = sumOf(values);
-    const volAbove = sumOf(values.filter((v) => v >= threshold));
+    const values = currentDailyTotals[cityCode] || new Map();
+    for (const [date, value] of values) if (value >= threshold) thresholdDays.add(`${cityCode}|${date}`);
+    const head = `<span class="stats-threshold-name"><span class="stats-kpi-city-dot"></span>${escapeHtml(cityName)}</span>`;
+    const style = `style="--city: ${theme.cities[cityCode] || theme.outline}"`;
+    if (!values.size) {
+      return `<li class="stats-threshold-city" ${style}>${head}<span class="stats-threshold-none">No data in the selected dates</span></li>`;
+    }
+    const figures = thresholdFigures(values, currentDailyCounts[cityCode] || new Map(), threshold);
+    return `<li class="stats-threshold-city" ${style}>
+      ${head}
+      <span class="stats-threshold-days">${formatNumber(figures.days)} of ${formatNumber(figures.totalDays)} days</span>
+      <span class="stats-threshold-meter" aria-hidden="true"><span style="width: ${figures.dayShare.toFixed(2)}%"></span></span>
+      <span class="stats-threshold-share">${figures.dayShare.toFixed(1)}%</span>
+      <span class="stats-threshold-volume">hold ${figures.offenseShare.toFixed(1)}% of its offenses</span>
+    </li>`;
+  });
+  statsThresholdOutput.innerHTML = `
+    <p class="stats-threshold-head">Days at or above <strong>${formatNumber(threshold, 3)}</strong> (${unit})</p>
+    <ul class="stats-threshold-list">${rows.join('')}</ul>`;
+}
 
-    const pctDays = totalDays ? (countAbove / totalDays) * 100 : 0;
-    const pctVol = totalVol ? (volAbove / totalVol) * 100 : 0;
+/** A threshold to suggest in the empty box: the median day across the selected cities, rounded to fit. */
+function thresholdExample() {
+  const days = Object.values(currentDailyTotals).flatMap((values) => [...values.values()]);
+  const median = describe(days).median;
+  if (!median) return filters.measure === 'rate' ? '0.5' : '100';
+  if (median >= 100) return formatNumber(Math.round(median / 10) * 10).replaceAll(',', '');
+  return median >= 1 ? String(Math.round(median)) : median.toFixed(2);
+}
 
-    reports.push(totalDays
-      ? `<strong>${escapeHtml(cityName)}</strong>: ${countAbove} of ${totalDays} days (${pctDays.toFixed(1)}%) met or exceeded ${threshold}, holding ${pctVol.toFixed(1)}% of total offenses.`
-      : `<strong>${escapeHtml(cityName)}</strong>: no data in the selected dates.`);
-  }
+/**
+ * The dashed line and its label that mark `threshold` across the box plot, or none without one or
+ * when it is above every day, where the line would only stretch the plot.
+ */
+export function thresholdMarks(threshold, highestDay, theme, width) {
+  if (threshold === null || threshold > highestDay) return { shapes: [], annotations: [] };
+  return {
+    shapes: [{
+      type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: threshold, y1: threshold,
+      line: { color: theme.reference, width, dash: 'dash' },
+    }],
+    annotations: [{
+      xref: 'paper', x: 1, xanchor: 'right', yref: 'y', y: threshold, yanchor: 'bottom',
+      text: `Threshold ${formatNumber(threshold, 3)}`, showarrow: false, font: { color: theme.text },
+    }],
+  };
+}
 
-  statsThresholdOutput.innerHTML = reports.join('<br>') || 'No days matched the selection.';
+/** Moves the threshold's line on the drawn box plot, without drawing the chart again. */
+function markThreshold(threshold) {
+  const { statsBoxChart, statsLorenzChart } = getElements();
+  if (!statsBoxChart?._fullLayout || typeof Plotly === 'undefined' || typeof Plotly.relayout !== 'function') return;
+  const highest = Math.max(0, ...Object.values(currentDailyTotals).flatMap((values) => [...values.values()]));
+  const marks = thresholdMarks(threshold, highest, themeColors(), chartTokens(statsLorenzChart).equalLine);
+  Plotly.relayout(statsBoxChart, marks);
 }
 
 /* ---------------------------------------------------------------------
@@ -582,6 +678,8 @@ function updateThresholdQuery() {
 function getProcessedTableRows() {
   const query = tableSearchQuery.trim().toLowerCase();
   let list = currentFilteredRows;
+  // Narrowed to the city-days at or above the threshold, when the threshold card asks.
+  if (thresholdRecordsOnly && thresholdDays) list = list.filter((r) => thresholdDays.has(`${r.city}|${r.date}`));
 
   if (query) {
     list = list.filter((r) =>
@@ -623,7 +721,10 @@ function renderTable() {
   const pageRows = processed.slice(startIdx, startIdx + PAGE_SIZE);
 
   if (statsTableCount) {
-    statsTableCount.textContent = `Showing ${formatNumber(total)} filtered offense records (${filters.measure === 'rate' ? 'rates per 100k' : 'raw counts'})`;
+    const onDays = thresholdRecordsOnly && thresholdDays
+      ? ` on the ${formatNumber(thresholdDays.size)} city-days at or above ${formatNumber(currentThreshold(), 3)} ${thresholdUnit()}`
+      : '';
+    statsTableCount.textContent = `Showing ${formatNumber(total)} filtered offense records${onDays} (${filters.measure === 'rate' ? 'rates per 100k' : 'raw counts'})`;
   }
 
   if (statsPageInfo) {
@@ -714,7 +815,17 @@ export function setUpStatistics(data) {
 
   els.statsThresholdInput?.addEventListener('input', () => {
     updateThresholdQuery();
+    if (thresholdRecordsOnly) {
+      tablePage = 0;
+      renderTable();
+    }
     settings?.update();
+  });
+
+  els.statsThresholdRecords?.addEventListener('change', (event) => {
+    thresholdRecordsOnly = event.target.checked;
+    tablePage = 0;
+    renderTable();
   });
 
   // The tab's own settings: the threshold, the table's search and the table's sort. The page of the
@@ -722,10 +833,13 @@ export function setUpStatistics(data) {
   if (els.statsSettings) {
     settings = settingsSummary('Statistics', () => [
       els.statsThresholdInput.value.trim() !== '',
+      thresholdRecordsOnly,
       tableSearchQuery.trim() !== '',
       tableSortKey !== DEFAULT_SORT.key || tableSortDir !== DEFAULT_SORT.dir,
     ].filter(Boolean).length, () => {
       els.statsThresholdInput.value = '';
+      thresholdRecordsOnly = false;
+      if (els.statsThresholdRecords) els.statsThresholdRecords.checked = false;
       els.statsTableSearch.value = '';
       tableSearchQuery = '';
       tableSortKey = DEFAULT_SORT.key;
@@ -783,8 +897,10 @@ export function setUpStatistics(data) {
 
 export function renderStatistics(data) {
   cachedData = data;
-  const { rows, dailyTotalsByCity } = getFilteredData(data);
+  const { rows, dailyTotalsByCity, dailyCountsByCity } = getFilteredData(data);
   currentFilteredRows = rows;
+  currentDailyTotals = dailyTotalsByCity;
+  currentDailyCounts = dailyCountsByCity;
 
   const elements = getElements();
   drawParts([

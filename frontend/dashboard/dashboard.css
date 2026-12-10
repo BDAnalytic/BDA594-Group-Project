@@ -871,6 +871,128 @@ button.pill[hidden]:not(.correlation-reset) {
   font-weight: 500;
 }
 
+/* "Show only these days in the records": usable once a threshold is entered. */
+.stats-threshold-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: var(--dashboard-threshold-size);
+  cursor: pointer;
+}
+
+.stats-threshold-switch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.stats-threshold-switch:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stats-threshold-output {
+  margin-top: 14px;
+  font-size: var(--dashboard-threshold-size);
+}
+
+.stats-threshold-output p {
+  margin: 0;
+}
+
+.stats-threshold-head {
+  color: var(--text-secondary);
+}
+
+.stats-threshold-head strong {
+  color: var(--text);
+  font-family: var(--font-data);
+}
+
+/* A row per city, its columns lined up down the list: name, days, a bar of the share of days, that
+   share, and the share of offenses those days hold. */
+.stats-threshold-list {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(80px, 1fr) max-content max-content;
+  gap: 10px 18px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-threshold-city {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.stats-threshold-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stats-threshold-days,
+.stats-threshold-share {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-threshold-share {
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.stats-threshold-volume,
+.stats-threshold-none {
+  color: var(--text-secondary);
+}
+
+.stats-threshold-none {
+  grid-column: 2 / -1;
+}
+
+/* A meter: the city's color on a pale track of the same hue. */
+.stats-threshold-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--city) 22%, var(--surface));
+}
+
+.stats-threshold-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--city);
+}
+
+/* Narrow: each city stacks its name and days, then its bar and share, then the share of offenses. */
+@media (max-width: 700px) {
+  .stats-threshold-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .stats-threshold-city {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: "name days" "meter share" "volume volume";
+    gap: 4px 12px;
+  }
+
+  .stats-threshold-name { grid-area: name; }
+  .stats-threshold-days { grid-area: days; }
+  .stats-threshold-meter { grid-area: meter; }
+  .stats-threshold-share { grid-area: share; }
+  .stats-threshold-volume { grid-area: volume; }
+  .stats-threshold-none { grid-area: days; }
+}
+
 .stats-input {
   padding: 6px 14px;
   color: var(--text);
