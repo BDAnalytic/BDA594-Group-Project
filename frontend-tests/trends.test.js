@@ -67,13 +67,17 @@ function hoverRow(trace, i) {
 }
 const data = makeData();
 const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
-const { renderTrends, setUpTrends } = await import(pathToFileURL(join(FRONTEND, 'dashboard/trends.js')).href);
+const { SHARED_Y_TITLE, renderTrends, setUpTrends, yearLines } = await import(pathToFileURL(join(FRONTEND, 'dashboard/trends.js')).href);
 setUpTrends(data);
 setUpFilterBar(data, () => renderTrends(data));
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const note = () => document.getElementById('trendNote').textContent;
 const toggle = (id) => document.getElementById(id);
+/** The chart's annotations other than the shared y title: panel headings and end labels. */
+const labels = (layout) => layout.annotations.filter((label) => label.name !== SHARED_Y_TITLE).map((label) => label.text);
+/** The y title on one line: the stacked panels' shared one, or else the lone plot's axis title. */
+const yTitle = (layout) => (layout.annotations.find((label) => label.name === SHARED_Y_TITLE)?.text ?? layout.yaxis.title.text).replaceAll('<br>', ' ');
 
 /** Clicks the Counts button until it shows `label`. */
 function setCounts(label) {
@@ -111,10 +115,15 @@ describe('Plot type with five items', () => {
       assert.ok(cityTraces.every((trace) => trace.line.dash === 'solid' && trace.line.width < SUM_WIDTH));
       assert.deepEqual(cityTraces.map((trace) => sum(trace.y)), GROUPS.map((group) => dailyTotal(code, group) * DAYS));
     }
-    assert.deepEqual(layout.annotations.map((label) => label.text), ['<b>Los Angeles</b>', '<b>San Diego</b>']);
+    assert.deepEqual(labels(layout), ['<b>Los Angeles</b>', '<b>San Diego</b>']);
     assert.ok(layout.yaxis.domain[0] > layout.yaxis2.domain[1]);
     assert.equal(layout.yaxis2.matches, undefined);
-    assert.equal(layout.yaxis2.title.text, layout.yaxis.title.text);
+    // One y title for the whole stack, centered down its left side, rather than one per panel.
+    assert.equal(layout.yaxis.title, undefined);
+    assert.equal(layout.yaxis2.title, undefined);
+    const shared = layout.annotations.filter((label) => label.name === SHARED_Y_TITLE);
+    assert.equal(shared.length, 1);
+    assert.deepEqual([shared[0].text, shared[0].textangle, shared[0].y, shared[0].xshift], ['Offenses per day', -90, 0.5, -layout.margin.l]);
     assert.equal(layout.showlegend, false);
     assert.equal(layout.height, 120 + 190 * 2);
     assert.match(note(), /^Crimes shown: All crime groups\. Hover the chart to see which city and crime each line is\./);
@@ -130,7 +139,8 @@ describe('Plot type with five items', () => {
       assert.deepEqual(cityTraces.map((trace) => trace.yaxis), ['y', 'y2', 'y3', 'y4', 'y5']);
       assert.ok(cityTraces.every((trace) => trace.line.color === CITY_COLORS[code] && trace.line.dash === 'solid'));
     }
-    assert.deepEqual(layout.annotations.map((label) => label.text), GROUPS.map((group) => `<b>${group}</b>`));
+    assert.deepEqual(labels(layout), GROUPS.map((group) => `<b>${group}</b>`));
+    assert.equal(yTitle(layout), 'Offenses per day');
     assert.equal(layout.height, 120 + 190 * 5);
   });
 
@@ -152,6 +162,36 @@ describe('Plot type with five items', () => {
     assert.equal(layout.showlegend, false);
     assert.equal(layout.yaxis2, undefined);
     assert.equal(layout.height, 480);
+    // A lone plot keeps its title on its own axis.
+    assert.equal(layout.yaxis.title.text, 'Offenses per day');
+  });
+});
+
+describe('Year and season grid', () => {
+  it('draws a line through every panel at each January 1 after the first plotted date', () => {
+    const traces = [
+      { x: ['2021-11-30', '2022-01-01', '2023-06-01'], y: [1, 2, 3] },
+      // A date with no value doesn't stretch the lines: 2024 gets none.
+      { x: ['2022-03-01', '2024-02-01'], y: [4, null] },
+    ];
+    const shapes = yearLines(traces, 2, '#123456');
+    assert.deepEqual(shapes.map((shape) => [shape.x0, shape.x1, shape.yref]), [
+      ['2022-01-01', '2022-01-01', 'y domain'], ['2022-01-01', '2022-01-01', 'y2 domain'],
+      ['2023-01-01', '2023-01-01', 'y domain'], ['2023-01-01', '2023-01-01', 'y2 domain'],
+    ]);
+    assert.ok(shapes.every((shape) => shape.y0 === 0 && shape.y1 === 1 && shape.layer === 'above' && shape.line.color === '#123456'));
+    // No line at the very first date, even on a January 1, nor for a single year or no data.
+    assert.deepEqual(yearLines([{ x: ['2022-01-01', '2022-12-31'], y: [1, 1] }], 1, '#000'), []);
+    assert.deepEqual(yearLines([{ x: [], y: [] }], 1, '#000'), []);
+  });
+
+  it('marks the quarters with faint minor grid lines, anchored on January', () => {
+    setUp();
+    assert.deepEqual(drawn.layout.xaxis.minor, {
+      dtick: 'M3', tick0: '2020-01-01', showgrid: true, gridcolor: drawn.layout.xaxis.gridcolor, griddash: 'dot', ticklen: 0,
+    });
+    // The test data stays inside January 2025, so no year line is drawn.
+    assert.deepEqual(drawn.layout.shapes, []);
   });
 });
 
@@ -175,7 +215,7 @@ describe('One item: Burglary alone', () => {
     ]);
     assert.deepEqual(traces.map((trace) => hoverRow(trace, 0)), [hover('Los Angeles · Burglary', traces[0]), hover('San Diego · Burglary', traces[1])]);
     assert.deepEqual(traces.map((trace) => sum(trace.y)), [burglaryTotal('LA'), burglaryTotal('SD')]);
-    assert.deepEqual(layout.annotations.map((label) => label.text), ['<b>Los Angeles</b>', '<b>San Diego</b>']);
+    assert.deepEqual(labels(layout), ['<b>Los Angeles</b>', '<b>San Diego</b>']);
   });
 
   it('Per crime: one Burglary panel keeps its heading, with a city-colored line per city and city end labels', () => {
@@ -249,7 +289,7 @@ describe('Seven items', () => {
       assert.equal(restored.traces.length, 10);
       assert.ok(restored.traces.every((trace) => trace.line.width === 2));
       assert.deepEqual([...new Set(restored.traces.map((trace) => trace.yaxis))], RESTORED[plotType].axes);
-      assert.deepEqual(restored.layout.annotations.map((label) => label.text), RESTORED[plotType].headings);
+      assert.deepEqual(labels(restored.layout), RESTORED[plotType].headings);
     });
   }
 
@@ -528,7 +568,7 @@ describe('Rolling average drawn over the counts', () => {
     assert.equal(hoverRow(laViolentCounts, 6), `Los Angeles · Violent: ${value} (7-day ${value.toFixed(1)})`);
     assert.ok(traces.slice(10).every((trace) => trace.hoverinfo === 'skip' && trace.showlegend === false));
     assert.match(note(), /The 7-day average for each day is the mean of that day and the 6 days before it\. The faint thin lines are the daily counts\./);
-    assert.equal(drawn.layout.yaxis.title.text.replaceAll('<br>', ' '), 'Offenses per day, with 7-day average');
+    assert.equal(yTitle(drawn.layout), 'Offenses per day, with 7-day average');
   });
 
   it('Both: the 28-day line is the wider average, and hover lists each average that has a value', () => {
@@ -559,7 +599,7 @@ describe('Rolling average drawn over the counts', () => {
     assert.equal(hoverRow(laViolent, 6), `Los Angeles · Violent: 7-day ${value.toFixed(1)}`);
     assert.ok(traces.every((trace) => trace.opacity === undefined));
     assert.match(note(), /Daily counts are hidden\. Hover a day to read its averages\./);
-    assert.equal(drawn.layout.yaxis.title.text.replaceAll('<br>', ' '), 'Offenses per day, 7- and 28-day averages');
+    assert.equal(yTitle(drawn.layout), 'Offenses per day, 7- and 28-day averages');
   });
 
   it('Emphasized: full-strength counts over faint thin averages', () => {

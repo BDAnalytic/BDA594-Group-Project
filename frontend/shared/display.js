@@ -93,7 +93,7 @@ const PLOT_CONFIG = { responsive: true, displayModeBar: false };
  */
 // Chart text sizes, in px: tick labels, legends, headings and labels on the marks; and axis titles.
 export const CHART_FONT_SIZE = 14;
-const AXIS_TITLE_SIZE = 16;
+export const AXIS_TITLE_SIZE = 16;
 
 // The space, in px, between a plot and every label that stands outside it: its legend, its axis
 // titles, panel headings and the color bar. Tick labels sit closer, since they belong to their axis.

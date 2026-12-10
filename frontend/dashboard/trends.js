@@ -3,7 +3,7 @@
 
 import { PER_RESIDENTS, addDays, datesBetween, populationFor } from '../shared/data.js';
 import {
-  CHART_FONT_SIZE, HEADING_HEIGHT, LABEL_GAP, baseLayout, drawChart, formatDate, formatMonth, headingAbove, itemLineColor, joinNames, legendAbove,
+  AXIS_TITLE_SIZE, CHART_FONT_SIZE, HEADING_HEIGHT, LABEL_GAP, baseLayout, drawChart, formatDate, formatMonth, headingAbove, itemLineColor, joinNames, legendAbove,
   themeColors,
 } from '../shared/display.js';
 import { describeCrimes, filters, selectionItems } from './filters.js';
@@ -28,6 +28,16 @@ const LEGEND_ROW_HEIGHT = 24;
 // The share of the plot's height the range slider under the x axis takes.
 const SLIDER_THICKNESS = 0.08;
 const TITLE_LINE_CHARS = 34;
+// Stacked panels share one y-axis title, set down the left of the whole stack: about this many px
+// per character of the title font, and px per line of it.
+const TITLE_CHAR_PX = 8.5;
+const TITLE_LINE_PX = 20;
+// Room for the tick labels beside each panel and the gap past them, left of the shared title.
+const TICK_LABEL_SPACE = 50;
+// Names the shared title among the chart's annotations.
+export const SHARED_Y_TITLE = 'shared y title';
+// Each January 1 is a stronger line through every panel; quarters get a faint dotted one between.
+const YEAR_LINE = { width: 1.5, opacity: 0.45 };
 const NARROW = window.matchMedia('(max-width: 800px)');
 
 /** The averaging windows, in days, each Rolling average pill draws. */
@@ -259,8 +269,11 @@ function averagesName(windows) {
   return windows.length === 1 ? `${windows[0]}-day average` : `${windows[0]}- and ${windows[1]}-day averages`;
 }
 
-/** The y-axis title as lines: what is measured, per what period, and for rates the population used. */
-function yAxisTitleLines(options) {
+/**
+ * The y-axis title as lines of at most maxChars: what is measured, per what period, and for rates
+ * the population used.
+ */
+function yAxisTitleLines(options, maxChars) {
   const unit = filters.measure === 'rate' ? 'Offenses per 100,000 residents' : 'Offenses';
   let period = `per ${options.granularity}`;
   if (options.windows.length) {
@@ -271,7 +284,28 @@ function yAxisTitleLines(options) {
   const longest = longestWindow(options);
   if (options.indexed) parts.unshift(`Index, first ${longest ? `${longest}-day average` : options.granularity} shown = 100:`);
   if (filters.measure === 'rate') parts.push('(Census population of each year; 2026 uses 2025)');
-  return wrapWords(parts.join(' '), TITLE_LINE_CHARS);
+  return wrapWords(parts.join(' '), maxChars);
+}
+
+/**
+ * A line through every panel at each January 1 after the first plotted date, so a year's start and
+ * end stand out from the other grid lines. Drawn over the lines, faintly, so dense daily counts
+ * can't hide it.
+ */
+export function yearLines(traces, panelCount, color) {
+  const dates = traces.flatMap((trace) => trace.x.filter((_, i) => trace.y[i] !== null)).sort();
+  if (!dates.length) return [];
+  const shapes = [];
+  for (let year = Number(dates[0].slice(0, 4)) + 1; year <= Number(dates.at(-1).slice(0, 4)); year += 1) {
+    for (let panel = 0; panel < panelCount; panel += 1) {
+      shapes.push({
+        type: 'line', layer: 'above', xref: 'x', yref: panel ? `y${panel + 1} domain` : 'y domain',
+        x0: `${year}-01-01`, x1: `${year}-01-01`, y0: 0, y1: 1,
+        line: { color, width: YEAR_LINE.width }, opacity: YEAR_LINE.opacity,
+      });
+    }
+  }
+  return shapes;
 }
 
 /** Decimal places shown for a count or an average. */
@@ -524,8 +558,6 @@ export function renderTrends(data) {
   const showEndLabels = singlePanel && layout.cityOnly && !NARROW.matches && hasData;
 
   const height = singlePanel ? 480 : 120 + 190 * panels.length;
-  const titleLines = yAxisTitleLines(options);
-  const yTitle = titleLines.join('<br>');
   // The hover card names every line, so the legend is only needed where end labels can't be shown.
   const showLegend = layout.cityOnly && singlePanel && !showEndLabels;
   // Every panel of several has a heading; a lone city or crime panel keeps one, the combined plot none.
@@ -533,10 +565,15 @@ export function renderTrends(data) {
   // Above the plot: a heading LABEL_GAP off it, then a legend LABEL_GAP above that.
   const headingSpace = hasHeading ? LABEL_GAP + HEADING_HEIGHT : 0;
   const legendSpace = showLegend ? LABEL_GAP + LEGEND_ROW_HEIGHT : 0;
-  // Each title line needs about 16 px beside the tick labels.
-  const margin = { t: Math.max(24, headingSpace + legendSpace + 8), r: showEndLabels ? 110 : 16, b: 40, l: 56 + 16 * titleLines.length };
+  const margin = { t: Math.max(24, headingSpace + legendSpace + 8), r: showEndLabels ? 110 : 16, b: 40 };
   // The plot's height in px, less the range slider under it.
   const plotHeight = (height - margin.t - margin.b) * (1 - SLIDER_THICKNESS);
+  // A lone plot's title sits beside it. Stacked panels share one, set down the whole stack's height:
+  // a title per panel would be taller than its panel and run into the ones beside it.
+  const titleLines = yAxisTitleLines(options, singlePanel ? TITLE_LINE_CHARS : Math.floor((plotHeight * 0.9) / TITLE_CHAR_PX));
+  const yTitle = titleLines.join('<br>');
+  // Each title line needs about 16 px beside the tick labels; the shared title's lines are set in the margin.
+  margin.l = singlePanel ? 56 + 16 * titleLines.length : TICK_LABEL_SPACE + LABEL_GAP + TITLE_LINE_PX * titleLines.length;
   const axisStyle = { gridcolor: theme.grid, zeroline: false, tickformat: ',', rangemode: options.indexed ? 'normal' : 'tozero' };
   const plotLayout = {
     ...baseLayout(),
@@ -557,9 +594,12 @@ export function renderTrends(data) {
       spikedash: 'solid',
       spikecolor: theme.grid,
       ticklabelstandoff: 6,
+      // Faint dotted lines at each quarter, to read the seasons against the year lines.
+      minor: { dtick: 'M3', tick0: '2020-01-01', showgrid: true, gridcolor: theme.grid, griddash: 'dot', ticklen: 0 },
       rangeslider: { visible: hasData, thickness: 0.08, bgcolor: 'rgba(0,0,0,0)', bordercolor: theme.grid },
     },
     annotations: [],
+    shapes: yearLines(traces, panels.length, theme.text),
   };
   if (showEndLabels) {
     // End labels would otherwise stretch the autorange past the last date.
@@ -593,9 +633,13 @@ export function renderTrends(data) {
       plotLayout[i === 0 ? 'yaxis' : `yaxis${i + 1}`] = {
         ...axisStyle,
         domain: [Math.max(0, top - panelHeight), top],
-        title: { text: yTitle },
       };
       plotLayout.annotations.push(heading(title, top));
+    });
+    plotLayout.annotations.push({
+      name: SHARED_Y_TITLE, text: yTitle, textangle: -90, showarrow: false,
+      xref: 'paper', yref: 'paper', x: 0, y: 0.5, xanchor: 'left', yanchor: 'middle', xshift: -margin.l,
+      font: { size: AXIS_TITLE_SIZE, color: theme.text },
     });
   }
 

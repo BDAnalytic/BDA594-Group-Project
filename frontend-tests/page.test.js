@@ -127,7 +127,8 @@ describe('the page with all of Violent plus Burglary picked', () => {
       assert.equal(violent.line.color, '#c98500');
       assert.equal(burglary.line.color, '#d55181');
     }
-    assert.deepEqual(layout.annotations.map((label) => label.text), codes.map((code) => `<b>${CITY_NAMES[code]}</b>`));
+    // The panel headings, then the y title the stacked panels share.
+    assert.deepEqual(layout.annotations.map((label) => label.text), [...codes.map((code) => `<b>${CITY_NAMES[code]}</b>`), 'Offenses per day']);
     assert.match(note('trendNote'), /^Crimes shown: Violent \+ Burglary\./);
   });
 
