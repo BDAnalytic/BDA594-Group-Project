@@ -59,6 +59,10 @@ function makeData() {
   };
 }
 
+// The hover card's text for a grid cell: `trace` is the city's panel, [row, column] the cell.
+const cellCard = (trace, row, column) => cardText(document.getElementById('compareWeekdays')
+  .hoverCardDescribe([{ curveNumber: trace, pointIndex: [row, column] }]));
+
 // compare.js imports filters.js by its plain path, so both load once against one page and share
 // one `filters` object; each test starts by pressing All.
 const { document } = loadPage();
@@ -85,6 +89,7 @@ let mixWidth = 800;
 Object.defineProperty(document.getElementById('compareMix'), 'clientWidth', { get: () => mixWidth });
 const data = makeData();
 const display = await import(pathToFileURL(join(FRONTEND, 'shared/display.js')).href);
+const { cardText } = await import(pathToFileURL(join(FRONTEND, 'shared/hover-card.js')).href);
 const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
 const { renderCompare, setUpCompare, weekdayIndexes } = await import(pathToFileURL(join(FRONTEND, 'dashboard/compare.js')).href);
 setUpFilterBar(data, () => {});
@@ -383,9 +388,10 @@ describe('Day of week grid', () => {
     assert.deepEqual(la.z[3], Array(7).fill(100));
     assert.deepEqual(sd.z[0], Array(7).fill(100));
     assert.deepEqual(sd.customdata[3], Array(7).fill(1));
-    assert.equal(la.hovertemplate, '%{text}<extra></extra>');
-    assert.equal(la.text[0][0], 'Los Angeles · Violent, Monday: 9.0 offenses per day, 233% of its average day');
-    assert.equal(la.text[0][1], 'Los Angeles · Violent, Tuesday: 3.0 offenses per day, 78% of its average day');
+    assert.equal(cellCard(0, 0, 0),
+      'Los Angeles · Violent · Monday · 233% of its average day · 9.0 offenses per day');
+    assert.equal(cellCard(0, 0, 1),
+      'Los Angeles · Violent · Tuesday · 78% of its average day · 3.0 offenses per day');
     assert.match(note('compareWeekdaysNote'), /percentage of its average day/);
     data.dailyCounts.pop();
     clickPill(document, 'compareWeekdayShow', 'Bars');
@@ -405,12 +411,14 @@ describe('Day of week grid', () => {
     // Wednesday is the only weekday in range: Violent has an index there, Other has a zero average and none.
     assert.equal(la.z[0][2], 100);
     assert.equal(la.z[other][2], null);
-    assert.equal(la.text[other][2],
-      'Los Angeles · Other, Wednesday: 0.0 offenses per day. No index: this crime has no offenses in the date range, so its average day is 0.');
+    assert.equal(cellCard(0, other, 2),
+      'Los Angeles · Other · Wednesday · 0.0 offenses per day. No index: this crime has no offenses in the date range, so its average day is 0.');
     // The other six weekdays never fall in the range, for every row.
     assert.equal(la.z[0][0], null);
-    assert.equal(la.text[0][0], 'Los Angeles · Violent, Monday: no Mondays in the date range');
-    assert.equal(la.text[other][6], 'Los Angeles · Other, Sunday: no Sundays in the date range');
+    assert.equal(cellCard(0, 0, 0),
+      'Los Angeles · Violent · Monday · No Mondays in the date range.');
+    assert.equal(cellCard(0, other, 6),
+      'Los Angeles · Other · Sunday · No Sundays in the date range.');
 
     data.dailyCounts = allRows;
     clickPill(document, 'rangePills', 'All data');
@@ -427,10 +435,12 @@ describe('Day of week grid', () => {
     clickPill(document, 'compareWeekdayShow', 'Grid');
     const [la, sd] = drawn.compareWeekdays;
     assert.equal(la.z[0][0], null);
-    assert.equal(la.text[0][0],
-      'Los Angeles · Violent, Monday: no data. The date range\'s Mondays fall outside the Los Angeles data, which runs Jan 6, 2025 – Jan 10, 2025.');
-    assert.equal(la.text[0][1], 'Los Angeles · Violent, Tuesday: no Tuesdays in the date range');
-    assert.equal(sd.text[0][0], 'San Diego · Violent, Monday: 3.0 offenses per day, 100% of its average day');
+    assert.equal(cellCard(0, 0, 0),
+      'Los Angeles · Violent · Monday · No data. The date range\'s Mondays fall outside the Los Angeles data, which runs Jan 6, 2025 – Jan 10, 2025.');
+    assert.equal(cellCard(0, 0, 1),
+      'Los Angeles · Violent · Tuesday · No Tuesdays in the date range.');
+    assert.equal(cellCard(1, 0, 0),
+      'San Diego · Violent · Monday · 100% of its average day · 3.0 offenses per day');
 
     CITIES.LA.last_date = lastDate;
     clickPill(document, 'rangePills', 'All data');
@@ -457,8 +467,8 @@ describe('Day of week grid', () => {
       assert.ok(Math.abs((index - cmin) / (cmax - cmin) - 0.5) < 1e-9);
     }
     // In rate mode the hover names the rate's unit: one Burglary a day is 100,000 / 1,386,932, about 0.07.
-    assert.equal(drawn.compareWeekdays[1].text[0][2],
-      'San Diego · Burglary, Wednesday: 0.07 offenses per 100,000 residents per day, 100% of its average day');
+    assert.equal(cellCard(1, 0, 2),
+      'San Diego · Burglary · Wednesday · 100% of its average day · 0.07 offenses per 100,000 residents per day');
 
     data.populations = populations;
     clickPill(document, 'measurePills', 'Offense count');
@@ -480,8 +490,10 @@ describe('Day of week grid', () => {
     clickPill(document, 'compareWeekdayShow', 'Grid');
     const [, sd] = drawn.compareWeekdays;
     // Wednesday: 0.001 of an average day of 0.002 / 3, so 150%. Thursday: none at all, so 0.00 and 0%.
-    assert.equal(sd.text[0][2], 'San Diego · Burglary, Wednesday: <0.01 offenses per 100,000 residents per day, 150% of its average day');
-    assert.equal(sd.text[0][3], 'San Diego · Burglary, Thursday: 0.00 offenses per 100,000 residents per day, 0% of its average day');
+    assert.equal(cellCard(1, 0, 2),
+      'San Diego · Burglary · Wednesday · 150% of its average day · <0.01 offenses per 100,000 residents per day');
+    assert.equal(cellCard(1, 0, 3),
+      'San Diego · Burglary · Thursday · 0% of its average day · 0.00 offenses per 100,000 residents per day');
 
     data.populations = populations;
     data.dailyCounts = allRows;
@@ -600,5 +612,40 @@ describe('Day of week grid', () => {
     render();
     assert.deepEqual(drawn.compareWeekdays.map((trace) => trace.type), ['bar', 'bar', 'bar']);
     assert.deepEqual(pillsIn(document, 'compareWeekdayShow').map((pill) => pill.getAttribute('aria-pressed')), ['true', 'false']);
+  });
+});
+
+describe('Compare hover cards', () => {
+  const card = (id, curveNumber, pointIndex) => document.getElementById(id).hoverCardDescribe([{ curveNumber, pointIndex }]);
+
+  it('heads a category bar with its city in the bar\'s color and warns where LA undercounts', () => {
+    const { drawn } = setUp();
+    const categories = drawn.compareCategories[0].y;
+    const drugs = categories.indexOf('Drugs');
+    const la = card('compareCategories', 0, drugs);
+    assert.deepEqual([la.title, la.subtitle, la.value, la.unit], ['Los Angeles', 'Drugs', '14', 'offenses']);
+    assert.equal(la.color, drawn.compareCategories[0].marker.color[drugs]);
+    assert.equal(la.note, 'Unreliable: LA counts only offenses with a victim');
+    assert.equal(card('compareCategories', 1, drugs).note, null);
+    assert.equal(card('compareCategories', 0, categories.indexOf('Robbery')).note, null);
+  });
+
+  it('gives a Crime mix segment its share and its count, headed by the segment', () => {
+    const { drawn } = setUp();
+    const first = drawn.compareMix[0];
+    const sd = card('compareMix', 0, 1);
+    assert.equal(sd.title, first.name);
+    assert.equal(sd.subtitle, 'San Diego');
+    assert.match(sd.value, /^\d+\.\d%$/);
+    assert.equal(sd.unit, 'of the city\'s offenses');
+    assert.deepEqual(sd.sections[0].rows.map((row) => row.label), ['Offenses']);
+  });
+
+  it('reads a weekday bar and an hour point as the city\'s average a day', () => {
+    setUp();
+    const monday = card('compareWeekdays', 1, 0);
+    assert.deepEqual([monday.title, monday.subtitle, monday.unit], ['San Diego', 'Monday', 'offenses a day']);
+    const hour = card('compareHours', 0, 13);
+    assert.deepEqual([hour.title, hour.subtitle, hour.unit], ['Los Angeles', '1 pm', 'offenses a day']);
   });
 });

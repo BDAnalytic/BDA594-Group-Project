@@ -205,11 +205,11 @@ describe('the home page on the checked-in data', () => {
     const darkColor = lineColor();
     const toggle = document.getElementById('themeToggle');
     assert.equal(document.documentElement.dataset.theme, 'dark');
-    assert.equal(toggle.title, 'Switch to light mode');
+    assert.equal(toggle.dataset.tip, 'Switch to light mode');
     toggle.click();
     assert.equal(document.documentElement.dataset.theme, 'light');
     assert.equal(text('themeToggleText'), 'Dark mode');
-    assert.equal(toggle.title, 'Switch to dark mode');
+    assert.equal(toggle.dataset.tip, 'Switch to dark mode');
     assert.notEqual(lineColor(), darkColor);
   });
 

@@ -88,6 +88,10 @@ describe('the Recommendations page', () => {
       assert.equal(marker.querySelector('.event-label').textContent, event.label);
       assert.equal(marker.querySelector('.event-date').textContent, event.date);
       assert.ok(marker.classList.contains(`who-${event.city}`));
+      // The story opens in a hover card headed by the date and who it concerns.
+      const pop = marker.querySelector('.event-pop.hover-card');
+      assert.equal(pop.querySelector('.hover-card-title').textContent, event.date);
+      assert.equal(pop.querySelector('.hover-card-subtitle').textContent, text.timeline.who?.[event.city] ?? event.city);
     });
     assert.equal(markers[0].dataset.side, 'above');
     assert.equal(markers[1].dataset.side, 'below', 'the next badge starts on the other side');

@@ -269,3 +269,24 @@ describe('Statistics tab', () => {
     });
   });
 });
+
+describe('hover cards', () => {
+  const city = { name: 'San Diego', color: '#eb6834', dates: ['2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04', '2025-01-05'], values: [1, 2, 3, 4, 40] };
+
+  it('heads a box with the median day and lists the quartiles and extremes', () => {
+    const card = stats.boxCard(city, { curveNumber: 0, hoverOnBox: true }, 'daily offenses');
+    assert.deepEqual([card.title, card.subtitle, card.value, card.unit], ['San Diego', '5 days', '3.0', 'daily offenses, median day']);
+    assert.deepEqual(card.sections[0].rows.map((row) => [row.label, row.value]),
+      [['Lowest day', '1.0'], ['Lower quartile', '2.0'], ['Upper quartile', '4.0'], ['Highest day', '40.0']]);
+  });
+
+  it('gives an outlier point its own day', () => {
+    const card = stats.boxCard(city, { curveNumber: 0, pointIndex: 4 }, 'daily offenses');
+    assert.deepEqual([card.subtitle, card.value, card.note], ['Jan 5, 2025', '40.0', 'An outlier day']);
+  });
+
+  it('reads a Lorenz point as the share of offenses on the lowest-crime days', () => {
+    const card = stats.lorenzCard(city, 60, 12.5, 0.61);
+    assert.deepEqual([card.subtitle, card.value, card.sections[0].rows[0].value], ['Gini 0.61', '12.5%', '60.0%']);
+  });
+});

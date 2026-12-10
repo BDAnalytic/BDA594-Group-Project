@@ -38,6 +38,15 @@ function latestDraws() {
 }
 
 const charts = () => [...document.querySelectorAll('#correlationCharts .chart')];
+
+/** The total of the Offenses rows in the hover cards of every point a draw plotted. */
+function offensesIn({ element, traces }) {
+  return traces[0].x.reduce((total, _, pointIndex) => {
+    const card = element.hoverCardDescribe([{ curveNumber: 0, pointIndex }]);
+    const row = card.sections[0].rows.find((entry) => entry.label === 'Offenses');
+    return total + Number(row.value.replaceAll(',', ''));
+  }, 0);
+}
 const resetButtons = () => [...document.querySelectorAll('#correlationCharts .correlation-reset')];
 // jsdom has no layout, so "shown" means the stylesheet does not hide it.
 const resetButton = (index) => {
@@ -200,8 +209,8 @@ describe('the Correlation tab', () => {
 
   it('plots SD and SF offenses, not zeros', () => {
     const [, sd, sf] = latestDraws();
-    for (const { traces } of [sd, sf]) {
-      const offenses = traces[0].customdata.reduce((total, [count]) => total + count, 0);
+    for (const draw of [sd, sf]) {
+      const offenses = offensesIn(draw);
       assert.ok(offenses > 10000, `offenses ${offenses}`);
     }
   });
@@ -213,7 +222,7 @@ describe('the Correlation tab', () => {
     const burglary = headings().map(rhoOf);
     assert.notDeepEqual(burglary, allCrime);
     const [, sd] = latestDraws();
-    const offenses = sd.traces[0].customdata.reduce((total, [count]) => total + count, 0);
+    const offenses = offensesIn(sd);
     assert.ok(offenses > 0 && offenses < 20000, `SD Burglary offenses ${offenses}`);
   });
 

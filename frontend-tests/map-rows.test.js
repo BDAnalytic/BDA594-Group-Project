@@ -120,7 +120,7 @@ function showCities(cities) {
 /**
  * Checks the shown per-crime rows against `items` and `cities`: one row per item in that order,
  * titled for it, with a panel per city in combined-row order, only the toggled ones showing. Every
- * showing panel's tooltips count the row's item alone, the legend has the quantile ranges pooled
+ * showing panel's hover cards count the row's item alone, the legend has the quantile ranges pooled
  * over the row's showing panels, and each area's fill is the legend swatch of its count's class.
  */
 function assertRows(items, cities) {
@@ -147,7 +147,7 @@ function assertRows(items, cities) {
       for (const { feature, style, tooltip } of features) {
         const place = city === 'LA' ? feature.properties.area_name : feature.properties.ZIP_CODE;
         const count = expectedCount(city, places.indexOf(place) + 1, names);
-        assert.match(tooltip, new RegExp(`Offenses: ${count.toLocaleString('en-US')}<br>`), `${item} ${city} ${place}`);
+        assert.match(tooltip, new RegExp(`Offenses: ${count.toLocaleString('en-US')}( · |$)`), `${item} ${city} ${place}`);
         const classIndex = breaks.filter((bound) => count >= bound).length;
         assert.equal(style.fillColor, legend[classIndex][1], `${item} ${city} ${place} shade`);
       }

@@ -259,12 +259,17 @@ function eventMarker(event, index, theme) {
   badge.setAttribute('aria-expanded', 'false');
   badge.setAttribute('aria-controls', popId);
   badge.append(element('span', 'event-label', event.label), element('span', 'event-date', event.date));
-  const pop = element('div', 'event-pop');
+  // The story opens in a hover card (shared/hover-card.css): a header in the color of who it concerns.
+  const pop = element('div', 'event-pop hover-card');
   pop.id = popId;
   pop.style.width = `${POP_WIDTH}px`;
-  const sources = element('p', 'event-pop-sources');
+  const head = element('div', 'hover-card-head');
+  head.append(element('div', 'hover-card-title', event.date), element('div', 'hover-card-subtitle', text.timeline.who?.[event.city] ?? event.city));
+  const sources = element('p', 'event-pop-sources hover-card-note');
   sources.append(...citations(event.sources));
-  pop.append(element('p', 'event-pop-date', `${event.date} · ${text.timeline.who?.[event.city] ?? event.city}`), rich('p', event.text), sources);
+  const body = element('div', 'hover-card-body');
+  body.append(rich('p', event.text, 'hover-card-text'), sources);
+  pop.append(head, body);
   marker.append(element('div', 'event-tick'), badge, pop);
   badge.addEventListener('click', () => openEvent(marker));
   return marker;

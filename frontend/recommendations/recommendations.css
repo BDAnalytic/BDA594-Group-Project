@@ -288,19 +288,13 @@
   color: var(--text-soft);
 }
 
-/* The full story opens on a click, tap or Enter, and on hover where the device can hover. */
-.event-pop {
+/* The full story opens on a click, tap or Enter, and on hover where the device can hover. It is a
+   hover card (shared/hover-card.css) headed in the color of who it concerns. */
+.event-pop.hover-card {
+  --tip-color: var(--who);
   z-index: 10;
   display: none;
-  padding: 10px 12px;
-  border: 1px solid var(--who);
-  border-radius: 10px;
   font-size: var(--recommendations-timeline-popup-size);
-  line-height: var(--leading-note);
-  white-space: normal;
-  color: var(--text);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-popup);
 }
 
 .event.open .event-pop {
@@ -313,18 +307,8 @@
   }
 }
 
-.event-pop p {
-  margin: 0 0 6px;
-}
-
-.event-pop p:last-child {
-  margin-bottom: 0;
-}
-
-.event-pop-date {
-  font-family: var(--font-label);
-  font-size: var(--recommendations-timeline-popup-date-size);
-  color: var(--text-soft);
+.event-pop .hover-card-note {
+  font-style: normal;
 }
 
 .nibrs-legend {

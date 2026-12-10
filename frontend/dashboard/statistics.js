@@ -296,6 +296,45 @@ function renderKpiCards(data, dailyTotalsByCity) {
    Distribution Charts: Box Plot & Lorenz Concentration Curve
    --------------------------------------------------------------------- */
 
+/**
+ * The hover card for a city's box: its median day, then the quartiles and the extremes, from the
+ * same figures as the summary cards. An outlier point gets its own day instead.
+ * city: { name, color, dates, values }; point: Plotly's hover point.
+ */
+export function boxCard(city, point, unit) {
+  const head = { color: city.color, title: city.name };
+  const index = point.pointIndex ?? point.pointNumber;
+  if (!point.hoverOnBox && Number.isInteger(index) && index < city.values.length) {
+    return { ...head, subtitle: formatDate(city.dates[index]), value: formatStat(city.values[index]), unit, note: 'An outlier day' };
+  }
+  const stats = describe(city.values);
+  if (!stats.n) return null;
+  return {
+    ...head,
+    subtitle: `${formatNumber(stats.n)} days`,
+    value: formatStat(stats.median),
+    unit: `${unit}, median day`,
+    sections: [{ rows: [
+      { label: 'Lowest day', value: formatStat(stats.min) },
+      { label: 'Lower quartile', value: formatStat(stats.q1) },
+      { label: 'Upper quartile', value: formatStat(stats.q3) },
+      { label: 'Highest day', value: formatStat(stats.max) },
+    ] }],
+  };
+}
+
+/** The hover card for a point on a city's Lorenz curve: the lowest x% of days hold y% of offenses. */
+export function lorenzCard(city, x, y, gini) {
+  return {
+    color: city.color,
+    title: city.name,
+    subtitle: `Gini ${gini.toFixed(2)}`,
+    value: `${y.toFixed(1)}%`,
+    unit: 'of the offenses',
+    sections: [{ rows: [{ label: 'Lowest-crime days', value: `${x.toFixed(1)}%` }] }],
+  };
+}
+
 function renderCharts(data, dailyTotalsByCity) {
   const { statsBoxChart, statsLorenzChart } = getElements();
   if (!statsBoxChart || !statsLorenzChart) return;
@@ -303,6 +342,18 @@ function renderCharts(data, dailyTotalsByCity) {
   const theme = themeColors();
   const isDark = currentTheme() === 'dark';
   const unitLabel = filters.measure === 'rate' ? 'Offenses per 100,000 residents' : 'Daily offenses';
+
+  // Each city's days, dates alongside, for the hover cards.
+  const cities = filters.cities.map((cityCode) => {
+    const cityMap = dailyTotalsByCity[cityCode] || new Map();
+    return {
+      name: data.cities[cityCode]?.name || cityCode,
+      color: theme.cities[cityCode] || '#3b82f6',
+      dates: Array.from(cityMap.keys()),
+      values: Array.from(cityMap.values()),
+    };
+  });
+  const cardUnit = unitLabel.toLowerCase();
 
   // 1. Box-and-Whisker Plot of daily volumes
   const boxTraces = filters.cities.map((cityCode) => {
@@ -338,7 +389,7 @@ function renderCharts(data, dailyTotalsByCity) {
     showlegend: false,
   };
 
-  drawChart(statsBoxChart, boxTraces, boxLayout);
+  drawChart(statsBoxChart, boxTraces, boxLayout, {}, ([point]) => (point ? boxCard(cities[point.curveNumber], point, cardUnit) : null));
 
   // 2. Lorenz Inequality Curves
   const lorenzTraces = filters.cities.map((cityCode) => {
@@ -392,7 +443,14 @@ function renderCharts(data, dailyTotalsByCity) {
     },
   };
 
-  drawChart(statsLorenzChart, lorenzTraces, lorenzLayout);
+  const lorenzDescribe = ([point]) => {
+    const city = point ? cities[point.curveNumber] : null;
+    const trace = point ? lorenzTraces[point.curveNumber] : null;
+    if (!city || !trace) return null;
+    const index = point.pointIndex ?? point.pointNumber;
+    return lorenzCard(city, trace.x[index], trace.y[index], giniCoefficient(city.values));
+  };
+  drawChart(statsLorenzChart, lorenzTraces, lorenzLayout, {}, lorenzDescribe);
 }
 
 /* ---------------------------------------------------------------------

@@ -194,7 +194,7 @@ describe('the page with all of Violent plus Burglary picked', () => {
     assert.equal(document.getElementById('filterNote').hidden, true);
   });
 
-  it('shades every map panel and fills its tooltips, headed by the area name, from the picked categories', () => {
+  it('shades every map panel and fills its hover cards, headed by the area name, from the picked categories', () => {
     openTab('map');
     // Every shaded feature on every panel, as { label, count, fill }, with its count from the raw files.
     const shaded = [];
@@ -210,9 +210,9 @@ describe('the page with all of Violent plus Burglary picked', () => {
       for (const { feature, tooltip, style } of features) {
         const label = `${code} ZIP ${feature.properties.ZIP_CODE}`;
         const count = counts[feature.properties.ZIP_CODE] ?? 0;
-        assert.match(tooltip, new RegExp(`Offenses: ${format(count)}<br>`), label);
+        assert.match(tooltip, new RegExp(`Offenses: ${format(count)}( · |$)`), label);
         // The heading names the area: a neighborhood inside the city, the town elsewhere on its map.
-        assert.ok(tooltip.startsWith(`<b>ZIP ${feature.properties.ZIP_CODE}</b> · `), label);
+        assert.ok(tooltip.startsWith(`ZIP ${feature.properties.ZIP_CODE} · `), label);
         shaded.push({ label, count, fill: style.fillColor });
       }
     }
@@ -228,7 +228,7 @@ describe('the page with all of Violent plus Burglary picked', () => {
     for (const { feature, tooltip, style } of areas) {
       const label = `LA area ${feature.properties.area_name}`;
       const count = areaCounts[feature.properties.area_name] ?? 0;
-      assert.match(tooltip, new RegExp(`Offenses: ${format(count)}<br>`), label);
+      assert.match(tooltip, new RegExp(`Offenses: ${format(count)}( · |$)`), label);
       shaded.push({ label, count, fill: style.fillColor });
     }
 

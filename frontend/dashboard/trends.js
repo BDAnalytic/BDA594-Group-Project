@@ -53,7 +53,6 @@ let settings = null;
 // Kept while the button is hidden, so it comes back as it was left.
 let countsMode = 'dimmed';
 
-const HOVER_FORMATS = { day: '%a %b %-d, %Y', week: 'Week of %b %-d, %Y', month: '%B %Y' };
 
 function readOptions() {
   const granularity = granularityPills.value;
@@ -189,9 +188,9 @@ function plan(items, options) {
 }
 
 /**
- * One entry per line: { label, endLabel, series, zeroBaseline, color, dash, width, panel }. The
+ * One entry per line: { label, endLabel, item, series, zeroBaseline, color, dash, width, panel }. The
  * label names the city and the item, or Total for a summed line; the end label names the city
- * alone. A crime line's color is its item's in Per city and its city's otherwise, and on the
+ * alone, and item the crime. A crime line's color is its item's in Per city and its city's otherwise, and on the
  * combined plot its dash is the item's. A summed line is solid, thicker and in its city's color.
  */
 function trendLines(data, items, options, layout, theme) {
@@ -202,6 +201,7 @@ function trendLines(data, items, options, layout, theme) {
       lines.push({
         label: `${cityName} · Total`,
         endLabel: cityName,
+        item: 'Total',
         ...lineSeries(data, code, new Set(filters.categories), options),
         color: theme.cities[code],
         dash: 'solid',
@@ -217,6 +217,7 @@ function trendLines(data, items, options, layout, theme) {
       lines.push({
         label: `${cityName} · ${item.name}`,
         endLabel: cityName,
+        item: item.name,
         ...lineSeries(data, code, new Set(item.categories), options),
         color: layout.plotType === 'city' ? itemLineColor(data, item) : theme.cities[code],
         dash: layout.plotType === 'combined' ? DASHES[itemIndex] : 'solid',
@@ -278,18 +279,48 @@ function formatValue(value, digits) {
 }
 
 /**
- * A line's hover row for the point at index i, with its averages beside the count:
- * 'San Diego · Violent: 14 (7-day 11.3 · 28-day 10.9)', or the averages alone with counts hidden.
+ * A line's value in the hover card for the point at index i, with its averages beside the count:
+ * '14 (7-day 11.3 · 28-day 10.9)', or the averages alone with counts hidden. Null with nothing to show.
  */
-function hoverText(line, i, options) {
+function hoverValue(line, i, options) {
   const averages = options.windows
     .map((window) => [window, line.series.get(window)[i].value])
     .filter(([, value]) => value !== null)
     .map(([window, value]) => `${window}-day ${formatValue(value, valueDigits(window, options))}`);
-  if (!line.series.has('counts')) return `${line.label}: ${averages.join(' · ')}`;
+  if (!line.series.has('counts')) return averages.length ? averages.join(' · ') : null;
   const count = line.series.get('counts')[i].value;
+  if (count === null && !options.windows.length) return null;
   const countText = count === null ? '–' : formatValue(count, valueDigits('counts', options));
-  return averages.length ? `${line.label}: ${countText} (${averages.join(' · ')})` : `${line.label}: ${countText}`;
+  return averages.length ? `${countText} (${averages.join(' · ')})` : countText;
+}
+
+/**
+ * The hover card for the period at `date`: one row per line, each in its line's color. With several
+ * cities and several lines each, the rows sit under a heading per city; with one city, it heads the card.
+ * carriers: [{ line, dates }], the lines in drawing order with their dates.
+ */
+export function periodCard(carriers, date, options) {
+  const rows = carriers.map(({ line, dates }) => {
+    const i = dates.indexOf(date);
+    const value = i < 0 ? null : hoverValue(line, i, options);
+    return value === null ? null : { city: line.endLabel, item: line.item, label: line.label, value, color: line.color };
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  const cities = [...new Set(carriers.map(({ line }) => line.endLabel))];
+  const card = { title: periodLabel(date, options.granularity) };
+  const perCity = carriers.length > cities.length;
+  if (cities.length === 1) {
+    card.subtitle = cities[0];
+    card.sections = [{ rows: rows.map(({ item, value, color }) => ({ label: item, value, color })) }];
+  } else if (perCity) {
+    card.sections = cities.map((city) => ({
+      heading: city,
+      rows: rows.filter((row) => row.city === city).map(({ item, value, color }) => ({ label: item, value, color })),
+    }));
+  } else {
+    card.sections = [{ rows: rows.map(({ label, value, color }) => ({ label, value, color })) }];
+  }
+  return card;
 }
 
 /**
@@ -305,14 +336,13 @@ function lineMode(points, options) {
 /**
  * The Plotly traces, one per drawn part of each line. Faded parts come first, so Plotly draws
  * them beneath every full-strength line; within a line the wider parts go first. One part of each
- * line carries its hover row and legend entry, the counts when drawn and otherwise the shortest
- * average, and the others are skipped by hover, so the hover box keeps one row per line.
+ * line carries its hover and legend entry, the counts when drawn and otherwise the shortest
+ * average (marked `carries`), and the others are skipped by hover, so the card keeps one row per line.
  */
 function chartTraces(lines, options) {
   const styles = SERIES_STYLES[options.counts];
   const kinds = drawnKinds(options);
   const carrierKind = styles.counts ? 'counts' : Math.min(...options.windows);
-  const format = `,.${valueDigits('counts', options)}f`;
   const layered = [];
   for (const line of lines) {
     for (const kind of kinds) {
@@ -335,16 +365,15 @@ function chartTraces(lines, options) {
       if (!carrier) {
         trace.hoverinfo = 'skip';
         trace.showlegend = false;
-      } else if (options.windows.length) {
-        trace.customdata = points.map((_, i) => hoverText(line, i, options));
-        trace.hovertemplate = '%{customdata}<extra></extra>';
-      } else {
-        trace.hovertemplate = `${line.label}: %{y:${format}}<extra></extra>`;
       }
-      layered.push({ faded: style.faded, trace });
+      layered.push({ faded: style.faded, trace, carries: carrier ? line : null });
     }
   }
-  return [...layered.filter((entry) => entry.faded), ...layered.filter((entry) => !entry.faded)].map((entry) => entry.trace);
+  const ordered = [...layered.filter((entry) => entry.faded), ...layered.filter((entry) => !entry.faded)];
+  const traces = ordered.map((entry) => entry.trace);
+  // The lines whose traces hover, in line order, for the hover card.
+  traces.carriers = layered.filter((entry) => entry.carries).map((entry) => ({ line: entry.carries, dates: entry.trace.x }));
+  return traces;
 }
 
 /**
@@ -497,16 +526,21 @@ export function renderTrends(data) {
     ...baseLayout(),
     height,
     margin,
+    // Hovering anywhere over a period picks every line at it; the hover card lists them all.
     hovermode: 'x unified',
-    // Plotly fills the unified box from the transparent paper, so lines would show through it.
-    hoverlabel: { bgcolor: theme.hoverBox.fill, bordercolor: theme.hoverBox.border },
-    // The hover box names every line, so the legend is only needed where end labels can't be shown.
+    // The hover card names every line, so the legend is only needed where end labels can't be shown.
     showlegend: layout.cityOnly && singlePanel && !showEndLabels,
     legend: { orientation: 'h', x: 0, y: 1.1 },
     xaxis: {
       type: 'date',
       gridcolor: theme.grid,
-      hoverformat: HOVER_FORMATS[options.granularity],
+      // A guide line through the hovered period, which Plotly draws only with its own hover box.
+      showspikes: true,
+      spikemode: 'across',
+      spikesnap: 'hovered data',
+      spikethickness: 1,
+      spikedash: 'solid',
+      spikecolor: theme.grid,
       ticklabelstandoff: 6,
       rangeslider: { visible: hasData, thickness: 0.08, bgcolor: 'rgba(0,0,0,0)', bordercolor: theme.grid },
     },
@@ -559,7 +593,11 @@ export function renderTrends(data) {
     }];
   }
 
-  drawChart(elements.trendChart, traces, plotLayout);
+  const describe = ([point]) => {
+    const date = point ? traces[point.curveNumber]?.x[point.pointIndex ?? point.pointNumber] : null;
+    return date ? periodCard(traces.carriers, date, options) : null;
+  };
+  drawChart(elements.trendChart, traces, plotLayout, {}, describe);
   elements.trendNote.textContent = notes(data, lines, options, layout);
   settings?.update();
 }

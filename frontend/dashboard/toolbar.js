@@ -60,7 +60,7 @@ export function setUpToolbar({ dock, bar, panel, tools, onReset }) {
   const reset = resetButton('Reset filters', onReset);
   reset.element.classList.add('filter-reset-all');
   const follow = textButton('filter-follow', 'Follow scrolling');
-  follow.title = 'Let the filters open and close as the page scrolls';
+  follow.dataset.tip = 'Let the filters open and close as the page scrolls';
   const toggle = textButton('filter-toggle', '');
   toggle.setAttribute('aria-controls', panel.id);
   tools.replaceChildren(badge.element, reset.element, follow, toggle);

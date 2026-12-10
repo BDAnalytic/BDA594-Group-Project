@@ -30,7 +30,7 @@ export function modifiedBadge(what = 'settings') {
       element.hidden = count <= 0;
       number.textContent = String(count);
       label.textContent = count === 1 ? `1 ${singular} changed from the default` : `${count} ${what} changed from the defaults`;
-      element.title = label.textContent;
+      element.dataset.tip = label.textContent;
     },
   };
 }

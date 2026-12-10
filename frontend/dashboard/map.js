@@ -6,9 +6,10 @@ import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 
 import { PER_RESIDENTS } from '../shared/data.js';
 import {
-  NO_DATA_COLOR, SEQUENTIAL_RAMP as SEQUENTIAL, THEMES, currentTheme, escapeHtml, formatMonth, formatNumber, formatRate,
+  NO_DATA_COLOR, SEQUENTIAL_RAMP as SEQUENTIAL, THEMES, currentTheme, formatMonth, formatNumber, formatRate,
   mapRowRamp, themeColors,
 } from '../shared/display.js';
+import { cardHtml, cardText, hideCard, holdCardsWithin, moveCard, showCard } from '../shared/hover-card.js';
 import { besideHeading, downloadButton } from '../shared/figure-export.js';
 import { categoryMatches, filters, selectionItems } from './filters.js';
 
@@ -113,9 +114,9 @@ export function legendHtml({ breaks, values, measure, ramp = SEQUENTIAL }) {
   return `<strong>${title}</strong>${items.join('')}`;
 }
 
-/** Tooltip lines for census values; missing values show as n/a. */
-function censusLines(populationLabel, { population, income, homeValue, povertyRate }) {
-  const show = (label, value, format) => `${label}: ${value == null ? 'n/a' : format(value)}`;
+/** Hover card rows for census values; missing values show as n/a. */
+function censusRows(populationLabel, { population, income, homeValue, povertyRate }) {
+  const show = (label, value, format) => ({ label, value: value == null ? 'n/a' : format(value) });
   const dollars = (value) => `$${formatNumber(value)}`;
   return [
     show(populationLabel, population, formatNumber),
@@ -125,36 +126,53 @@ function censusLines(populationLabel, { population, income, homeValue, povertyRa
   ];
 }
 
-function zipTooltip(zip, placeName, count, socio) {
-  const lines = [`<b>ZIP ${escapeHtml(zip)}</b>${placeName ? ` · ${escapeHtml(placeName)}` : ''}`, `Offenses: ${formatNumber(count)}`];
-  const rate = perHundredThousand(count, socio?.Total_Population);
-  if (rate !== null) lines.push(`Per 100,000 residents: ${formatRate(rate)}`);
-  if (!socio) return [...lines, 'No socioeconomic data'].join('<br>');
-  lines.push(...censusLines(`Population (${socio.Year})`, {
-    population: socio.Total_Population,
-    income: socio.Median_Household_Income,
-    homeValue: socio.Median_Home_Value,
-    povertyRate: socio.Poverty_Rate,
-  }));
-  return lines.join('<br>');
+/**
+ * The top of an area's hover card: its offenses as the selected measure, then both measures as rows.
+ * head: { color, title, subtitle }.
+ */
+function crimeCard(head, count, population) {
+  const rate = perHundredThousand(count, population);
+  const rows = [{ label: 'Offenses', value: formatNumber(count) }];
+  if (rate !== null) rows.push({ label: 'Per 100,000 residents', value: formatRate(rate) });
+  const headline = filters.measure === 'rate'
+    ? { value: rate === null ? 'n/a' : formatRate(rate), unit: 'offenses per 100,000 residents' }
+    : { value: formatNumber(count), unit: 'offenses' };
+  return { ...head, ...headline, sections: [{ rows }] };
+}
+
+function zipCard(color, zip, placeName, count, socio) {
+  const card = crimeCard({ color, title: `ZIP ${zip}`, subtitle: placeName || null }, count, socio?.Total_Population);
+  if (!socio) return { ...card, note: 'No socioeconomic data' };
+  card.sections.push({
+    heading: 'Census',
+    rows: censusRows(`Population (${socio.Year})`, {
+      population: socio.Total_Population,
+      income: socio.Median_Household_Income,
+      homeValue: socio.Median_Home_Value,
+      povertyRate: socio.Poverty_Rate,
+    }),
+  });
+  return card;
 }
 
 /** properties: an LAPD division's properties; estimate: its row of lapd_area_socioeconomic.json, if any. */
-function areaTooltip(properties, count, estimate) {
-  const lines = [`<b>${escapeHtml(properties.area_full_name)}</b> · ${escapeHtml(properties.bureau)} Bureau`, `Offenses: ${formatNumber(count)}`];
-  const rate = perHundredThousand(count, estimate?.population);
-  if (rate !== null) lines.push(`Per 100,000 residents: ${formatRate(rate)}`);
-  if (!estimate) return [...lines, 'No census estimates'].join('<br>');
-  lines.push(`<i>Estimated from ZIPs (${estimate.year}):</i>`, ...censusLines('Population', {
-    population: estimate.population,
-    income: estimate.median_household_income,
-    homeValue: estimate.median_home_value,
-    povertyRate: estimate.poverty_rate,
-  }));
-  return lines.join('<br>');
+function areaCard(color, properties, count, estimate) {
+  const head = { color, title: properties.area_full_name, subtitle: `${properties.bureau} Bureau` };
+  const card = crimeCard(head, count, estimate?.population);
+  if (!estimate) return { ...card, note: 'No census estimates' };
+  card.sections.push({
+    heading: `Estimated from ZIPs (${estimate.year})`,
+    rows: censusRows('Population', {
+      population: estimate.population,
+      income: estimate.median_household_income,
+      homeValue: estimate.median_home_value,
+      povertyRate: estimate.poverty_rate,
+    }),
+  });
+  return card;
 }
 
-/** Features, value lookup, tooltip lookup and notes for San Diego or San Francisco, shaded by ZIP. */
+/** Features, value lookup, hover card lookup and notes for San Diego or San Francisco, shaded by ZIP. */
 function zipCityData(data, code, months, matches) {
   const counts = zipCounts(data.zipMonthly, code, months, matches);
   const zipOf = (feature) => feature.properties.ZIP_CODE;
@@ -162,9 +180,9 @@ function zipCityData(data, code, months, matches) {
     const zip = zipOf(feature);
     return filters.measure === 'rate' ? perHundredThousand(counts[zip], data.socio[zip]?.Total_Population) : counts[zip];
   };
-  const tooltipOf = (feature) => {
+  const cardOf = (feature) => {
     const zip = zipOf(feature);
-    return zipTooltip(zip, feature.properties.name, counts[zip], data.socio[zip]);
+    return zipCard(themeColors().cities[code], zip, feature.properties.name, counts[zip], data.socio[zip]);
   };
   // properties.city marks ZIPs overlapping the city's map box; the rest are out-of-area addresses.
   const features = data.zipShapes.features.filter((feature) => feature.properties.city === code && zipOf(feature) in counts);
@@ -172,10 +190,10 @@ function zipCityData(data, code, months, matches) {
     'ZIPs outside the city area are left off the map but still count in the totals.'];
   if (code === 'SF') notes.push('Dashed lines are the current SFPD districts.');
   if (filters.measure === 'rate') notes.push('Rates use each ZIP\'s most recent population estimate.');
-  return { features, valueOf, tooltipOf, idOf: zipOf, values: features.map(valueOf), notes };
+  return { features, valueOf, cardOf, idOf: zipOf, values: features.map(valueOf), notes };
 }
 
-/** Features, value lookup, tooltip lookup and notes for Los Angeles, shaded by LAPD area. */
+/** Features, value lookup, hover card lookup and notes for Los Angeles, shaded by LAPD area. */
 function lapdCityData(data, months, matches) {
   const counts = areaCounts(data, months, matches);
   const nameOf = (feature) => feature.properties.area_name;
@@ -183,7 +201,7 @@ function lapdCityData(data, months, matches) {
     const count = counts[nameOf(feature)];
     return filters.measure === 'rate' ? perHundredThousand(count, data.areaSocio[nameOf(feature)]?.population) : count;
   };
-  const tooltipOf = (feature) => areaTooltip(feature.properties, counts[nameOf(feature)], data.areaSocio[nameOf(feature)]);
+  const cardOf = (feature) => areaCard(themeColors().cities.LA, feature.properties, counts[nameOf(feature)], data.areaSocio[nameOf(feature)]);
   const features = data.lapdDivisions.features;
   const notes = [
     'LAPD reports crime locations by area only, so each of its 21 areas is shaded by the selected measure.',
@@ -192,7 +210,7 @@ function lapdCityData(data, months, matches) {
     'each ZIP overlapping the area counts in proportion to the share of the ZIP\'s area inside it, as if residents were spread evenly.',
   ];
   if (filters.measure === 'rate') notes.push('Rates use each area\'s estimated population.');
-  return { features, valueOf, tooltipOf, idOf: nameOf, values: features.map(valueOf), notes };
+  return { features, valueOf, cardOf, idOf: nameOf, values: features.map(valueOf), notes };
 }
 
 /**
@@ -240,6 +258,8 @@ function createPanel(data, code, row) {
 
   section.append(title, note, chart, reader);
   row.grid.append(section);
+  // A press on the map shows an area's card rather than closing it.
+  holdCardsWithin(chart);
 
   const map = L.map(chart);
   const tileLayer = L.tileLayer(THEMES[currentTheme()].tiles, { attribution: 'Tiles &copy; Esri', maxZoom: TILE_MAX_ZOOM, crossOrigin: true }).addTo(map);
@@ -335,10 +355,12 @@ function drawCredit(context, credit, ratio) {
 }
 
 /**
- * Shades a panel's areas. Clicking an area selects it (selection.js), and the selected one is drawn
- * with a heavy outline in the theme's ink, on top of its neighbors. Its shade is the same either way.
+ * Shades a panel's areas. Hovering an area shows its hover card beside the pointer, in the page
+ * rather than inside the map, so the map's edge never cuts it off; a tap shows it too. Clicking an
+ * area selects it (selection.js), and the selected one is drawn with a heavy outline in the theme's
+ * ink, on top of its neighbors. Its shade is the same either way.
  */
-function paintPanel(panel, { features, valueOf, tooltipOf, idOf }, breaks, ramp) {
+function paintPanel(panel, { features, valueOf, cardOf, idOf }, breaks, ramp) {
   if (panel.areaLayer) panel.map.removeLayer(panel.areaLayer);
   const outline = themeColors().text;
   panel.selectedLayer = null;
@@ -348,16 +370,27 @@ function paintPanel(panel, { features, valueOf, tooltipOf, idOf }, breaks, ramp)
       ...(isSelected(panel.code, idOf(feature)) ? { color: outline, weight: 4 } : { color: '#ffffff', weight: 1 }),
     }),
     onEachFeature: (feature, layer) => {
-      layer.bindTooltip(tooltipOf(feature), { sticky: true });
-      layer.on('click', () => selectArea(panel.code, idOf(feature)));
+      layer.hoverCard = cardOf(feature);
+      const show = (event) => {
+        const point = event?.originalEvent;
+        if (point && Number.isFinite(point.clientX)) showCard(cardHtml(layer.hoverCard), point.clientX, point.clientY);
+      };
+      layer.on('mouseover', show);
+      layer.on('mousemove', (event) => moveCard(event.originalEvent.clientX, event.originalEvent.clientY));
+      layer.on('mouseout', hideCard);
+      layer.on('click', (event) => {
+        selectArea(panel.code, idOf(feature));
+        show(event);
+      });
       if (isSelected(panel.code, idOf(feature))) panel.selectedLayer = layer;
     },
   }).addTo(panel.map);
   panel.selectedLayer?.bringToFront();
 
   // The picker under the map lists the same areas by name, and shows the marked one's values.
-  const plain = (html) => html.split('<br>')[0].replace(/<[^>]+>/g, '');
-  const options = features.map((feature) => ({ id: String(idOf(feature)), label: plain(tooltipOf(feature)), feature }))
+  const nameOf = (card) => (card.subtitle ? `${card.title} · ${card.subtitle}` : card.title);
+  const options = features.map((feature) => ({ id: String(idOf(feature)), card: cardOf(feature) }))
+    .map((option) => ({ ...option, label: nameOf(option.card) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const none = document.createElement('option');
   none.value = '';
@@ -365,13 +398,12 @@ function paintPanel(panel, { features, valueOf, tooltipOf, idOf }, breaks, ramp)
   panel.areaPicker.replaceChildren(none, ...options.map(({ id, label }) => {
     const option = document.createElement('option');
     option.value = id;
-    // escapeHtml wrote the label for a tooltip; as an option's text it is read back as plain text.
-    option.innerHTML = label;
+    option.textContent = label;
     return option;
   }));
   const marked = options.find(({ id }) => isSelected(panel.code, id));
   panel.areaPicker.value = marked ? marked.id : '';
-  panel.areaValues.innerHTML = marked ? tooltipOf(marked.feature).replaceAll('<br>', ' · ') : '';
+  panel.areaValues.textContent = marked ? cardText(marked.card) : '';
 }
 
 /** Brings the selected area into view on the top row's map and opens its values, after a link from Correlation. */
@@ -383,7 +415,10 @@ export function showSelectedArea() {
   panel.section.scrollIntoView?.({ block: 'center' });
   panel.map.panTo(panel.selectedLayer.getBounds().getCenter());
   // A narrow map has no room for the values beside the area; the selection line already names it.
-  if ((panel.map.getSize?.().x ?? Infinity) >= 480) panel.selectedLayer.openTooltip();
+  if ((panel.map.getSize?.().x ?? Infinity) < 480) return;
+  // The pan brings the area to the map's middle, so its card opens there, through the scroll just made.
+  const box = panel.map.getContainer?.().getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 };
+  showCard(cardHtml(panel.selectedLayer.hoverCard), box.left + box.width / 2, box.top + box.height / 2, { hold: true });
 }
 
 /**

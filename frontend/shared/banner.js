@@ -5,6 +5,7 @@
 
 import { content } from './content.js';
 import { richText } from './content-format.js';
+import { setUpButtonTips } from './hover-card.js';
 import { drawOutline } from './outlines.js';
 
 // Each emblem file is 240 px tall, so the page shows them all at one height.
@@ -51,7 +52,7 @@ function saveTheme(theme) {
 function setTheme(toggle, theme) {
   document.documentElement.dataset.theme = theme;
   toggle.querySelector('#themeToggleText').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
-  toggle.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  toggle.dataset.tip = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 }
 
 function emblem({ code, src, width }) {
@@ -113,6 +114,8 @@ function setUpSiteNav(banner, pages) {
  * with a console warning when their file can't load.
  */
 export function setUpBanner({ onThemeChange = () => {} } = {}) {
+  // Every page has the banner, so its setup turns on the hover tips of buttons with a data-tip.
+  setUpButtonTips();
   const banner = document.getElementById('siteBanner');
   banner.classList.add('header-card', 'site-banner');
   banner.innerHTML = BANNER_HTML;

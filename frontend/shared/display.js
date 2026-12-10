@@ -1,5 +1,7 @@
 // Colors, number and date formats, and the Plotly settings every chart shares.
 
+import { attachChartCards, hideCard } from './hover-card.js';
+
 // One color per city on every chart: the first three categorical palette slots,
 // stepped separately for the light and dark surfaces. Crime groups take the next five
 // slots, so a group never shares a color with a city. Categories take shades of their
@@ -10,7 +12,6 @@
 // its endpoints keep the cell values in `weekdayScale.ink` at 4.5:1 or more along the whole scale.
 // Per-crime map rows take the `mapRows` hues in turn: purple, green and amber, none of them the
 // combined row's blue, each stepped into a light-to-dark ramp by mapRowRamp.
-// `hoverBox` is the opaque fill and border of the Trends hover box, set off from the card behind it.
 export const THEMES = {
   light: {
     cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#24a474' },
@@ -20,7 +21,6 @@ export const THEMES = {
     weekdayScale: { low: '#6fada8', high: '#d2986b', ink: '#0b0b0b' },
     mapRows: ['#7c3aed', '#15803d', '#b45309'],
     surface: '#ffffff',
-    hoverBox: { fill: '#ffffff', border: '#9ca3af' },
     text: '#374151',
     grid: '#e5e7eb',
     outline: '#4b5563',
@@ -34,7 +34,6 @@ export const THEMES = {
     weekdayScale: { low: '#0f766e', high: '#b45309', ink: '#ffffff' },
     mapRows: ['#8b5cf6', '#22a35a', '#d97706'],
     surface: '#111827',
-    hoverBox: { fill: '#030712', border: '#6b7280' },
     text: '#e5e7eb',
     grid: '#374151',
     outline: '#d1d5db',
@@ -71,8 +70,6 @@ export const COLOR_TOKENS = {
     '--chart-text': 'text',
     '--chart-grid': 'grid',
     '--chart-outline': 'outline',
-    '--chart-hover-fill': 'hoverBox.fill',
-    '--chart-hover-border': 'hoverBox.border',
   },
   fixed: {
     '--sequential-1': SEQUENTIAL_RAMP[0],
@@ -94,10 +91,27 @@ const PLOT_CONFIG = { responsive: true, displayModeBar: false };
  * and the stylesheet's placeholder min-height would leave a gap under a short chart.
  * `config` adds to the shared Plotly settings for one chart.
  */
-export function drawChart(element, traces, layout, config = {}) {
+/**
+ * Draws a Plotly chart. With `describe(points)`, the chart's hover popups are hover cards
+ * (shared/hover-card.js): `describe` turns Plotly's hover points into a card model, or null for none.
+ * Plotly's own hover box is turned off for every trace that hovers at all.
+ */
+export function drawChart(element, traces, layout, config = {}, describe = null) {
   element.style.height = `${layout.height}px`;
   element.style.minHeight = '0';
-  Plotly.react(element, traces, layout, { ...PLOT_CONFIG, ...config });
+  if (describe) {
+    hideCard();
+    for (const trace of traces) {
+      if (trace.hoverinfo === 'skip') continue;
+      trace.hoverinfo = 'none';
+      delete trace.hovertemplate;
+    }
+  }
+  const drawn = Plotly.react(element, traces, layout, { ...PLOT_CONFIG, ...config });
+  if (!describe) return;
+  attachChartCards(element, describe);
+  // A chart's first draw may finish later; its hover events exist only then.
+  if (typeof element.on !== 'function') drawn?.then?.(() => attachChartCards(element, describe));
 }
 
 export function currentTheme() {
@@ -235,6 +249,27 @@ export function escapeHtml(value) {
 
 export function formatNumber(value, digits = 0) {
   return value.toLocaleString('en-US', { maximumFractionDigits: digits });
+}
+
+/**
+ * A hover-card describer for drawChart from card models made ahead: `cards[trace][point]`, or
+ * `cards[trace][row][column]` for a heatmap. Points without a card show none.
+ */
+export function cardsFor(cards) {
+  return ([point]) => {
+    const trace = point ? cards[point.curveNumber] : null;
+    if (!trace) return null;
+    const index = point.pointIndex ?? point.pointNumber;
+    return (Array.isArray(index) ? trace[index[0]]?.[index[1]] : trace[index]) ?? null;
+  };
+}
+
+/** A number in a Plotly-style format: ',.1f' (grouped, one decimal) or '.0f' (ungrouped, none). */
+export function formatSpec(value, spec) {
+  const [, grouped, digits] = spec.match(/^(,?)\.(\d+)f$/) ?? [null, ',', '0'];
+  return value.toLocaleString('en-US', {
+    minimumFractionDigits: Number(digits), maximumFractionDigits: Number(digits), useGrouping: grouped === ',',
+  });
 }
 
 export function formatRate(value) {

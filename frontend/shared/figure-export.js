@@ -276,7 +276,7 @@ export function downloadButton(nameOf, figures) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'figure-download';
-  button.title = `Download PNG (${DPI} dpi)`;
+  button.dataset.tip = `Download PNG (${DPI} dpi)`;
   button.innerHTML = ICON;
   button.setAttribute('aria-label', `Download ${nameOf()} as PNG`);
   // A short line beside the button: what the save is doing, then how it ended. It is not part of the image.

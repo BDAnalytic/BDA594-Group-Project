@@ -212,7 +212,8 @@ describe('a place marked on the Map and Correlation tabs', () => {
     byId('correlationSelection').querySelector('.selection-link').click();
     assert.equal(openTabName(), 'map');
     assert.equal(heavy('LA').length, 1);
-    assert.equal(heavy('LA')[0].opened, true, 'its values are opened');
+    const card = document.querySelector('.hover-card-float:not([hidden]) .hover-card-title');
+    assert.equal(card?.textContent, heavy('LA')[0].card.title, 'its values are opened');
     assert.ok(mapPanel('LA').pans >= 1, 'and it is brought into view');
   });
 
@@ -408,7 +409,7 @@ describe('reading a map without a pointer', () => {
     assert.match(readerOf('SD').querySelector('select').options[1].textContent, /^ZIP \d{5}/);
   });
 
-  it('shows the picked area\'s values as text, the same ones its tooltip holds, and marks it like a click', () => {
+  it('shows the picked area\'s values as text, the same ones its hover card holds, and marks it like a click', () => {
     const picker = readerOf('SD').querySelector('select');
     const option = picker.options[3];
     picker.value = option.value;
@@ -417,12 +418,23 @@ describe('reading a map without a pointer', () => {
     assert.equal(marked.length, 1);
     const values = readerOf('SD').querySelector('.map-area-values');
     assert.equal(values.getAttribute('role'), 'status');
-    const tooltip = marked[0].tooltip.replace(/<br>/g, ' · ').replace(/<[^>]+>/g, '');
-    assert.equal(values.textContent, tooltip.replace(/&amp;/g, '&'));
+    assert.equal(values.textContent, marked[0].tooltip);
     assert.match(values.textContent, /Offenses: [\d,]+/);
     assert.match(byId('mapSelection').textContent, new RegExp(`Selected: ZIP ${option.value}, San Diego`));
     assert.equal(readerOf('SD').querySelector('select').value, option.value, 'the picker keeps the area after the map is redrawn');
     assert.equal(readerOf('LA').querySelector('.map-area-values').textContent, '');
+  });
+
+  it('shows an area\'s hover card beside the pointer, in the city\'s color, and hides it when the pointer leaves', () => {
+    const area = areasOf('SD')[2];
+    area.handlers.mouseover({ originalEvent: { clientX: 40, clientY: 50 } });
+    const float = document.querySelector('.hover-card-float');
+    assert.equal(float.hidden, false);
+    assert.equal(float.querySelector('.hover-card-title').textContent, area.card.title);
+    assert.match(float.querySelector('.hover-card').getAttribute('style'), /--tip-color: #/);
+    assert.ok(['Census', undefined].includes(area.card.sections[1]?.heading));
+    area.handlers.mouseout();
+    assert.equal(float.hidden, true);
   });
 
   it('follows a click on the map, and clears with the blank choice', () => {

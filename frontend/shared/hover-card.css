@@ -1,0 +1,155 @@
+/* Hover cards (shared/hover-card.js): one look for every hover popup on the site. A header strip in
+   the series color (--tip-color) with white text, an optional headline value, and label/value rows. */
+
+.hover-card {
+  --tip-color: var(--accent);
+  min-width: 180px;
+  max-width: min(300px, calc(100vw - 16px));
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popup);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--tip-text-size);
+  line-height: var(--leading-note);
+  text-align: left;
+  white-space: normal;
+}
+
+.hover-card-head {
+  padding: 8px 12px;
+  background: var(--tip-color);
+  color: var(--tip-head-ink);
+  text-shadow: var(--tip-head-shadow);
+}
+
+.hover-card-title {
+  font-size: var(--tip-title-size);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.hover-card-subtitle {
+  font-size: var(--tip-text-size);
+  font-weight: 600;
+  opacity: .92;
+}
+
+.hover-card-body {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.hover-card-value {
+  font-family: var(--font-heading);
+  font-size: var(--tip-value-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.hover-card-unit {
+  margin-top: -4px;
+  color: var(--text-muted);
+}
+
+.hover-card-text,
+.hover-card-note {
+  margin: 0;
+}
+
+.hover-card-note {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.hover-card-section {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--card-border);
+}
+
+.hover-card-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hover-card-heading {
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--tip-text-size);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.hover-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.hover-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-soft);
+}
+
+.hover-card-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hover-card-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--tip-dot);
+}
+
+/* The neutral version: no header color, used for the date on Trends and for button tips. */
+.hover-card-neutral .hover-card-head {
+  --tip-color: var(--accent);
+}
+
+/* The floating card follows the pointer above everything else and never takes the pointer itself. */
+.hover-card-float {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.hover-card-float[hidden] {
+  display: none;
+}
+
+/* A button tip: one line of text in the same card, no header. */
+.hover-card-tip .hover-card {
+  min-width: 0;
+  max-width: min(260px, calc(100vw - 16px));
+}
+
+.hover-card-tip .hover-card-body {
+  padding: 6px 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hover-card-float .hover-card {
+    animation: hover-card-in var(--motion-hover) var(--ease-standard);
+  }
+}
+
+@keyframes hover-card-in {
+  from { opacity: 0; }
+}

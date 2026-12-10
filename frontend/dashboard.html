@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600;700&display=swap" crossorigin>
   <link rel="stylesheet" href="shared/tokens.css">
   <link rel="stylesheet" href="shared/base.css">
+  <link rel="stylesheet" href="shared/hover-card.css">
   <link rel="stylesheet" href="dashboard/dashboard.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
   <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
@@ -257,7 +258,7 @@
           <span class="field-label" id="trendRollingLabel">Rolling average</span>
           <div id="trendRolling" class="pill-group" role="group" aria-labelledby="trendRollingLabel"></div>
         </div>
-        <button id="trendCounts" class="pill" type="button" aria-pressed="false" title="Click to switch the daily counts between dimmed, hidden and emphasized" hidden>Counts: Dimmed</button>
+        <button id="trendCounts" class="pill" type="button" aria-pressed="false" data-tip="Click to switch the daily counts between dimmed, hidden and emphasized" hidden>Counts: Dimmed</button>
         <button id="trendIndexed" class="pill" type="button" aria-pressed="false">Index to 100 at the start</button>
         <div id="trendSettings" class="settings-slot"></div>
       </div>

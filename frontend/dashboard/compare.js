@@ -2,7 +2,7 @@
 
 import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
 import {
-  baseLayout, dimmed, drawChart, formatDate, itemColor, joinNames, themeColors,
+  baseLayout, cardsFor, dimmed, drawChart, formatDate, formatSpec, itemColor, joinNames, themeColors,
 } from '../shared/display.js';
 import {
   UNRELIABLE_LA_GROUPS, categoryMatches, describeCrimes, filters, groupMatches, selectionItems, unreliableGroupsPicked,
@@ -21,6 +21,7 @@ const HOUR_LABELS = HOURS.map((hour) => `${hour % 12 || 12} ${hour < 12 ? 'am' :
 const HOUR_TICKS = [0, 3, 6, 9, 12, 15, 18, 21];
 // Segments below this share are too thin for a readable label; hover still shows them.
 const MIX_LABEL_MIN_PERCENT = 5;
+const UNRELIABLE_NOTE = 'Unreliable: LA counts only offenses with a victim';
 const RATE_NOTE = 'Rates use each city\'s Census population for the year; 2026 uses the 2025 estimate.';
 
 const elements = Object.fromEntries([
@@ -60,6 +61,11 @@ function crimesShown(data) {
 
 function measureName() {
   return filters.measure === 'rate' ? 'Offenses per 100,000 residents' : 'Offenses';
+}
+
+/** What a hover card's number counts, in lower case: 'offenses' or 'offenses per 100,000 residents'. */
+function measureUnit() {
+  return measureName().toLowerCase();
 }
 
 function chartLayout(theme, overrides) {
@@ -103,10 +109,16 @@ function renderCategories(data, theme) {
       y: categories.map((category) => category.category),
       x: categories.map((category) => totals[code][category.category] ?? 0),
       marker: { color: flags.map((flag) => (flag ? dimmed(theme.cities[code]) : theme.cities[code])) },
-      customdata: flags.map((flag) => (flag ? '<br>Unreliable: LA counts only offenses with a victim' : '')),
-      hovertemplate: `${name}, %{y}: %{x:${format}}%{customdata}<extra></extra>`,
     };
   });
+  const cards = traces.map((trace, c) => trace.y.map((category, i) => ({
+    color: trace.marker.color[i],
+    title: trace.name,
+    subtitle: category,
+    value: formatSpec(trace.x[i], format),
+    unit: measureUnit(),
+    note: isUnreliable(filters.cities[c], categories[i].group) ? UNRELIABLE_NOTE : null,
+  })));
   const rowHeight = 12 * filters.cities.length + 16;
   const layout = chartLayout(theme, {
     height: 110 + rowHeight * categories.length,
@@ -116,7 +128,7 @@ function renderCategories(data, theme) {
     xaxis: { title: { text: `${measureName()}<br>${formatDate(filters.start)} – ${formatDate(filters.end)}` }, tickformat: ',' },
     yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)' },
   });
-  drawChart(elements.compareCategories, traces, layout);
+  drawChart(elements.compareCategories, traces, layout, {}, cardsFor(cards));
 
   const notes = [crimesShown(data), 'Categories are in the shared display order, grouped Violent, Property, Vehicle, Society, Other.'];
   if (filters.cities.includes('LA') && categories.some((category) => isUnreliable('LA', category.group))) {
@@ -168,7 +180,16 @@ function renderMix(data, theme) {
       textfont: { color: '#ffffff', weight: 700 },
       customdata: filters.cities.map((code) => counts[code][i]),
       marker: { color, line: { color: theme.surface, width: 2 } },
-      hovertemplate: `%{y}, ${segment.name}: %{x:.1f}% (%{customdata:,} offenses)${unreliable ? '<br>Unreliable: LA counts only offenses with a victim' : ''}<extra></extra>`,
+      // The hover card for each city's bar: the segment's share, then the count behind it.
+      cards: filters.cities.map((code, c) => (shares[c] === null ? null : {
+        color,
+        title: segment.name,
+        subtitle: data.cities[code].name,
+        value: `${formatSpec(shares[c], '.1f')}%`,
+        unit: 'of the city\'s offenses',
+        sections: [{ rows: [{ label: 'Offenses', value: formatSpec(counts[code][i], ',.0f') }] }],
+        note: unreliable ? UNRELIABLE_NOTE : null,
+      })),
     };
   };
   // Dimmed segments go in their own unlisted trace right after the segment's, so the stack order
@@ -201,7 +222,9 @@ function renderMix(data, theme) {
       xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, showarrow: false, font: { color: theme.text, size: 14 },
     }];
   }
-  drawChart(elements.compareMix, traces, layout);
+  const cards = traces.map((trace) => trace.cards);
+  for (const trace of traces) delete trace.cards;
+  drawChart(elements.compareMix, traces, layout, {}, cardsFor(cards));
 
   const notes = [crimesShown(data)];
   if (!anyBar) {
@@ -265,9 +288,15 @@ function weekdayBars(data, theme, unreliable, format) {
       x: WEEKDAYS,
       y: weekdayTotals(data, code, picked).averages,
       marker: { color: unreliable && code === 'LA' ? dimmed(theme.cities[code]) : theme.cities[code] },
-      hovertemplate: `${name}, %{x}: %{y:${format}} a day<extra></extra>`,
     };
   });
+  const cards = traces.map((trace) => trace.y.map((average, day) => (average === null ? null : {
+    color: trace.marker.color,
+    title: trace.name,
+    subtitle: WEEKDAYS[day],
+    value: formatSpec(average, format),
+    unit: `${measureUnit()} a day`,
+  })));
   const layout = chartLayout(theme, {
     height: 420,
     barmode: 'group',
@@ -276,20 +305,22 @@ function weekdayBars(data, theme, unreliable, format) {
     xaxis: { type: 'category', tickvals: WEEKDAYS, ticktext: WEEKDAYS.map((day) => day.slice(0, 3)) },
     yaxis: { title: { text: `${measureName()} per day, average` }, rangemode: 'tozero', tickformat: ',' },
   });
-  return { traces, layout };
+  return { traces, layout, cards };
 }
 
 /**
- * Hover text for one grid cell. A cell has no index when the weekday never falls in the date
+ * Hover card for one grid cell. A cell has no index when the weekday never falls in the date
  * range, when it does but outside the city's data, or when the crime has no offenses at all,
  * which makes its average day 0.
- * cell: { label, day, dayCount, rangeDayCount, cityName, coverage, average, index }, where dayCount
+ * cell: { color, item, day, dayCount, rangeDayCount, cityName, coverage, average, index }, where dayCount
  * counts the weekday inside the city's data and rangeDayCount counts it in the whole date range.
  */
-function gridCellHover({ label, day, dayCount, rangeDayCount, cityName, coverage, average, index }) {
-  const head = `${label}, ${WEEKDAYS[day]}`;
-  if (!rangeDayCount) return `${head}: no ${WEEKDAYS[day]}s in the date range`;
-  if (!dayCount) return `${head}: no data. The date range's ${WEEKDAYS[day]}s fall outside the ${cityName} data, which runs ${coverage}.`;
+function gridCellCard({ color, item, day, dayCount, rangeDayCount, cityName, coverage, average, index }) {
+  const head = { color, title: cityName, subtitle: `${item} · ${WEEKDAYS[day]}` };
+  if (!rangeDayCount) return { ...head, body: `No ${WEEKDAYS[day]}s in the date range.` };
+  if (!dayCount) {
+    return { ...head, body: `No data. The date range's ${WEEKDAYS[day]}s fall outside the ${cityName} data, which runs ${coverage}.` };
+  }
   const rate = filters.measure === 'rate';
   const digits = rate ? 2 : 1;
   const unit = rate ? 'offenses per 100,000 residents per day' : 'offenses per day';
@@ -299,8 +330,8 @@ function gridCellHover({ label, day, dayCount, rangeDayCount, cityName, coverage
     ? `<${smallest.toFixed(digits)}`
     : average.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const perDay = `${shown} ${unit}`;
-  if (index === null) return `${head}: ${perDay}. No index: this crime has no offenses in the date range, so its average day is 0.`;
-  return `${head}: ${perDay}, ${Math.round(index)}% of its average day`;
+  if (index === null) return { ...head, body: `${perDay}. No index: this crime has no offenses in the date range, so its average day is 0.` };
+  return { ...head, value: `${Math.round(index)}%`, unit: 'of its average day', body: perDay };
 }
 
 /** One heatmap per city: picked crimes as rows, weekdays as columns, each cell the crime's index for that weekday. */
@@ -313,8 +344,9 @@ function weekdayGrid(data, theme, items) {
     const { first_date: first, last_date: last } = data.cities[code];
     const rows = items.map((item) => weekdayTotals(data, code, new Set(item.categories)));
     const indexes = rows.map((row) => weekdayIndexes(row.sums, row.days));
-    const hoverText = rows.map((row, r) => row.averages.map((average, day) => gridCellHover({
-      label: `${name} · ${items[r].name}`,
+    const cards = rows.map((row, r) => row.averages.map((average, day) => gridCellCard({
+      color: theme.cities[code],
+      item: items[r].name,
       day,
       dayCount: row.days[day],
       rangeDayCount: rangeDays[day],
@@ -329,7 +361,7 @@ function weekdayGrid(data, theme, items) {
       y: items.map((item) => item.name),
       z: indexes,
       customdata: rows.map((row) => row.averages),
-      text: hoverText,
+      cards,
       texttemplate: '%{z:.0f}',
       // One fixed ink: the theme's scale keeps it readable on every cell, where Plotly's automatic
       // choice of dark gray or white can fall below 4.5:1 on mid-scale colors.
@@ -340,9 +372,10 @@ function weekdayGrid(data, theme, items) {
       yaxis: c > 0 ? `y${c + 1}` : 'y',
       // Cells without an index are gaps; hovering them still shows their explanation.
       hoverongaps: true,
-      hovertemplate: '%{text}<extra></extra>',
     };
   });
+  const cards = traces.map((trace) => trace.cards);
+  for (const trace of traces) delete trace.cards;
   // The scale spans at least GRID_MIN_SPAN either side of 100, so rounding noise in an all-typical
   // grid (99.99999999999999, say) stays neutral instead of taking an end color. It reaches as far as
   // the largest difference from 100, but never below 0, since an average can't be negative; the
@@ -380,7 +413,7 @@ function weekdayGrid(data, theme, items) {
       xanchor: 'left', yanchor: 'bottom', showarrow: false, font: { color: theme.text },
     });
   });
-  return { traces, layout };
+  return { traces, layout, cards };
 }
 
 function renderWeekdays(data, theme) {
@@ -394,8 +427,8 @@ function renderWeekdays(data, theme) {
   const unreliable = unreliableGroups.length > 0;
   const format = filters.measure === 'rate' ? ',.2f' : ',.1f';
 
-  const { traces, layout } = grid ? weekdayGrid(data, theme, items) : weekdayBars(data, theme, unreliable, format);
-  drawChart(elements.compareWeekdays, traces, layout);
+  const { traces, layout, cards } = grid ? weekdayGrid(data, theme, items) : weekdayBars(data, theme, unreliable, format);
+  drawChart(elements.compareWeekdays, traces, layout, {}, cardsFor(cards));
 
   const notes = [crimesShown(data)];
   if (grid) {
@@ -435,12 +468,17 @@ function renderHours(data, theme) {
       name,
       x: HOURS,
       y: perHour.map((count) => (filters.measure === 'rate' ? (count / days) * (PER_RESIDENTS / population) : count / days)),
-      customdata: HOUR_LABELS,
       line: { color, width: 2 },
       marker: { color, size: 8, line: { color: theme.surface, width: 2 } },
-      hovertemplate: `${name}, %{customdata}: %{y:${format}} a day<extra></extra>`,
     };
   });
+  const cards = traces.map((trace) => trace.y.map((perDay, hour) => ({
+    color: trace.line.color,
+    title: trace.name,
+    subtitle: HOUR_LABELS[hour],
+    value: formatSpec(perDay, format),
+    unit: `${measureUnit()} a day`,
+  })));
   const layout = chartLayout(theme, {
     height: 420,
     xaxis: { tickvals: HOUR_TICKS, ticktext: HOUR_TICKS.map((hour) => HOUR_LABELS[hour]), range: [-0.5, 23.5], title: { text: 'Hour the offense occurred' } },
@@ -452,7 +490,7 @@ function renderHours(data, theme) {
       xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, showarrow: false, font: { color: theme.text, size: 14 },
     }];
   }
-  drawChart(elements.compareHours, traces, layout);
+  drawChart(elements.compareHours, traces, layout, {}, cardsFor(cards));
 
   // An empty chart shows no crimes, so its note names them as selected instead.
   const notes = [shown.length ? crimesShown(data) : `Crimes selected: ${describeCrimes(data)}.`];

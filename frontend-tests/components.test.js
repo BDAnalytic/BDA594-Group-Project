@@ -82,7 +82,7 @@ describe('the modified badge', () => {
     assert.equal(badge.element.querySelector('.visually-hidden').textContent, '1 filter changed from the default');
     badge.update(3);
     assert.equal(badge.element.querySelector('.visually-hidden').textContent, '3 filters changed from the defaults');
-    assert.equal(badge.element.title, '3 filters changed from the defaults');
+    assert.equal(badge.element.dataset.tip, '3 filters changed from the defaults');
     badge.update(0);
     assert.equal(badge.element.hidden, true, 'the badge goes when the settings are back at their defaults');
   });

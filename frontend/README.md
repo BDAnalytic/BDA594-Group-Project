@@ -28,6 +28,7 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 | `shared/outlines.js` | Projects GeoJSON areas to SVG paths, turned and fitted to a box, for the banner's county outlines |
 | `shared/data.js` | Loads `data/` and builds lookups: city info, category groups, ZIP socioeconomic rows, LAPD area estimates, city populations, cities that record the time of day |
 | `shared/display.js` | City and crime-group colors, category shades and Trends line shades for light and dark mode, label ink, number and date formats, shared Plotly drawing |
+| `shared/hover-card.js`, `shared/hover-card.css` | The hover cards: one look for every hover popup on the site, and the small tips on icon buttons (see [Hover cards](#hover-cards)) |
 | `shared/figure-export.js` | The download button on every chart, map, timeline and table, which saves it as a 300 dpi PNG (see [Saving a figure](#saving-a-figure)) |
 | `shared/feedback.js` | The messages a page shows about its own state: loading, nothing to show, missing or partial data, and errors with a way to try again; also the one live region that tells screen readers what just happened |
 | `shared/controls.js` | Two small controls for filter areas: a badge that counts settings changed from their defaults, and a reset button |
@@ -71,7 +72,7 @@ Colors are written in OKLCH, `oklch(lightness% chroma hue)`, so a lighter or str
 | Crime groups | `--group-violent` to `--group-other` | Categorical series that are never a city's color |
 | Sequential | `--sequential-1` to `--sequential-7`, `--map-row-1` to `--map-row-3`, `--map-no-data` | Few to many on the maps, in one hue; gray for areas with no data |
 | Diverging | `--diverging-low`, `--diverging-high`, `--diverging-ink` | Below and above a midpoint on the Day of week grid, in teal and amber so neither side reads as good or bad |
-| Chart neutrals | `--chart-*` | Chart text, gridlines, outlines and the hover box |
+| Chart neutrals | `--chart-*` | Chart text, gridlines and outlines |
 
 Plotly, Leaflet and the saved images need sRGB hex, so the data colors (the last five families) are also kept as hex in `shared/display.js`, in `THEMES`, `SEQUENTIAL_RAMP` and `NO_DATA_COLOR`. `COLOR_TOKENS` in that file names the token each hex value mirrors. To change a data color, change it in both files; `frontend-tests/palette.test.js` fails when they differ. To get the OKLCH form of a hex color, use `hexToOklch` in `frontend-tests/helpers/oklch.js`. Browsers from before 2023 (Chrome 111, Safari 15.4, Firefox 113) do not read `oklch()`, and the site keeps no second palette for them.
 
@@ -99,7 +100,7 @@ Most of the site's written text lives in two files, so nobody has to dig through
 | The home page cards' labels, questions and link text | `shared/content.js` → `home` |
 | Everything on the Recommendations page: the opening, scorecard, row notes, timeline dates and events, recommendations and sources | `shared/content.js` → `recommendations` |
 | Everything on the About page | `about/about-content.js` (see [Editing the content](#editing-the-content)) |
-| The dashboard's notes, axis titles and tooltips, and the home page's answers | The scripts that build them (`app.js`, each tab's `.js`, `home.js`), since they are worked out from the data and the filters |
+| The dashboard's notes, axis titles and hover cards, and the home page's answers | The scripts that build them (`app.js`, each tab's `.js`, `home.js`), since they are worked out from the data and the filters |
 
 In `content.js`, write `[label](address)` for a link and `**words**` for bold; the address is an `https://` URL, another page such as `about.html#limitations`, or a spot on the same page such as `#src-1`. Everything else is inserted as text, never as HTML. The comments at the top of each section say what its fields mean.
 
@@ -128,16 +129,16 @@ npm install
 npm test
 ```
 
-They cover the pill buttons (single-choice and multi-select), the whole filter bar (the crime selection rules and pill states, the selection text, date presets and typed dates, measure, cities and the Los Angeles note), the Trends tab's traces, axes, panel headings, hover labels and control states for each Plot type with 1 item (Burglary) and 5 items (All), the rolling averages drawn over the daily counts (the Counts button's three states, line widths and fading, one hover row per line, shared index base), and the 7-item fallback entered from each Plot type and cleared again, the label ink and category shades in both themes, the Compare tab's notes, Los Angeles marks, Crime mix segments and Day of week grid for a mixed selection, the Map's per-100,000 rate and its per-crime rows (item counts, per-row breaks, hues and visibility with 1 to 3 rows, for all three cities and for one), and the Statistics tab (its summary maths, KPI cards, threshold query and records table). A whole-page test loads `dashboard.html` and `app.js` on the checked-in data and picks all of Violent plus Burglary. It checks these against totals worked out from the raw files:
+They cover the pill buttons (single-choice and multi-select), the whole filter bar (the crime selection rules and pill states, the selection text, date presets and typed dates, measure, cities and the Los Angeles note), the Trends tab's traces, axes, panel headings, hover cards and control states for each Plot type with 1 item (Burglary) and 5 items (All), the rolling averages drawn over the daily counts (the Counts button's three states, line widths and fading, one hover row per line, shared index base), and the 7-item fallback entered from each Plot type and cleared again, the label ink and category shades in both themes, the Compare tab's notes, Los Angeles marks, Crime mix segments and Day of week grid for a mixed selection, the Map's per-100,000 rate and its per-crime rows (item counts, per-row breaks, hues and visibility with 1 to 3 rows, for all three cities and for one), and the Statistics tab (its summary maths, KPI cards, threshold query and records table). A whole-page test loads `dashboard.html` and `app.js` on the checked-in data and picks all of Violent plus Burglary. It checks these against totals worked out from the raw files:
 - **Filter bar:** the pressed and half-pressed pills, the selection text and the total.
 - **Trends:** a panel per city with two lines each, Violent and Burglary, each summing to that city's total for the crime, in the crime's color, and the note.
 - **Compare:** the category rows and values, each city's Violent and Burglary mix shares, its seven weekday averages, the LA hour line, and every note.
-- **Map:** each ZIP and LAPD area tooltip count, every legend range against quantile thresholds pooled from those counts, and each area's shade against its legend class.
+- **Map:** each ZIP and LAPD area hover card count, every legend range against quantile thresholds pooled from those counts, and each area's shade against its legend class.
 - **Statistics:** each city card's total and the records count. It doesn't check the box plot or the concentration curve.
 
 Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check how they look in a browser. They were written and run on Node 26.
 
-`palette.test.js` checks the colors themselves: every token is `oklch()` and inside the sRGB gamut, each chart and map color in `display.js` equals its token in both themes, text and focus rings reach 4.5:1 or 3:1 on the surfaces they sit on, each city color reaches 3:1 on the chart surface, the sequential ramp keeps one hue and darkens at every step, and the three city colors stay apart under simulated red-green color-vision deficiency. Tritanopia, which is rare, brings the blue and the teal close in dark mode; the test holds that where it is, and the charts name each city in a legend, label or hover box.
+`palette.test.js` checks the colors themselves: every token is `oklch()` and inside the sRGB gamut, each chart and map color in `display.js` equals its token in both themes, text and focus rings reach 4.5:1 or 3:1 on the surfaces they sit on, each city color reaches 3:1 on the chart surface, the sequential ramp keeps one hue and darkens at every step, and the three city colors stay apart under simulated red-green color-vision deficiency. Tritanopia, which is rare, brings the blue and the teal close in dark mode; the test holds that where it is, and the charts name each city in a legend, label or hover card.
 
 `tokens.test.js` checks the stylesheets against `shared/tokens.css`: every page loads it first, no other stylesheet holds a raw color, a raw text size or a dark-mode color rule, each page has a token block named after its `<main>` class that sets only its own or shared tokens, dark mode redefines only tokens that light mode has, and every token used is defined and every token defined is used.
 
@@ -260,7 +261,7 @@ Offenses over time, with a line for each selected city and each picked crime. Th
   - **Per crime:** one panel per item, one line per city in the city colors.
   - **Combined:** one plot. The color is the city and the dash pattern is the item, in item order (solid, dotted, dashed, long dash, dash-dot, long dash-dot).
 - With more than six items the chart shows one summed line per city, thicker and in the city color, and the Plot type pills are disabled, still showing the chosen type; the note asks for six or fewer crimes. A whole group counts as one. The chosen type returns once the selection fits again.
-- Hover lists every line under the cursor with its city and crime, or "Total" for a summed line, so it works as the legend. With a rolling average on, each line keeps one hover row, with its averages beside the count: "San Diego · Violent: 14 (7-day 11.3 · 28-day 10.9)". City labels at the line ends appear only when the city alone identifies a line: one item, or the summed lines. With an average on, each label sits at the end of the line's longest average, or of its counts when they are emphasized. A single city or crime panel keeps its heading.
+- Hover lists every line under the cursor with its city and crime, or "Total" for a summed line, so it works as the legend. The card is headed by the period; with several crimes per city, its rows sit under a heading per city. With a rolling average on, each line keeps one row, with its averages beside the count: "Violent 14 (7-day 11.3 · 28-day 10.9)". City labels at the line ends appear only when the city alone identifies a line: one item, or the summed lines. With an average on, each label sits at the end of the line's longest average, or of its counts when they are emphasized. A single city or crime panel keeps its heading.
 - **Period:** day, week (Monday to Sunday) or month. Weeks and months that aren't fully inside the date range or a city's data are left out, so a partial last month doesn't look like a drop. Monthly points always have markers; a daily or weekly line with a single point, such as a one-week range, gets a marker so it stays visible. A summed line's marker is larger. When the chart has only one period, the date axis spans a few days around it and its one tick names the period, such as "Week of Jan 6, 2025".
 - **Rolling average:** None, 7-day, 28-day or Both, for the Day period. Each average point is the mean of that day and the days before it, drawn over the daily counts in the same color and dash. The average looks back before the start date when the data allows. A window with no offenses is exactly 0, so indexing reports it rather than scaling by a rounding remainder. With Both on, the 28-day line is the wider of the two: color and dash already name the city and crime, so the averages are told apart by width.
 - **Counts:** a button that appears only while an average is on, and cycles through three states. Its label names the current state, and it reads as pressed away from the default. It keeps its state while hidden, for example on the Week period.
@@ -294,7 +295,7 @@ Marking is emphasis only. No filter changes and no number, shade, trend line or 
 - **Focus** shows as the same ring on every button, pill, field and picker. A date field is focused part by part, so its ring follows focus anywhere inside it.
 - **Motion:** with the system's reduce-motion setting on, no transition or animation runs and no scroll is smoothed (`shared/base.css`).
 - **Short windows**, such as a phone on its side (560px tall or less): the docked filter line stays, and the page links and the tabs scroll away, so the sticky layers leave most of the window to the charts.
-- **Color vision:** the three city colors stay apart for red-green deficiencies (`palette.test.js`). For tritanopia, the Los Angeles blue and the San Francisco teal are close; every chart also names its cities in a legend, label or hover box, so color is never the only cue.
+- **Color vision:** the three city colors stay apart for red-green deficiencies (`palette.test.js`). For tritanopia, the Los Angeles blue and the San Francisco teal are close; every chart also names its cities in a legend, label or hover card, so color is never the only cue.
 
 The team checked these with a headless browser and automated scans (axe-core, WCAG 2.2 A and AA rules), not with a person using a screen reader. Treat the page as checked against those rules, not as certified.
 
@@ -306,6 +307,15 @@ The team checked these with a headless browser and automated scans (axe-core, WC
 - Each city's data ends on a different day, and the last few days fill in late. The Trends and category notes name the end date for any city that stops before the selected range does.
 - LA only includes offenses with a victim. Read the data contract's known limitations before comparing cities.
 - While the data loads, a message above the tabs says so and each chart's place is held. If a data file fails to load, the message names the file and offers a Try again button. If one tab fails to draw, that tab says so and offers the same button; the filters keep their selection and the other tabs still work. On Compare and Statistics, one figure that fails to draw gets a message of its own and the tab's other figures still draw (`drawParts`). If the charting or map library itself did not load, the tab says that and offers to reload the page. The messages come from `shared/feedback.js`.
+
+### Hover cards
+
+Every hover popup on the site is a hover card (`shared/hover-card.js`, styled in `shared/hover-card.css`): a rounded card with a header strip in the color of what is under the pointer (the city, crime group or segment, or who a timeline event concerns), white text on it, then the headline number with its unit and the rows behind it. Trends heads its card with the period instead, in the accent color, and gives each line a dot in its color.
+
+- **Charts** pass `drawChart` (`shared/display.js`) a `describe(points)` function that turns Plotly's hover points into a card model; `cardsFor(cards)` makes one from cards worked out ahead. Plotly's own hover box is turned off for those traces.
+- **Maps** show the card in the page, not inside the map, so it is never cut off at the map's edge. A tap shows it too, and the picker under each map shows the same card as one line of text.
+- The card sits beside the pointer and flips to the other side near a window edge. Scrolling, Escape or a press elsewhere hides it.
+- **Tips:** a button with a `data-tip` attribute (the theme toggle, the download buttons, Follow scrolling, the Counts button and the filter count badge) shows that text in a small card after the pointer rests on it, or at once when the keyboard reaches it. They replace the browser's own `title` tips, which showed late, could not be styled and never appeared for the keyboard.
 
 ### Saving a figure
 
@@ -451,7 +461,7 @@ What the page and its `data/` files come from. Publishers, links and dates are i
 | City of Los Angeles LAPD map service, reporting districts | LAPD area shapes on the LA map (`data/lapd_divisions.geojson`) |
 | Census TIGERweb generalized counties, 1:5,000,000 | The county outlines behind the home page banner (`data/county_outlines.geojson`) |
 | `ca_zip_codes.geojson` (likely the CA Zip Code Boundaries dataset on data.ca.gov; unverified) | ZIP shapes on the SD and SF maps, and the overlay behind the LA area estimates |
-| `ca_socioeconomic_2018_present.csv` (likely Census American Community Survey 5-year estimates by ZCTA; unverified) | ZIP tooltips and rates on the SD and SF maps, and the LA area estimates |
+| `ca_socioeconomic_2018_present.csv` (likely Census American Community Survey 5-year estimates by ZCTA; unverified) | ZIP hover cards and rates on the SD and SF maps, and the LA area estimates |
 | Leaflet 1.9.4 (unpkg CDN) | The Map tab |
 | Plotly.js 3.1.0 (Plotly CDN) | Trends and Compare charts |
 | html-to-image 1.11.11 (jsDelivr CDN) | Saving the timeline and tables as images, and the fonts in saved charts |

@@ -92,11 +92,11 @@ describe('the shared banner', () => {
     const toggle = document.getElementById('themeToggle');
     assert.equal(document.documentElement.dataset.theme, 'dark');
     assert.equal(toggle.textContent.trim(), 'Light mode');
-    assert.equal(toggle.title, 'Switch to light mode');
+    assert.equal(toggle.dataset.tip, 'Switch to light mode');
     toggle.click();
     assert.equal(document.documentElement.dataset.theme, 'light');
     assert.equal(toggle.textContent.trim(), 'Dark mode');
-    assert.equal(toggle.title, 'Switch to dark mode');
+    assert.equal(toggle.dataset.tip, 'Switch to dark mode');
     assert.deepEqual(themeChanges, ['light']);
   });
 
@@ -122,7 +122,7 @@ describe('the shared banner', () => {
       assert.equal(document.documentElement.dataset.theme, expected, `saved ${saved}`);
       const { setUpBanner } = await importFrontend('shared/banner.js');
       await setUpBanner();
-      assert.equal(document.getElementById('themeToggle').title, expected === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
+      assert.equal(document.getElementById('themeToggle').dataset.tip, expected === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
     }
   });
 

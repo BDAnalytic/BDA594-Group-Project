@@ -185,7 +185,7 @@ describe('the About page shell', () => {
     const scripts = [...document.querySelectorAll('script')].map((script) => script.getAttribute('src'));
     assert.deepEqual(scripts, ['shared/theme.js', 'about/about.js']);
     const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute('href'));
-    assert.deepEqual(sheets.filter((href) => !href.startsWith('https://fonts.googleapis.com')), ['shared/tokens.css', 'shared/base.css', 'about/about.css']);
+    assert.deepEqual(sheets.filter((href) => !href.startsWith('https://fonts.googleapis.com')), ['shared/tokens.css', 'shared/base.css', 'shared/hover-card.css', 'about/about.css']);
     assert.equal(sheets.filter((href) => href.startsWith('https://fonts.googleapis.com')).length, 1);
   });
 

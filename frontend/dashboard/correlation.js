@@ -2,7 +2,7 @@
 // socioeconomic factor. SD and SF have a point per ZIP code; LA has one per LAPD area, because
 // LAPD reports where crimes happened by area only.
 
-import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from '../shared/display.js';
+import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, formatSpec, themeColors } from '../shared/display.js';
 import { downloadButton } from '../shared/figure-export.js';
 import { categoryMatches, filters } from './filters.js';
 import { settingsSummary } from '../shared/controls.js';
@@ -19,23 +19,23 @@ const CHART_CONFIG = { showTips: false };
 
 /**
  * The socioeconomic factors on the x-axis. `zipField` is the column in socioeconomic.csv and
- * `areaField` the key in lapd_area_socioeconomic.json; hover is the Plotly format for the x value.
+ * `areaField` the key in lapd_area_socioeconomic.json; `format` writes an x value for a hover card.
  */
 const FACTORS = {
   poverty: {
     label: 'Poverty rate', axis: 'Poverty rate', short: 'poverty rate',
     zipField: 'Poverty_Rate', areaField: 'poverty_rate',
-    axisFormat: { tickformat: '.0f', ticksuffix: '%' }, hover: '%{x:.1f}%',
+    axisFormat: { tickformat: '.0f', ticksuffix: '%' }, format: (x) => `${formatSpec(x, '.1f')}%`,
   },
   income: {
     label: 'Median household income', axis: 'Median household income', short: 'median household income',
     zipField: 'Median_Household_Income', areaField: 'median_household_income',
-    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, hover: '$%{x:,.0f}',
+    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, format: (x) => `$${formatSpec(x, ',.0f')}`,
   },
   homeValue: {
     label: 'Median home price', axis: 'Median home price (Census median home value)', short: 'median home value',
     zipField: 'Median_Home_Value', areaField: 'median_home_value',
-    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, hover: '$%{x:,.0f}',
+    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, format: (x) => `$${formatSpec(x, ',.0f')}`,
   },
 };
 
@@ -294,6 +294,22 @@ function showStat(stat, rho, count) {
   stat.replaceChildren(' · Spearman ', unbroken(`ρ = ${rho.toFixed(2)}`), ' ', unbroken(`(n = ${count})`));
 }
 
+/** The hover card for one place: its rate, then the factor and the numbers behind the rate. */
+export function pointCard(point, cityName, color, factor) {
+  return {
+    color,
+    title: point.label,
+    subtitle: cityName,
+    value: formatSpec(point.y, ',.0f'),
+    unit: 'offenses per 100,000',
+    sections: [{ rows: [
+      { label: factor.label, value: factor.format(point.x) },
+      { label: 'Offenses', value: formatSpec(point.count, ',.0f') },
+      { label: 'Population', value: formatSpec(point.population, ',.0f') },
+    ] }],
+  };
+}
+
 function drawCity(data, city, factor, theme, scale) {
   const block = blockFor(city, data.cities[city].name);
   const log = scale === 'log';
@@ -333,11 +349,7 @@ function drawCity(data, city, factor, theme, scale) {
     mode: 'markers',
     x: xs,
     y: ys,
-    text: shown.map((point) => point.label),
-    customdata: shown.map((point) => [point.count, point.population]),
     marker: { color: theme.cities[city], size: 10, opacity: 0.8, line: { color: theme.surface, width: 1 } },
-    hovertemplate: `<b>%{text}</b><br>${factor.label}: ${factor.hover}`
-      + '<br>Offenses per 100,000: %{y:,.0f}<br>Offenses: %{customdata[0]:,.0f}<br>Population: %{customdata[1]:,.0f}<extra></extra>',
   }];
   // On the log scale the line is fitted to log10(rate), so it is straight on the chart.
   const fit = linearFit(xs, log ? ys.map(Math.log10) : ys);
@@ -372,7 +384,11 @@ function drawCity(data, city, factor, theme, scale) {
   const layout = scatterLayout(theme, factor, log, top);
   // A copy: Plotly changes the layout's own range array when the chart is zoomed.
   block.drawnYRange = layout.yaxis.range ? [...layout.yaxis.range] : null;
-  drawChart(block.chart, traces, layout, CHART_CONFIG);
+  const describe = ([hovered]) => {
+    const point = hovered?.curveNumber === 0 ? shown[hovered.pointIndex ?? hovered.pointNumber] : null;
+    return point ? pointCard(point, data.cities[city].name, theme.cities[city], factor) : null;
+  };
+  drawChart(block.chart, traces, layout, CHART_CONFIG, describe);
   block.plotted = true;
   watchZoom(block);
   syncReset(block);

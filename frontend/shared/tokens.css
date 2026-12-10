@@ -66,6 +66,13 @@
   --card-kicker-size: var(--size-label);     /* the small label above a card's title */
   --card-title-size: var(--size-h2);
   --card-subtitle-size: var(--size-small);   /* headings inside a card */
+
+  /* Every page: hover cards (shared/hover-card.css) */
+  --tip-title-size: var(--size-detail);      /* the header's first line */
+  --tip-text-size: var(--size-small);        /* subtitle, rows, notes and button tips */
+  --tip-value-size: var(--size-h3);          /* the headline number */
+  --tip-head-ink: oklch(100% 0 0);           /* header text on the series color */
+  --tip-head-shadow: 0 1px 2px oklch(0% 0 0 / .45);   /* keeps that text readable on light colors */
   --note-size: var(--page-text-size);        /* gray notes, such as the line under a card's title */
 
   /* Every page: labels, status lines and tables */
@@ -178,8 +185,6 @@
   --chart-text: var(--text-secondary);
   --chart-grid: var(--border);
   --chart-outline: var(--text-soft);
-  --chart-hover-fill: oklch(100% 0 0);
-  --chart-hover-border: var(--line);
 
   /* Spacing between and inside blocks */
   --space-xs: 8px;
@@ -284,7 +289,6 @@
   --diverging-high: oklch(55.53% 0.1455 49);
   --diverging-ink: oklch(100% 0 0);
   --chart-text: var(--text);
-  --chart-hover-fill: oklch(13% 0.027 261.7);
 
   --shadow-banner: 0 2px 8px oklch(0% 0 0 / .28);
 }
@@ -348,7 +352,6 @@
   --recommendations-timeline-badge-size: var(--size-detail);
   --recommendations-timeline-date-size: 10.5px;  /* badge dates and the events table's dates */
   --recommendations-timeline-popup-size: var(--size-detail);
-  --recommendations-timeline-popup-date-size: var(--size-caption);
   --recommendations-timeline-legend-size: var(--size-detail);
 
   --recommendations-list-size: var(--size-body);
