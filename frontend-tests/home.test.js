@@ -70,10 +70,49 @@ describe('the home page findings', () => {
         { city: 'SD', date: '2025-01-05', category: 'Robbery', count: 9 },
       ],
     };
-    assert.deepEqual(home.typicalDays(data, RANGE, PICKED), [
-      { city: 'LA', name: 'Los Angeles', median: 2, peak: 3, peakDate: '2025-01-03' },
-      { city: 'SD', name: 'San Diego', median: 0, peak: 1, peakDate: '2025-01-04' },
+    const days = home.typicalDays(data, RANGE, PICKED);
+    assert.deepEqual(days.map((entry) => [entry.city, entry.name, entry.periods.day]), [
+      ['LA', 'Los Angeles', { median: 2, peak: 3, peakStart: '2025-01-03', count: 3 }],
+      ['SD', 'San Diego', { median: 0, peak: 1, peakStart: '2025-01-04', count: 3 }],
     ]);
+    // Three days from a Thursday hold no whole week, month or year, and no full year to chart.
+    assert.deepEqual(days.map((entry) => [entry.periods.week, entry.periods.month, entry.periods.year, entry.yearMedians]), [
+      [null, null, null, []], [null, null, null, []],
+    ]);
+  });
+
+  it('takes the median and busiest of whole periods only, not the median day scaled up', () => {
+    // From Wednesday Jan 1, 2025: a cut week, then two whole weeks (Monday Jan 6 and Jan 13), then a cut one.
+    const counts = [50, 50, 50, 50, 50, 1, 1, 1, 1, 1, 1, 1, 9, 9, 9, 9, 9, 9, 9, 2];
+    const days = counts.map((count, index) => [`2025-01-${String(index + 1).padStart(2, '0')}`, count]);
+    assert.deepEqual(home.periodSummary(days, 'week'), { median: 35, peak: 63, peakStart: '2025-01-13', count: 2 });
+    // The median day is 9, so seven median days would be 63: not the median week of the whole weeks.
+    assert.equal(home.periodSummary(days, 'day').median, 9);
+    assert.equal(home.periodSummary(days, 'month'), null, 'January is cut short');
+    // A tie goes to the earliest period.
+    assert.equal(home.periodSummary([['2025-01-01', 4], ['2025-01-02', 4]], 'day').peakStart, '2025-01-01');
+  });
+
+  it('turns a total over a span into the average day, week, month or year', () => {
+    assert.equal(home.perPeriod(730.5, 730.5, 'day'), 1);
+    assert.equal(home.perPeriod(730.5, 730.5, 'week'), 7);
+    assert.equal(home.perPeriod(730.5, 730.5, 'month'), 365.25 / 12);
+    assert.equal(home.perPeriod(730.5, 730.5, 'year'), 365.25);
+    // The ratio between two cities is the same in every period.
+    for (const period of home.PERIODS) assert.equal(home.perPeriod(300, 10, period) / home.perPeriod(100, 10, period), 3);
+  });
+
+  it('finds the full calendar years in a range, and the whole months the area counts cover', () => {
+    assert.deepEqual(home.fullYears({ start: '2020-01-01', end: '2026-11-28' }), [2020, 2021, 2022, 2023, 2024, 2025]);
+    assert.deepEqual(home.fullYears({ start: '2020-01-02', end: '2021-12-31' }), [2021]);
+    assert.deepEqual(home.fullYears(RANGE), []);
+    // January 2 to 4 counts all of January; Jan 2020 to Nov 28, 2026 runs to Nov 30.
+    assert.equal(home.monthSpanDays(RANGE), 31);
+    assert.equal(home.monthSpanDays({ start: '2020-01-01', end: '2026-11-28' }), 2526);
+  });
+
+  it('writes a figure to a sensible precision for its size', () => {
+    assert.deepEqual([3.333, 22.31, 156.2, 8148.4].map(home.periodNumber), ['3.33', '22.3', '156', '8,148']);
   });
 
   it('counts offenses per LAPD area for Los Angeles and per ZIP elsewhere, by crime group', () => {
@@ -122,7 +161,7 @@ describe('the home page findings', () => {
       density: 4000 / 3,   // C has no residents, so its size doesn't count
       povertyRate: 10,     // only A has a poverty count
       income: 80000,       // (50,000 × 1,000 + 90,000 × 3,000) / 4,000
-      perThousand: 10,
+      rate: 1000,          // 40 offenses per 4,000 residents
       groups: { Violent: 20, Property: 20 },
       offenses: 40,
     });
@@ -140,7 +179,7 @@ describe('the home page findings', () => {
     ];
     const offenses = new Map(areas.map((entry) => entry.offenses));
     const rows = areas.map((entry) => entry.row);
-    assert.deepEqual(home.povertyQuarters(rows, offenses), { low: 1, high: 5, lowBelow: 2, highAbove: 7, ratio: 5 });
+    assert.deepEqual(home.povertyQuarters(rows, offenses), { low: 100, high: 500, lowBelow: 2, highAbove: 7, ratio: 5 });
     assert.equal(home.povertyQuarters(rows.slice(0, 3), offenses), null);
   });
 });
@@ -156,29 +195,85 @@ describe('the home page on the checked-in data', () => {
     assert.ok(skipped.every((url) => !/geojson|hourly|socioeconomic/.test(url)), requested.join(', '));
   });
 
+  const TITLES = ['A day', 'A week', 'A month', 'A year', 'Each year'];
+  /** The card's slides, in order. */
+  const slides = (id) => [...document.querySelectorAll(`#${id} .period-slide`)];
+  /** Text from one slide: its city names, values or detail lines. */
+  const inSlide = (id, index, selector) => [...slides(id)[index].querySelectorAll(selector)].map((node) => node.textContent);
+  const number = (text) => Number(text.replace(/[^\d.]/g, ''));
+
+  it('gives every card a slide for each period and a chart of each full year, opening on the year', () => {
+    for (const id of ['compareCities', 'statisticsCities', 'povertyCities', 'mapCities']) {
+      assert.deepEqual(slides(id).map((slide) => slide.querySelector('h3').textContent), TITLES, id);
+      const dots = [...document.querySelectorAll(`#${id} .period-dot`)];
+      assert.equal(dots.length, 5);
+      assert.equal(dots.findIndex((dot) => dot.getAttribute('aria-current') === 'true'), 3, `${id} opens on A year`);
+      assert.equal(document.getElementById(id).getAttribute('aria-roledescription'), 'carousel');
+      // The chart slide draws 2020 to 2025: the full years, without the partial 2026.
+      const chart = slides(id)[4].querySelector('svg.year-chart');
+      assert.ok(chart, id);
+      assert.deepEqual([...chart.querySelectorAll('text.year-chart-axis')].map((node) => node.textContent).filter((text) => /^20\d\d$/.test(text)),
+        ['2020', '2021', '2022', '2023', '2024', '2025']);
+      assert.match(chart.querySelector('title').textContent, /2020 to 2025/);
+    }
+  });
+
   it('fills each card with an answer and a line per city, rates highest first', () => {
     for (const id of ['compareAnswer', 'statisticsAnswer', 'mapAnswer', 'povertyAnswer']) assert.ok(text(id).length > 20, id);
-    assert.equal(cityNames('compareCities').length, 3);
-    const rates = [...document.querySelectorAll('#compareCities .finding-city-value')].map((value) => Number(value.textContent.replaceAll(',', '')));
+    const names = inSlide('compareCities', 3, '.finding-city-name');
+    assert.equal(names.length, 3);
+    const rates = inSlide('compareCities', 3, '.finding-city-value').map(number);
     assert.deepEqual(rates, [...rates].sort((a, b) => b - a));
-    assert.match(text('compareAnswer'), new RegExp(`^${cityNames('compareCities')[0]} has the highest rate`));
-    assert.deepEqual(cityNames('statisticsCities'), ['Los Angeles', 'San Diego', 'San Francisco']);
-    assert.deepEqual(cityNames('mapCities'), ['Los Angeles', 'San Diego', 'San Francisco']);
-    assert.match(text('mapCities'), /area.*ZIP \d{5} · \w.*ZIP \d{5} · \w/);
-    assert.deepEqual(cityNames('povertyCities'), ['Los Angeles', 'San Diego', 'San Francisco']);
+    assert.match(text('compareAnswer'), new RegExp(`^${names[0]} has the highest rate`));
+    for (const id of ['statisticsCities', 'mapCities', 'povertyCities']) {
+      assert.deepEqual(inSlide(id, 3, '.finding-city-name'), ['Los Angeles', 'San Diego', 'San Francisco'], id);
+    }
+    assert.match(inSlide('mapCities', 3, '.finding-city-value').join(' '), /area.*ZIP \d{5} · \w.*ZIP \d{5} · \w/);
+  });
+
+  it('gives the same rates in every period, scaled by its length, so the ratios hold', () => {
+    const perDay = inSlide('compareCities', 0, '.finding-city-value').map(number);
+    const perYear = inSlide('compareCities', 3, '.finding-city-value').map(number);
+    perYear.forEach((rate, index) => assert.ok(Math.abs(rate / 365.25 - perDay[index]) < 0.06, `${rate} a year is ${perDay[index]} a day`));
+    assert.deepEqual(inSlide('compareCities', 1, '.finding-city-detail'), Array(3).fill('Offenses per 100,000 residents in an average week'));
+    const ratios = (index) => inSlide('povertyCities', index, '.finding-city-value');
+    assert.deepEqual(ratios(0), ratios(3), 'the poverty gap is the same a day as a year');
+    for (const line of inSlide('povertyCities', 2, '.finding-city-detail').filter((detail) => detail.includes('offenses'))) {
+      assert.match(line, /^[\d,.]+ vs [\d,.]+ offenses per 100,000 residents in an average month$/);
+    }
+  });
+
+  it('gives each city\'s median and busiest whole period, and flags a January 1 busiest day', () => {
+    const shapes = { 0: /^Busiest: \w{3} \d{1,2}, \d{4}, with [\d,]+$/, 1: /^Busiest: week of \w{3} \d{1,2}, \d{4}, with [\d,]+$/, 2: /^Busiest: \w{3} \d{4}, with [\d,]+$/, 3: /^Busiest: 20\d\d, with [\d,]+$/ };
+    for (const [index, shape] of Object.entries(shapes)) {
+      for (const line of inSlide('statisticsCities', index, '.finding-city-detail')) assert.match(line, shape);
+      for (const value of inSlide('statisticsCities', index, '.finding-city-value')) assert.match(value, new RegExp(`^[\\d,]+ a ${['day', 'week', 'month', 'year'][index]}$`));
+    }
+    assert.match(inSlide('statisticsCities', 3, '.period-note').join(), /^Median of the 6 full years, 2020 to 2025\.$/);
+    const busiestDays = inSlide('statisticsCities', 0, '.finding-city-detail');
+    const note = inSlide('statisticsCities', 0, '.period-note');
+    assert.equal(note.length, busiestDays.some((line) => line.startsWith('Busiest: Jan 1,')) ? 1 : 0);
+    assert.match(text('statisticsAnswer'), /^Los Angeles has the most offenses in a typical day, week, month and year: [\d,]+ on a median day\.$/);
   });
 
   it('compares each busiest area with its city: density, poverty, income, offenses per resident and crime mix', () => {
-    for (const item of document.querySelectorAll('#mapCities .finding-city')) {
+    const items = slides('mapCities')[3].querySelectorAll('.finding-city');
+    assert.equal(items.length, 3);
+    for (const item of items) {
       assert.match(item.style.getPropertyValue('--city'), /^#[0-9a-f]{6}$/, 'each line keeps its city color');
       const lines = [...item.querySelectorAll('.finding-city-detail')].map((line) => line.textContent);
       assert.equal(lines.length, 6, lines.join(' | '));
-      assert.match(lines[0], /^[\d,]+ offenses, \d+\.\d% of the city's total$/);
+      assert.match(lines[0], /^[\d,.]+ offenses in an average year, \d+\.\d% of the city's total$/);
       assert.match(lines[1], /^Population density (\d+% (higher|lower) than|about the same as) the city$/);
       assert.match(lines[2], /^Poverty \d+\.\d% \(city \d+\.\d%\)$/);
       assert.match(lines[3], /^Median household income \$[\d,.]+k \(city \$[\d,.]+k\)$/);
-      assert.match(lines[4], /^[\d,]+ offenses per 1,000 residents \(city [\d,]+\)$/);
+      assert.match(lines[4], /^[\d,.]+ offenses per 100,000 residents a year \(city [\d,.]+\)$/);
       assert.match(lines[5], /^(Violent|Property|Vehicle) crime \d+% of offenses \(city \d+%\)$/);
+    }
+    // The chart slide draws each busiest area against its whole city.
+    for (const chart of slides('mapCities')[4].querySelectorAll('svg.year-chart')) {
+      assert.equal(chart.querySelectorAll('polyline').length, 2);
+      assert.equal(chart.querySelectorAll('polyline[stroke-dasharray]').length, 1, 'the city line is dashed');
     }
     assert.match(text('mapAnswer'), /denser|more poverty/);
     assert.match(text('censusScope'), /^Census figures are \d{4} estimates by ZIP code/);
@@ -187,6 +282,7 @@ describe('the home page on the checked-in data', () => {
 
   it('states which crimes and dates the findings cover', () => {
     assert.match(text('findingsScope'), /^Violent, Property and Vehicle crimes from Jan 1, 2020 to \w{3} \d{1,2}, \d{4}, the dates all three cities cover\./);
+    assert.match(text('findingsScope'), /A figure for a day, week, month or year is the average over these dates; the charts show each full year, 2020 to 2025\.$/);
   });
 
   it('links each card to its dashboard tab', () => {

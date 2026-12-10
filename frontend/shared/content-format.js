@@ -120,7 +120,8 @@ export function checkContent(source) {
     for (const key of ['kicker', 'title', 'link']) text(`home.cards.${card}.${key}`, source?.home?.cards?.[card]?.[key]);
   }
 
-  for (const key of ['label', 'pause', 'play', 'show']) text(`home.carousel.${key}`, source?.home?.carousel?.[key]);
+  for (const key of ['label', 'show']) text(`home.carousel.${key}`, source?.home?.carousel?.[key]);
+  for (const key of ['day', 'week', 'month', 'year', 'years']) text(`home.carousel.periods.${key}`, source?.home?.carousel?.periods?.[key]);
   text('home.scope.title', source?.home?.scope?.title);
   for (const key of ['offenses', 'cities', 'days']) text(`home.scope.figures.${key}`, source?.home?.scope?.figures?.[key]);
   text('home.next.title', source?.home?.next?.title);

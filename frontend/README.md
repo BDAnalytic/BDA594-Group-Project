@@ -6,7 +6,7 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 
 | File | What it is |
 |---|---|
-| `index.html`, `home/home.js`, `home/home.css`, `home/carousel.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab, and the phone carousel of the first three (see [Home page](#home-page)) |
+| `index.html`, `home/home.js`, `home/home.css`, `home/carousel.js`, `home/year-chart.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab, each with its figures by period as slides and a chart of each full year (see [Home page](#home-page)) |
 | `dashboard.html` | Dashboard layout: banner, shared filter bar, tab bar and one panel per tab |
 | `dashboard/app.js` | Dashboard entry point: loads the data, sets up the banner, wires the filter bar and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
 | `dashboard/filters.js` | The shared filter bar and the `filters` state object every tab reads; also its defaults, which filters differ from them, the resets, and `setFilters` for a link |
@@ -360,9 +360,9 @@ Every page ends with the same footer, filled in by `footer.js` from `content.js`
 | Card | Finding | Links to |
 |---|---|---|
 | Compare | Offenses per 100,000 residents in each city, highest first | Compare, per 100,000 residents |
-| Statistics | Each city's median offenses a day, with its busiest day | Statistics |
-| Map + Census | Offenses per 1,000 residents in each city's highest-poverty quarter of areas against its lowest, pooled over each quarter's residents. Areas under 1,000 residents are left out | Correlation |
-| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 1,000 residents, and the crime group whose share differs most | Map |
+| Statistics | Each city's median offenses a day, week, month and year, with its busiest of each | Statistics |
+| Map + Census | Offenses per 100,000 residents in each city's highest-poverty quarter of areas against its lowest, pooled over each quarter's residents. Areas under 1,000 residents are left out | Correlation |
+| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 100,000 residents, and the crime group whose share differs most | Map |
 
 The page reads top to bottom as: what the findings cover (the scope sentence and three figures worked out from the data: offenses counted, cities, days covered), the four findings, the census note, and three closing links (the dashboard, the recommendations, the methodology).
 
@@ -370,11 +370,24 @@ The first three findings are short (one figure a city), so they share a row of t
 
 | Window | The three short findings |
 |---|---|
-| Wider than 1000 px | Three cards side by side, each city's figure under the last |
-| 601 to 1000 px | One card a row, the three cities side by side |
-| 600 px and narrower | A carousel (`home/carousel.js`): one row that scrolls sideways, a card at a time, with the cards beside it showing at the faded edges |
+| Wider than 1000 px | Three cards side by side |
+| 601 to 1000 px | One card a row, the three cities side by side in each slide |
+| 600 px and narrower | One card a row, one city under another |
 
-The carousel moves on to the next card every 6 seconds and back to the first after the last. It holds while a finger, the mouse or the keyboard is on a card, while it is off screen and while the browser tab is hidden. A swipe, a sideways trackpad move or a dot stops it until the reader presses Play; scrolling the page up or down past it does not. With reduced motion asked for, it starts stopped. The dots name their cards for screen readers, and the row is announced as a carousel only while it is one. Tabbing to a card's link brings that card to the middle. Its label and button words are in `content.js` (`home.carousel`). The headings and link text of the scope and closing links are in `content.js` (`home.scope`, `home.next`).
+### Periods and the charts of each year
+
+Each card's figures are slides (`home/carousel.js`): **A day**, **A week**, **A month**, **A year** and **Each year**. Every card opens on A year. The slides sit in one row that scrolls sideways, the current slide in the middle with a strip of each neighbor showing at the edges, which fade while more slides lie beyond them. The carousel moves only when the reader moves it: a swipe or sideways scroll, a dot under it, or the left and right arrow keys on the dots. It never moves on its own. It is announced as a carousel of named slides, and tabbing into a slide brings it to the middle. The slide headings and the carousel's screen-reader words are in `content.js` (`home.carousel`).
+
+The period figures come from the same dates as before, worked out two ways:
+
+| Figure | A day, week, month or year |
+|---|---|
+| Rates and counts (Compare, the poverty quarters, the busiest area's offenses and rate) | The total over the dates, divided by the days it covers and multiplied by 1, 7, 30.44 (a 12th of 365.25) or 365.25: the average day, week, month or year. The daily data covers the shared dates; the monthly area data covers every day of the months they touch, so its totals are divided by those days. A ratio between two figures is the same in every period |
+| Medians and busiest periods (Statistics) | Worked out from the whole periods inside the dates: weeks from Monday, calendar months and calendar years. A period cut by either end is left out. A median week is not seven median days, so nothing is scaled. The year slide says how many full years its median comes from |
+
+When a city's busiest day is January 1, the day slide says that January 1 runs high every year and that reports with no known date may be filed under it.
+
+The **Each year** slide is a line chart of each full calendar year in the dates (2020 to 2025; the partial 2026 is left out): each city's rate (Compare), its median day within the year (Statistics), its highest- over lowest-poverty ratio (poverty), and the busiest area's rate against its whole city's (busiest area, one chart a city, the city dashed). `home/year-chart.js` draws them as plain SVG in the city colors, with each line's last value at its end after a dot in its color. Its text, a line per city, is the chart's screen-reader title. The area figures use one census year's populations for every year.
 
 Each card's link opens its dashboard tab set to the crimes and dates the findings use (`findingLinks` in `home.js`, written with `dashboardLink`), so the reader can check a finding against the charts; the dashboard says above its tabs what the link set. The offenses counted on this page equal the dashboard's header total after following a link.
 
@@ -382,7 +395,7 @@ Every finding uses Violent, Property and Vehicle crimes over the dates all three
 
 The census comparisons read `data/area_profiles.json`. A city's figures combine its own areas: ZIP codes with its postal name (San Diego also counts La Jolla and San Ysidro, its neighborhoods with their own post offices) and Los Angeles's 21 LAPD areas. The neighboring towns on San Diego's map, such as Chula Vista, are left out, since San Diego police don't patrol them. ZIP codes show an area name beside them, such as "ZIP 92101 · Downtown": a neighborhood inside the city, or the town's name elsewhere on the map. A city's median income is the mean of its areas' medians, weighted by residents. Offenses per resident run high in downtowns, where many people work or visit but few live. The page says the figures describe and don't show causes.
 
-The page loads only the seven data files it needs, plus the banner's outlines, and no charting or map libraries. Its styles are `shared/base.css`, which every page shares, and `home/home.css`.
+The page loads only the seven data files it needs, plus the banner's outlines, and no charting or map libraries: its charts are SVG drawn by `home/year-chart.js`. Its styles are `shared/base.css`, which every page shares, and `home/home.css`.
 
 ## Recommendations page
 

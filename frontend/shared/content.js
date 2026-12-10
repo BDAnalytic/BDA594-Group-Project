@@ -44,13 +44,18 @@ export const content = {
   home: {
     cards: {
       compare: { kicker: 'Compare', title: 'Which city has the highest crime rate?', link: 'Open Compare' },
-      statistics: { kicker: 'Statistics', title: 'What does a typical day look like?', link: 'Open Statistics' },
+      statistics: { kicker: 'Statistics', title: 'What does a typical day, month or year look like?', link: 'Open Statistics' },
       map: { kicker: 'Map + Census', title: 'Where are offenses concentrated?', link: 'Open the Map' },
       poverty: { kicker: 'Map + Census', title: 'How do offense rates differ with poverty?', link: 'Open Correlation' },
     },
-    // On a phone the first three cards become a carousel that moves on by itself. `label` names it for
-    // screen readers; `pause` and `play` are its button; `show` starts each dot's name ("Show: Which city…").
-    carousel: { label: 'Key findings', pause: 'Pause', play: 'Play', show: 'Show' },
+    // Each card's figures are slides, one a period, then a chart of each full year. `label` follows the
+    // card's question to name its carousel for screen readers ("Which city…? by period"); `show` starts
+    // each dot's name ("Show: A week"); `periods` heads the slides, in order.
+    carousel: {
+      label: 'by period',
+      show: 'Show',
+      periods: { day: 'A day', week: 'A week', month: 'A month', year: 'A year', years: 'Each year' },
+    },
     // The line above the cards that says what every finding covers; its sentence and the three
     // figures are worked out from the data. Each label follows its figure: "3 cities".
     scope: {

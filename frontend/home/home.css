@@ -20,112 +20,108 @@
   gap: 22px;
 }
 
-.finding-card-wide .finding-cities {
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 16px 24px;
-}
-
-/* The carousel's buttons show only on a phone (below). */
-.home-lead-controls {
-  display: none;
-}
-
-/* Narrower than three cards fit: one card a row, its cities side by side. */
+/* Narrower than three cards fit: one card a row. */
 @media (max-width: 1000px) {
   .home-lead-track {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .home-lead-track .finding-cities {
+/* Each card's figures are slides by period (carousel.js): one row that scrolls sideways, the current
+   slide in the middle with its neighbors showing at the edges. Each edge fades while more slides lie
+   beyond it. The row is positioned, so carousel.js measures each slide from its edge. */
+.period-carousel {
+  margin: 0 0 18px;
+}
+
+.period-track {
+  --fade-start: var(--home-carousel-fade);
+  --fade-end: var(--home-carousel-fade);
+  display: flex;
+  position: relative;
+  gap: var(--space-sm);
+  /* Each slide is as wide as the row less this padding, so it sits in the middle with a strip of
+     each neighbor showing in the padding. */
+  padding: 0 10%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+}
+
+.period-track::-webkit-scrollbar {
+  display: none;
+}
+
+.period-track::after {
+  /* Keeps the row's end padding after the last slide too. */
+  content: '';
+  flex: 0 0 1px;
+}
+
+.period-track.at-start {
+  --fade-start: 0px;
+}
+
+.period-track.at-end {
+  --fade-end: 0px;
+}
+
+.period-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: center;
+}
+
+.period-label {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-family: var(--font-heading);
+  font-size: var(--home-period-label-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.period-note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: var(--home-city-detail-size);
+  line-height: var(--leading-note);
+}
+
+.period-slide .finding-cities {
+  margin: 0;
+}
+
+/* One card a row: its cities side by side, as on the wide Map card. On a phone, one under another. */
+@media (max-width: 1000px) {
+  .home-lead-track .period-slide .finding-cities {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px 24px;
   }
 }
 
-/* On a phone the three cards are a carousel (carousel.js): one row that scrolls sideways, a card at a
-   time, with the cards beside it showing at the edges. The row runs to the edges of the screen, past
-   the page's side padding, and each edge fades while more cards lie beyond it. */
+.finding-card-wide .period-slide .finding-cities {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px 24px;
+}
+
 @media (max-width: 600px) {
-  .home-lead-track {
-    --fade-start: var(--home-carousel-fade);
-    --fade-end: var(--home-carousel-fade);
-    display: flex;
-    position: relative;
-    gap: var(--space-sm);
-    margin: 0 calc(-1 * var(--space-sm));
-    padding: 0 var(--space-sm);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
-  }
-
-  .home-lead-track::-webkit-scrollbar {
-    display: none;
-  }
-
-  .home-lead-track::after {
-    /* Keeps the page's side padding after the last card too. */
-    content: '';
-    flex: 0 0 1px;
-  }
-
-  .home-lead-track.at-start {
-    --fade-start: 0px;
-  }
-
-  .home-lead-track.at-end {
-    --fade-end: 0px;
-  }
-
-  .home-lead-track > .finding-card {
-    flex: 0 0 78%;
-    min-width: 0;
-    scroll-snap-align: center;
-  }
-
-  .home-lead-track .finding-cities {
+  .home-lead-track .period-slide .finding-cities,
+  .finding-card-wide .period-slide .finding-cities {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .home-lead-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-sm);
-    margin-top: var(--space-sm);
-  }
 }
 
-/* The page's side padding is 12 px on phones and 8 px on the smallest (base.css); the row runs past it. */
-@media (max-width: 380px) {
-  .home-lead-track {
-    margin: 0 calc(-1 * var(--space-xs));
-    padding: 0 var(--space-xs);
-  }
-}
-
-.home-lead-dots {
+/* Each dot is a 32 px target around a small mark; the current slide's mark is wider and accent blue. */
+.period-dots {
   display: flex;
+  justify-content: center;
+  margin-top: var(--space-xs);
 }
 
-button.home-lead-play {
-  width: auto;
-  min-height: 32px;
-  padding: 4px 14px;
-  border-color: var(--border-strong);
-  background: var(--surface-raised);
-  color: var(--text);
-  font-size: var(--home-carousel-button-size);
-}
-
-button.home-lead-play:hover {
-  background: var(--surface-hover);
-}
-
-/* Each dot is a 32 px target around a small mark; the current card's mark is wider and accent blue. */
-button.home-lead-dot {
+button.period-dot {
   display: grid;
   place-items: center;
   width: 32px;
@@ -135,7 +131,7 @@ button.home-lead-dot {
   background: none;
 }
 
-button.home-lead-dot::before {
+button.period-dot::before {
   content: '';
   width: 10px;
   height: 10px;
@@ -144,15 +140,70 @@ button.home-lead-dot::before {
   transition: width var(--motion-select) var(--ease-standard), background-color var(--motion-select) var(--ease-standard);
 }
 
-button.home-lead-dot[aria-current="true"]::before {
+button.period-dot[aria-current="true"]::before {
   width: 22px;
   background: var(--accent-stripe);
 }
 
-button.home-lead-play:focus-visible,
-button.home-lead-dot:focus-visible {
+button.period-dot:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* The chart of each full year (year-chart.js): as wide as its slide, up to the width where its text,
+   which grows with it, is still about the size of the text beside it. */
+.year-chart {
+  display: block;
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  margin-top: 4px;
+  overflow: visible;
+}
+
+.year-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.year-chart-axis {
+  fill: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: var(--home-chart-axis-size);
+}
+
+.year-chart-end {
+  fill: var(--text);
+  font-family: var(--font-data);
+  font-size: var(--home-chart-label-size);
+  font-weight: 600;
+}
+
+.year-chart-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+/* The key under a chart: each city's name after a dot in its color. */
+.year-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--home-city-detail-size);
+}
+
+.year-chart-key li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--city);
 }
 
 /* What every finding covers, said before the findings: a band the width of the cards below, with
