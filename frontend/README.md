@@ -9,7 +9,9 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 | `index.html`, `home/home.js`, `home/home.css` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
 | `dashboard.html` | Dashboard layout: banner, shared filter bar, tab bar and one panel per tab |
 | `dashboard/app.js` | Dashboard entry point: loads the data, sets up the banner, wires the filter bar and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
-| `dashboard/filters.js` | The shared filter bar and the `filters` state object every tab reads |
+| `dashboard/filters.js` | The shared filter bar and the `filters` state object every tab reads; also its defaults, which filters differ from them, the resets, and `setFilters` for a link |
+| `dashboard/toolbar.js` | The filter bar's open, closed and docked states: it stays at the top of the window as one line while the reader scrolls (see [Filter bar](#filter-bar)) |
+| `dashboard/link.js` | Reads and writes links into the dashboard that set filters, such as `dashboard.html?cities=LA&measure=rate#trends` (see [Links into the dashboard](#links-into-the-dashboard)) |
 | `dashboard/pills.js` | The pill buttons used by the filter bar and each tab's controls, single-choice or multi-select |
 | `dashboard/compare.js`, `statistics.js`, `correlation.js`, `map.js`, `trends.js` | One file per tab; the home page also borrows from `statistics.js` and `filters.js` |
 | `dashboard/dashboard.css` | The dashboard's own styles: tabs, filter bar, charts, maps and the Statistics tab |
@@ -73,7 +75,7 @@ Colors are written in OKLCH, `oklch(lightness% chroma hue)`, so a lighter or str
 
 Plotly, Leaflet and the saved images need sRGB hex, so the data colors (the last five families) are also kept as hex in `shared/display.js`, in `THEMES`, `SEQUENTIAL_RAMP` and `NO_DATA_COLOR`. `COLOR_TOKENS` in that file names the token each hex value mirrors. To change a data color, change it in both files; `frontend-tests/palette.test.js` fails when they differ. To get the OKLCH form of a hex color, use `hexToOklch` in `frontend-tests/helpers/oklch.js`. Browsers from before 2023 (Chrome 111, Safari 15.4, Firefox 113) do not read `oklch()`, and the site keeps no second palette for them.
 
-The same file holds the spacing steps (`--space-xs` to `--space-lg`), corner radii (`--radius-sm` to `--radius-pill`), line heights (`--leading-note`, `--leading-body`) and motion (`--motion-hover`, `--motion-select`, `--ease-standard`). Controls change color over the motion times when hovered or pressed; `shared/base.css` switches every transition off for readers who ask their system for reduced motion.
+The same file holds the spacing steps (`--space-xs` to `--space-lg`), corner radii (`--radius-sm` to `--radius-pill`), line heights (`--leading-note`, `--leading-body`), motion (`--motion-hover`, `--motion-select`, `--motion-panel`, `--ease-standard`) and `--site-nav-height`, the height of the page links that stay at the top of the window. Everything else that sticks to the top, and every jump to a place on a page, starts below that height. Controls change color over the motion times when hovered or pressed; `shared/base.css` switches every transition off for readers who ask their system for reduced motion.
 
 `frontend-tests/tokens.test.js` fails if a stylesheet other than `tokens.css` holds a raw color, a raw text size or a dark-mode color rule, uses a token that isn't defined, or if `tokens.css` defines a token nothing uses.
 
@@ -145,6 +147,8 @@ Plotly and Leaflet are stubbed, so the tests don't draw charts or the map; check
 
 `components.test.js` covers the shared pieces on their own: the state messages and their roles, the live region, the modified badge and reset button, the figure heading row, what a save says while it runs and after it works or fails, and the section navigation on a page that is not the About page. `dashboard-states.test.js` runs the dashboard through loading, a data file that fails to load, a retry that works, and a tab that fails to draw while the filters and the other tabs keep working.
 
+`filter-toolbar.test.js` covers the filter bar as a toolbar: its states as the page scrolls and as the reader opens and closes it, the folded categories, the count of changed filters, each reset and what it leaves alone, the short LA note, and that nothing about the analysis is stored. `link.test.js` covers reading and writing links into the dashboard, including every kind of wrong value. `dashboard-link.test.js` opens the dashboard from such a link and checks the filters, the tab and the message. The docked bar's layout and the sticky layers still need a browser check.
+
 `about.test.js` covers the About page: its sections and navigation, the content validator, the introduction and statistics (including that the offense counts match `data/compatibility_report.md`), the methodology diagram, the dataset cards, the personnel grid (names and initials read from `about-content.js`), where the ` -AI` markers may appear, and the stylesheet's narrow-screen and dark-mode rules. Scroll tracking and layout still need a browser check.
 
 ## What the page shows
@@ -156,7 +160,7 @@ The bar at the top applies to every tab. A change redraws the tab you're on, and
 - **Cities:** toggle Los Angeles, San Diego and San Francisco. All three start on, and at least one stays on. Each city keeps one color on every chart: LA blue, SD orange, SF aqua.
 - **Measure:** offense count, or offenses per 100,000 residents. Rates divide each day's offenses by the city's Census population for that year (`data/city_population.json`). There is no 2026 estimate yet, so 2026 uses 2025.
 - **Dates:** a preset pill (all data, last 12 months, last 90 days, each calendar year) or explicit **From** and **To** dates. Editing a date clears the preset pill, unless the dates match one.
-- **Crime group and Category:** pick any mix of crimes, such as all of Violent plus Burglary. Every tab adds the picked categories together. All 16 category pills are always shown, in display order, with a gap between crime groups.
+- **Crime group and Category:** pick any mix of crimes, such as all of Violent plus Burglary. Every tab adds the picked categories together. The crime groups are always shown. The 16 category pills are folded away under the **Category** button, which says how many are picked ("All 16 selected", "7 of 16 selected"); it unfolds them in display order, with a gap between crime groups. Folding and unfolding changes nothing that is picked.
   - Everything starts picked, with the All pill pressed. From there, clicking a group or category pill narrows to only that group or category.
   - After that, a category pill turns that category on or off. A group pill turns all of its categories on, or all off when they are already on. All picks everything again.
   - A group pill is pressed when all of its categories are picked, and half-pressed (a blue outline with a tinted fill and blue text, unlike a pressed pill's solid fill and white text) when only some are. All is pressed only when every category is picked.
@@ -164,6 +168,45 @@ The bar at the top applies to every tab. A change redraws the tab you're on, and
 - A yellow note appears when LA is selected with any Society or Other category picked, and names the affected groups. LA's data only includes offenses with a victim, so those numbers undercount.
 
 The first line of the filter card shows the selection and its total offenses, and each Trends and Compare chart note opens by naming the selection the same way ("Crimes shown: …"). When no selected city records the time of day, the empty Hour of day chart's note opens "Crimes selected: …" instead. Whole groups are named first, then categories picked from other groups ("Violent + Burglary"). Past three items the categories collapse to a count ("Violent + 4 categories"), and everything picked reads "All crime groups".
+
+**Changed filters and resets.** The bar's first line shows the selection and the offense total. Beside it, a blue count says how many of the four settings differ from their defaults. A setting counts once, however many clicks changed it:
+
+| Setting | Counts as changed when |
+|---|---|
+| Cities | Any city is switched off |
+| Measure | It is per 100,000 residents |
+| Dates | The range is anything but all the data, from a preset or the two date fields |
+| Crimes | Anything short of every crime is picked, by group or by category |
+
+A small **Reset** button appears beside each changed setting and puts only that setting back. **Reset filters** puts all four back. Neither changes anything outside the filter bar: the open tab, each tab's own controls, a chart's zoom, and whether the bar is open all stay as they are.
+
+**Staying in reach.** At the top of the page the bar is open in its place. Once the reader scrolls past it, it docks under the page links as one line: the selection and total, the count of changed filters, the LA note in short form ("LA's Society and Other numbers undercount.") and a **Show filters** button. The tabs stay just below it. Scrolling back up returns the bar to its place, open. `dashboard/toolbar.js` holds this logic:
+
+- **Automatic mode** is how every visit starts: open in its place, closed while docked.
+- **Show filters / Hide filters** opens or closes the bar wherever the page is and switches to **manual mode**, where scrolling no longer opens or closes it. Opened while docked, the bar lies over the page and scrolls inside itself if it is taller than the window; Escape closes it.
+- **Follow scrolling**, shown only in manual mode, returns to automatic mode.
+- The bar does not dock while the keyboard is on one of its controls, so the control in use is not taken away.
+- The bar keeps the height of its place while docked, so the page does not jump.
+
+None of this is stored. A reload, or a new visit, starts with the default filters, the Compare tab and the bar open in automatic mode. Only the theme is remembered (see [Banner](#banner)).
+
+#### Links into the dashboard
+
+A link can open the dashboard on a tab, with filters set:
+
+```
+dashboard.html?cities=LA,SD&crimes=Violent,Burglary&from=2025-01-01&to=2025-12-31&measure=rate#trends
+```
+
+| Part | Values |
+|---|---|
+| `cities` | City codes (`LA`, `SD`, `SF`), separated by commas |
+| `crimes` | Crime groups or categories by name, separated by commas, or `all` |
+| `from`, `to` | Dates as `YYYY-MM-DD`; either may be left out |
+| `measure` | `count` or `rate` |
+| `#tab` | `compare`, `statistics`, `correlation`, `map` or `trends` |
+
+`dashboard/link.js` checks every value against the data. What a link leaves out stays at its default, never at what an earlier visit had. A value the data does not have is ignored, and dates that reach past the data are cut to it. A message above the tabs says which filters the link set and what it could not use. The page does not rewrite its address, so a link opens the same view each time. `dashboardLink` in the same file writes such a link.
 
 ### Compare tab
 
@@ -256,6 +299,10 @@ Every page opens with the same banner, drawn by `banner.js` from `content.js` (`
 The right side shows the three cities' emblems from `images/`, in the title's order: the Los Angeles city seal and the San Diego and San Francisco police patches. Each file is 240 px tall and the page shows them at one shared height. On narrow screens they wrap below the buttons.
 
 Behind the text, faint outlines of California's 58 counties sit in the banner's left half. The state is turned 55° counterclockwise, so the coast runs along the bottom edge with the ocean below, from the north coast on the left to San Diego on the right. The map is fitted, bottom-aligned, inside the box that `.county-outlines` sets in `shared/base.css`: its `width` sets how much of the banner the map may span, and its `height` is the zoom. At a height of 100% the whole state shows; above that the map grows and the inland counties are cropped at the top (it is 150% now). The outlines come from `data/county_outlines.geojson`, a 50 KB file of simplified shapes, and are decoration only, hidden from screen readers. Nothing on the page waits for them, and if the file fails to load the banner shows no outlines.
+
+### Page links while scrolling
+
+Once the banner has scrolled out of view, `banner.js` shows the same four page links as one slim row fixed to the top of the window, with the open page underlined. The row is hidden again when the banner returns, so the two are never on screen together, and while hidden it is out of the tab order. A window under 560 px tall, such as a phone on its side, does not show it. On the dashboard the docked filter bar and the tabs sit below it; on the About page the contents list and the section picker do.
 
 ## Footer
 

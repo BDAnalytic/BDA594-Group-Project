@@ -1,5 +1,6 @@
 // The shared filter bar. Every tab reads `filters` when it renders.
 
+import { resetButton } from '../shared/controls.js';
 import { addDays } from '../shared/data.js';
 import { formatDate, joinNames, themeColors } from '../shared/display.js';
 import { createPills } from './pills.js';
@@ -17,8 +18,18 @@ export const UNRELIABLE_LA_GROUPS = ['Society', 'Other'];
 
 const elements = Object.fromEntries([
   'cityToggles', 'groupPills', 'categoryPills', 'rangePills', 'startDate', 'endDate',
-  'measurePills', 'filterNote',
+  'measurePills', 'filterNote', 'filterNoteShort', 'categoryToggle', 'categorySummary',
 ].map((id) => [id, document.getElementById(id)]));
+
+/**
+ * The four settings of the filter bar, in the order the bar shows them. Each counts once toward the
+ * number of changed filters, however many clicks it took and however many values it holds:
+ * - cities: any city switched off
+ * - measure: per 100,000 residents in place of the count
+ * - dates: a range other than all the data, whether from a preset or the two date fields
+ * - crimes: anything short of every crime, whether picked by group or by category
+ */
+export const FILTER_SETTINGS = ['cities', 'measure', 'dates', 'crimes'];
 
 /** The categories a user can pick, in display order: every category except Non-Crime. */
 function crimeCategories(data) {
@@ -106,6 +117,45 @@ function datePresets(first, last) {
 let groupPills = null;
 let categoryPills = null;
 let rangePills = null;
+// Set by setUpFilterBar: the defaults, and the functions that change the filters from outside the bar.
+let defaults = null;
+let controls = null;
+
+/** The filter settings that differ from their defaults, as names from FILTER_SETTINGS. */
+export function changedFilters() {
+  if (!defaults) return [];
+  const changed = {
+    cities: filters.cities.length !== defaults.cities.length,
+    measure: filters.measure !== defaults.measure,
+    dates: filters.start !== defaults.start || filters.end !== defaults.end,
+    crimes: filters.categories.length !== defaults.categories.length,
+  };
+  return FILTER_SETTINGS.filter((setting) => changed[setting]);
+}
+
+/**
+ * Puts one filter setting back to its default, or all four with no argument, and redraws. Nothing
+ * outside the filter bar changes: each tab's own controls, a chart's zoom and whether the bar is
+ * open stay as they are.
+ */
+export function resetFilters(setting = null) {
+  const settings = setting ? [setting] : FILTER_SETTINGS;
+  const values = {};
+  if (settings.includes('cities')) values.cities = defaults.cities;
+  if (settings.includes('measure')) values.measure = defaults.measure;
+  if (settings.includes('dates')) Object.assign(values, { start: defaults.start, end: defaults.end });
+  if (settings.includes('crimes')) values.categories = defaults.categories;
+  setFilters(values);
+}
+
+/**
+ * Sets filters from outside the bar, as a link into the dashboard does, repaints the bar and redraws.
+ * `values` holds any of cities, categories, start, end and measure, already checked against the data
+ * (see link.js); what it leaves out stays as it is.
+ */
+export function setFilters(values) {
+  controls.set(values);
+}
 
 /** Stores the picked categories in display order and repaints the group and category pills. */
 function setCategories(data, picked) {
@@ -156,6 +206,8 @@ function updateNote(data) {
   elements.filterNote.textContent = groups.length
     ? `LA only includes offenses with a victim, so its ${joinNames(groups)} numbers are unreliable and undercount.`
     : '';
+  elements.filterNoteShort.hidden = !groups.length;
+  elements.filterNoteShort.textContent = groups.length ? `LA's ${joinNames(groups)} numbers undercount.` : '';
 }
 
 /**
@@ -175,9 +227,48 @@ export function setUpFilterBar(data, onChange) {
     return button;
   }));
   paintCityToggles();
+  const pressCities = () => {
+    for (const button of elements.cityToggles.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(filters.cities.includes(button.dataset.city)));
+    }
+  };
+
+  // One reset beside each setting, shown only while that setting differs from its default.
+  const resets = Object.fromEntries(FILTER_SETTINGS.map((setting) => {
+    const reset = resetButton('Reset', () => resetFilters(setting));
+    reset.element.classList.add('filter-reset');
+    reset.element.setAttribute('aria-label', `Reset ${setting}`);
+    reset.element.hidden = true;
+    return [setting, reset.element];
+  }));
+  elements.cityToggles.after(resets.cities);
+  elements.measurePills.after(resets.measure);
+  elements.endDate.closest('.filter-field').append(resets.dates);
+  elements.groupPills.after(resets.crimes);
+
+  // The categories are the fine print of the crime groups, so they stay folded away until asked for.
+  // Folding them changes nothing that is picked.
+  const total = crimeCategories(data).length;
+  const showCategories = (open) => {
+    elements.categoryToggle.setAttribute('aria-expanded', String(open));
+    elements.categoryPills.hidden = !open;
+  };
+  elements.categoryToggle.addEventListener('click', () => {
+    showCategories(elements.categoryToggle.getAttribute('aria-expanded') !== 'true');
+  });
+  showCategories(false);
+
+  /** Brings everything beside the pills in line with the filters: resets, the category count, the LA note. */
+  const refresh = () => {
+    const changedNow = changedFilters();
+    for (const setting of FILTER_SETTINGS) resets[setting].hidden = !changedNow.includes(setting);
+    elements.categorySummary.textContent = allPicked(data)
+      ? `All ${total} selected` : `${filters.categories.length} of ${total} selected`;
+    updateNote(data);
+  };
 
   const changed = () => {
-    updateNote(data);
+    refresh();
     onChange();
   };
 
@@ -204,13 +295,19 @@ export function setUpFilterBar(data, onChange) {
     input.min = first;
     input.max = last;
   }
-  const applyPreset = (preset) => {
-    filters.start = elements.startDate.value = preset.start;
-    filters.end = elements.endDate.value = preset.end;
+  /** Sets the range, and presses the preset that covers exactly those dates, if one does. */
+  const setDates = (start, end) => {
+    filters.start = elements.startDate.value = start;
+    filters.end = elements.endDate.value = end;
+    const match = presets.find((preset) => preset.start === start && preset.end === end);
+    rangePills?.select(match ? match.value : '');
   };
-  applyPreset(presets[0]);
+  setDates(presets[0].start, presets[0].end);
   rangePills = createPills(elements.rangePills, presets, presets[0].value, (value) => {
-    applyPreset(presets.find((preset) => preset.value === value));
+    const preset = presets.find((candidate) => candidate.value === value);
+    setDates(preset.start, preset.end);
+    // Two presets can cover the same dates, such as All data and a year; the one clicked stays pressed.
+    rangePills.select(value);
     changed();
   });
 
@@ -247,7 +344,7 @@ export function setUpFilterBar(data, onChange) {
     });
   }
 
-  createPills(elements.measurePills, [
+  const measurePills = createPills(elements.measurePills, [
     { value: 'count', label: 'Offense count' },
     { value: 'rate', label: 'Per 100,000 residents' },
   ], filters.measure, (measure) => {
@@ -255,7 +352,30 @@ export function setUpFilterBar(data, onChange) {
     changed();
   });
 
-  updateNote(data);
+  defaults = {
+    cities: [...filters.cities], categories: [...filters.categories], start: filters.start, end: filters.end, measure: filters.measure,
+  };
+  controls = {
+    set(values) {
+      if (values.cities) {
+        filters.cities = cityCodes.filter((code) => values.cities.includes(code));
+        pressCities();
+      }
+      if (values.categories) {
+        setCategories(data, values.categories);
+        // A selection the group pills cannot show in full opens the categories, so it can be read.
+        const partial = selectionItems(data).some((item) => item.kind === 'category');
+        if (partial) showCategories(true);
+      }
+      if (values.start || values.end) setDates(values.start ?? filters.start, values.end ?? filters.end);
+      if (values.measure) {
+        filters.measure = values.measure;
+        measurePills.select(values.measure);
+      }
+      changed();
+    },
+  };
+  refresh();
 }
 
 /** One line describing the selection, for the page header. */

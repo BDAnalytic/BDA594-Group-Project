@@ -73,6 +73,7 @@
   --status-size: var(--size-label);
   --badge-size: 12px;                        /* the count of changed settings */
   --reset-size: var(--size-small);           /* reset buttons */
+  --site-nav-size: var(--size-small);        /* the page links that stay at the top while scrolling */
   --meta-size: var(--page-text-size);        /* summary lines, such as the dashboard's selection */
   --table-size: var(--size-small);
   --table-header-size: 11.5px;
@@ -201,7 +202,12 @@
      them off under prefers-reduced-motion. */
   --motion-hover: 100ms;   /* hover and focus */
   --motion-select: 150ms;  /* a pill or step being pressed */
+  --motion-panel: 200ms;   /* a panel or bar opening, closing or arriving */
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
+
+  /* The page links that stay at the top once the banner has scrolled away. Everything else that
+     sticks to the top, and every anchor jump, starts below this height. */
+  --site-nav-height: 44px;
 
   /* Shadows */
   --shadow-card: 0 1px 3px oklch(0% 0 0 / .04);
@@ -439,5 +445,12 @@
 @media (max-width: 380px) {
   .dashboard-page {
     --dashboard-tab-size: var(--size-label);
+  }
+}
+
+/* A short window, such as a phone on its side, has no room to spare for the page links. */
+@media (max-height: 560px) {
+  :root {
+    --site-nav-height: 0px;
   }
 }

@@ -74,6 +74,39 @@ function pageLink({ id, href, label }, currentPage) {
 }
 
 /**
+ * The page links again, as one slim row fixed to the top of the window. It shows only while the
+ * banner, which holds the full-size links, is scrolled out of view, so the reader never sees both.
+ * While hidden it is out of the tab order and unseen by screen readers.
+ */
+function setUpSiteNav(banner, pages) {
+  const nav = document.createElement('nav');
+  nav.id = 'siteNav';
+  nav.className = 'site-nav';
+  nav.setAttribute('aria-label', 'Pages');
+  nav.hidden = true;
+  const row = document.createElement('div');
+  row.className = 'site-nav-row';
+  row.append(...pages.map(({ id, href, label }) => {
+    const link = document.createElement('a');
+    link.className = 'site-nav-link';
+    link.href = href;
+    link.textContent = label;
+    if (id === banner.dataset.page) link.setAttribute('aria-current', 'page');
+    return link;
+  }));
+  nav.append(row);
+  document.body.prepend(nav);
+  // Shown once the banner has left through the top of the window. One measurement per scroll event
+  // is cheap, and a banner with no size (a page without a layout) never shows the row.
+  const update = () => {
+    const box = banner.getBoundingClientRect();
+    nav.hidden = box.height === 0 || box.bottom > 0;
+  };
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+}
+
+/**
  * Fills the page's #siteBanner. The page opens in the theme theme.js applied in the <head>: the one the
  * reader last chose, or dark. `onThemeChange` runs after each toggle, for the page to redraw anything
  * colored by the theme. Returns a promise that settles once the county outlines are drawn, or skipped
@@ -90,6 +123,8 @@ export function setUpBanner({ onThemeChange = () => {} } = {}) {
   const pages = (site.pages ?? []).map((page) => pageLink(page, banner.dataset.page));
   banner.querySelector('.banner-actions').replaceChildren(...pages);
   banner.querySelector('.banner-emblems').replaceChildren(...EMBLEMS.map(emblem));
+  document.getElementById('siteNav')?.remove();
+  setUpSiteNav(banner, site.pages ?? []);
 
   const toggle = banner.querySelector('#themeToggle');
   setTheme(toggle, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');

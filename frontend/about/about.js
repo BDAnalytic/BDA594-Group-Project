@@ -643,11 +643,13 @@ function stepDetails(step, onBack) {
 
 /**
  * The top of the part of the viewport nothing covers: the bottom of the sticky section picker on
- * narrow screens, or 0 when the picker is hidden, as on wide screens.
+ * narrow screens, or of the page links fixed to the top of the window while they show, or 0 when
+ * neither is there.
  */
 function uncoveredTop() {
   const picker = elements.sectionPicker.closest('.about-picker');
-  return Math.max(0, picker?.getBoundingClientRect().bottom ?? 0);
+  const pageLinks = document.getElementById('siteNav');
+  return Math.max(0, picker?.getBoundingClientRect().bottom ?? 0, pageLinks?.getBoundingClientRect().bottom ?? 0);
 }
 
 // Space left between the sticky picker and a details panel scrolled up to it.

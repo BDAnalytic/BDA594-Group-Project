@@ -215,13 +215,198 @@
 
 /* The dashboard's live summary of the selection, first in the filter card. */
 .filter-summary {
+  flex: 1 1 280px;
+  min-width: 0;
   margin: 0;
+}
+
+/* The dock keeps the filter bar's place in the page; toolbar.js gives it the bar's height while the
+   bar is docked at the top of the window, so nothing below moves. */
+.filter-dock {
+  margin-bottom: 16px;
+}
+
+/* The bar's first line: the selection, then the count of changed filters and the bar's buttons. */
+.filter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.filter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+button.filter-toggle,
+button.filter-follow {
+  width: auto;
+  min-height: 0;
+  padding: 6px var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: var(--reset-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+button.filter-toggle:focus-visible,
+button.filter-follow:focus-visible,
+button.disclosure:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+button.filter-follow[hidden],
+button.filter-reset[hidden] {
+  display: none;
+}
+
+/* A reset beside one setting is smaller than the one for the whole bar. */
+button.filter-reset {
+  padding: 4px 10px;
+}
+
+.filter-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.filter-panel[hidden] {
+  display: none;
+}
+
+/* Closed: one line. The selection is cut short with an ellipsis, and its full text is still read out. */
+.filter-bar.is-collapsed .filter-head {
+  flex-wrap: nowrap;
+}
+
+.filter-bar.is-collapsed .filter-summary {
+  flex: 1 1 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-bar.is-collapsed .filter-tools {
+  flex-wrap: nowrap;
+}
+
+.filter-bar.is-collapsed .filter-reset-all {
+  display: none;
+}
+
+/* Docked: fixed under the page links, across the page's own width (toolbar.js sets both properties).
+   Open, it lies over the page and scrolls inside itself when it is taller than the window. */
+.filter-bar.is-docked {
+  position: fixed;
+  top: var(--site-nav-height);
+  left: var(--filter-dock-left);
+  z-index: 20;
+  width: var(--filter-dock-width);
+  max-height: calc(100vh - var(--site-nav-height));
+  overflow-y: auto;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  box-shadow: var(--shadow-banner);
+  animation: layer-in var(--motion-panel) var(--ease-standard);
+}
+
+.filter-bar.is-docked.is-collapsed {
+  gap: 6px;
+  padding-block: 8px;
+}
+
+/* The docked line carries the LA warning in its short form; everywhere else the full sentence shows. */
+.filter-note-short {
+  display: none;
+}
+
+.filter-bar.is-docked.is-collapsed .filter-note {
+  display: none;
+}
+
+.filter-bar.is-docked.is-collapsed .filter-note-short:not([hidden]) {
+  display: block;
+  padding: 3px 10px;
+}
+
+/* Grid items are as wide as their longest line unless told otherwise, which would push the bar's
+   buttons out of a narrow window. */
+.filter-bar > * {
+  min-width: 0;
+}
+
+.filter-row .filter-field:first-child .disclosure .field-label {
+  flex: none;
+  width: auto;
+}
+
+@media (max-width: 800px) {
+  /* Two lines keep the offense count in view on a phone. */
+  .filter-bar.is-collapsed .filter-summary {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+/* The categories fold away under a button that names how many are picked. */
+button.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 0;
+  padding: 4px 8px 4px 0;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+}
+
+.filter-field:only-child .disclosure .field-label {
+  padding-top: 0;
+  text-align: left;
+}
+
+.disclosure-summary {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.disclosure-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--motion-panel) var(--ease-standard);
+}
+
+.disclosure[aria-expanded="true"] .disclosure-icon {
+  transform: rotate(180deg);
+}
+
+.filter-field:only-child .disclosure + .pill-group {
+  flex: 1 1 100%;
+}
+
+.pill-group[hidden] {
+  display: none;
 }
 
 .filter-bar {
   display: grid;
   gap: 12px;
-  margin-bottom: 16px;
   padding: 16px 18px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -443,8 +628,27 @@ button.pill.city-toggle[aria-pressed="false"] {
   font-size: var(--dashboard-filter-note-size);
 }
 
+/* The tabs stay in reach: they stick under the page links and the docked filter bar, whose closed
+   height toolbar.js measures. */
 .tab-bar {
+  position: sticky;
+  top: calc(var(--site-nav-height) + var(--filter-dock-height, 0px));
+  z-index: 10;
+  max-width: 100%;
   margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+/* While stuck, a strip of the page's color runs the window's width behind the tabs, so the charts
+   pass under it and not beside it. */
+.filters-docked .tab-bar {
+  box-shadow: 0 0 0 100vmax var(--page-bg);
+  clip-path: inset(0 -100vmax -8px -100vmax);
+}
+
+/* Each tab's charts and maps stack among themselves, below the layers that stick to the top. */
+.tab-panel {
+  isolation: isolate;
 }
 
 .chart-note {

@@ -2011,7 +2011,8 @@ describe('the methodology diagram', () => {
     const { window, document } = await setUp();
     const root = document.documentElement;
     const narrow = RULES.find((rule) => rule.media === '@media (max-width: 800px)' && rule.selector === '.about-section').declarations;
-    assert.equal(narrow['scroll-margin-top'], 'var(--picker-clearance, 96px)', 'the measured clearance, with a fallback without JavaScript');
+    assert.equal(narrow['scroll-margin-top'], 'calc(var(--site-nav-height) + var(--picker-clearance, 96px))',
+      'below the page links, the measured clearance, with a fallback without JavaScript');
     const sectionPadding = parseFloat(RULES.find((rule) => rule.media === null && rule.selector === '.about-section').declarations.padding);
 
     // A picker made 144 px tall by larger text.

@@ -18,8 +18,14 @@
   <main class="dashboard-container dashboard-page">
     <header id="siteBanner" data-page="dashboard"></header>
 
-    <section class="filter-bar" aria-label="Filters">
-      <p id="dashboardMeta" class="meta filter-summary"></p>
+    <!-- The dock keeps the filter bar's place in the page while the bar itself stays at the top of the window. -->
+    <div id="filterDock" class="filter-dock">
+    <section id="filterBar" class="filter-bar" aria-label="Filters">
+      <div class="filter-head">
+        <p id="dashboardMeta" class="meta filter-summary"></p>
+        <div id="filterTools" class="filter-tools"></div>
+      </div>
+      <div id="filterPanel" class="filter-panel">
       <div class="filter-row">
         <div class="filter-field">
           <span class="field-label" id="citiesLabel">Cities</span>
@@ -48,12 +54,20 @@
       </div>
       <div class="filter-row">
         <div class="filter-field">
-          <span class="field-label" id="categoryLabel">Category</span>
-          <div id="categoryPills" class="pill-group" role="group" aria-labelledby="categoryLabel"></div>
+          <button id="categoryToggle" class="disclosure" type="button" aria-expanded="false" aria-controls="categoryPills">
+            <span class="field-label" id="categoryLabel">Category</span>
+            <span id="categorySummary" class="disclosure-summary"></span>
+            <svg class="disclosure-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="categoryPills" class="pill-group" role="group" aria-labelledby="categoryLabel" hidden></div>
         </div>
       </div>
+      </div>
       <p id="filterNote" class="filter-note" hidden></p>
+      <!-- The same warning in fewer words, for the one-line bar that stays at the top of the window. -->
+      <p id="filterNoteShort" class="filter-note filter-note-short" hidden></p>
     </section>
+    </div>
 
     <div id="tabBar" class="dashboard-tabs tab-bar" role="tablist" aria-label="Dashboards">
       <button class="dashboard-tab active" type="button" role="tab" data-tab="compare" aria-selected="true" aria-controls="comparePanel">Compare</button>

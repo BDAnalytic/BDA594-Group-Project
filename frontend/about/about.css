@@ -51,8 +51,8 @@
 
 .about-toc {
   position: sticky;
-  top: 24px;
-  max-height: calc(100vh - 48px);
+  top: calc(var(--site-nav-height) + 24px);
+  max-height: calc(100vh - var(--site-nav-height) - 48px);
   overflow-y: auto;
 }
 
@@ -96,7 +96,7 @@
 .about-picker {
   display: none;
   position: sticky;
-  top: 0;
+  top: var(--site-nav-height);
   z-index: 2;
   flex-direction: column;
   gap: 6px;
@@ -121,7 +121,7 @@
 
 /* Sections: an editorial layout, with room above each heading for the sticky picker. */
 .about-section {
-  scroll-margin-top: 24px;
+  scroll-margin-top: calc(var(--site-nav-height) + 24px);
   padding: 8px 0 32px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 32px;
@@ -835,7 +835,7 @@
   .about-section {
     /* Clears the sticky picker: about.js sets the property from the picker's measured height, so
        larger text still clears it; 96 px covers the picker at its usual size without JavaScript. */
-    scroll-margin-top: var(--picker-clearance, 96px);
+    scroll-margin-top: calc(var(--site-nav-height) + var(--picker-clearance, 96px));
     padding-bottom: 24px;
     margin-bottom: 24px;
   }

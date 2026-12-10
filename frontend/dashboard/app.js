@@ -6,17 +6,30 @@ import { setUpFooter } from '../shared/footer.js';
 import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
 import { renderCorrelation } from './correlation.js';
 import { loadData } from '../shared/data.js';
-import { currentTheme, formatNumber } from '../shared/display.js';
+import { currentTheme, formatNumber, joinNames } from '../shared/display.js';
 import { showState, stateMessage } from '../shared/feedback.js';
 import { addFigureDownloads } from '../shared/figure-export.js';
-import { categoryMatches, describeSelection, filters, paintCityToggles, setUpFilterBar } from './filters.js';
+import {
+  categoryMatches, changedFilters, describeSelection, filters, paintCityToggles, resetFilters, setFilters, setUpFilterBar,
+} from './filters.js';
+import { readLink } from './link.js';
+import { setUpToolbar } from './toolbar.js';
 import { renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
 import { renderTrends, setUpTrends } from './trends.js';
 import { renderStatistics, setUpStatistics } from './statistics.js';
 
 const elements = Object.fromEntries([
-  'status', 'dashboardMeta', 'tabBar',
+  'status', 'dashboardMeta', 'tabBar', 'filterDock', 'filterBar', 'filterPanel', 'filterTools',
 ].map((id) => [id, document.getElementById(id)]));
+
+// The filter bar's open, closed and docked states. It works before the data arrives.
+const toolbar = setUpToolbar({
+  dock: elements.filterDock,
+  bar: elements.filterBar,
+  panel: elements.filterPanel,
+  tools: elements.filterTools,
+  onReset: () => resetFilters(),
+});
 
 const RENDERERS = {
   compare: renderCompare,
@@ -64,7 +77,36 @@ function renderActiveTab() {
 function render() {
   version += 1;
   elements.dashboardMeta.textContent = `${describeSelection(data)} · ${formatNumber(selectionTotal())} offenses`;
+  toolbar.update(changedFilters().length);
   renderActiveTab();
+}
+
+/**
+ * Draws the page for the first time. A link into the dashboard may ask for filters: they are applied,
+ * and a message above the tabs says which filters the link set and anything it asked for that the
+ * data does not have. A plain address opens on the defaults.
+ */
+function openLink() {
+  const groups = {};
+  for (const { category, group } of data.categories) {
+    if (group !== 'Non-Crime') (groups[group] ??= []).push(category);
+  }
+  const link = readLink(window.location.search, {
+    cities: Object.keys(data.cities), groups, first: filters.start, last: filters.end,
+  });
+  // Setting the filters draws the page; otherwise it is drawn here.
+  if (link.applied.length) setFilters(link.filters);
+  else render();
+  if (!link.applied.length && !link.problems.length) return;
+  const set = joinNames(link.applied);
+  const message = stateMessage(link.problems.length ? 'partial' : 'info',
+    link.applied.length ? `This link set the ${set}.` : 'This link\'s filters could not be used, so the defaults are shown.',
+    {
+      detail: [...link.problems, link.applied.length ? 'Reset filters returns to the defaults.' : ''].filter(Boolean).join(' '),
+      action: { label: 'Dismiss', onClick: () => message.remove() },
+    });
+  message.classList.add('link-message');
+  elements.tabBar.before(message);
 }
 
 /** Shows a tab's panel, rendering it first if the filters changed since it was last drawn. */
@@ -149,7 +191,7 @@ async function load() {
   setUpCompare(data);
   setUpMap(data);
   setUpStatistics(data);
-  render();
+  openLink();
   const { metadata } = data;
   elements.status.textContent = `Data exported ${metadata.exported_at.slice(0, 10)} from crime.db built ${metadata.database_built_at.slice(0, 10)}.`;
 }

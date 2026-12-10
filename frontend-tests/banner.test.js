@@ -32,6 +32,28 @@ describe('the shared banner', () => {
     }
   });
 
+  it('keeps the page links in a slim row for the top of the window, hidden until the banner scrolls away', async () => {
+    const pages = [['Home', 'index.html'], ['Dashboard', 'dashboard.html'], ['Lessons & Recommendations', 'recommendations.html'], ['About us', 'about.html']];
+    for (const [, file] of pages) {
+      const { document, banner } = await bannerOn(file);
+      const nav = document.getElementById('siteNav');
+      assert.equal(document.querySelectorAll('#siteNav').length, 1, file);
+      assert.equal(nav.hidden, true, `${file}: out of sight, the tab order and the reading order while the banner shows`);
+      assert.equal(nav.getAttribute('aria-label'), 'Pages');
+      assert.deepEqual([...nav.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]),
+        buttonsOf(banner), `${file}: the same links, in the same order, with the same page marked`);
+
+      // The banner leaves through the top of the window, then comes back.
+      const { window } = document.defaultView;
+      banner.getBoundingClientRect = () => ({ height: 300, bottom: -20 });
+      window.dispatchEvent(new window.Event('scroll'));
+      assert.equal(nav.hidden, false, file);
+      banner.getBoundingClientRect = () => ({ height: 300, bottom: 120 });
+      window.dispatchEvent(new window.Event('scroll'));
+      assert.equal(nav.hidden, true, file);
+    }
+  });
+
   it('shows the same title, intro and emblems on every page, and each page has only the one banner', async () => {
     const texts = [];
     for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
