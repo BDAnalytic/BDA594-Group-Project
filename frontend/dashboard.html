@@ -213,7 +213,10 @@
         <div class="stats-threshold-row">
           <div class="stats-threshold-slider">
             <span id="statsThresholdMin" class="stats-threshold-end" aria-hidden="true">100</span>
-            <input type="range" id="statsThresholdInput" class="stats-threshold-range" min="100" max="1000" step="10" value="400" aria-labelledby="statsThresholdQuestion">
+            <span id="statsThresholdTrack" class="stats-threshold-track">
+              <input type="range" id="statsThresholdInput" class="stats-threshold-range" min="100" max="1000" step="10" value="400" aria-labelledby="statsThresholdQuestion">
+              <span id="statsThresholdBubble" class="stats-threshold-bubble" aria-hidden="true">400</span>
+            </span>
             <span id="statsThresholdMax" class="stats-threshold-end" aria-hidden="true">1,000</span>
           </div>
           <label class="stats-threshold-switch">

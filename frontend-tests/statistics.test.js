@@ -271,8 +271,9 @@ describe('Statistics tab', () => {
       setThreshold('650');
       assert.equal(question(), 'How many days since 2025 did each city record at least 650 offenses?');
       assert.equal(input.getAttribute('aria-valuetext'), '650 offenses');
-      // The bar is filled up to the knob: 550 of the 900 between the ends.
-      assert.equal(input.style.getPropertyValue('--fill'), '61.11%');
+      // The bar is filled up to the knob: 550 of the 900 between the ends. The bubble shows the number.
+      assert.equal(document.getElementById('statsThresholdTrack').style.getPropertyValue('--fill'), '61.11');
+      assert.equal(document.getElementById('statsThresholdBubble').textContent, '650');
     });
 
     it('gives each city a row: its days at or above the number, their share of days, and of offenses', async () => {
@@ -338,6 +339,17 @@ describe('Statistics tab', () => {
       near(figures.dayShare, 100 / 3);
       near(figures.offenseShare, 500 / 6);
       assert.deepEqual(stats.thresholdFigures(new Map(), new Map(), 1), { days: 0, totalDays: 0, dayShare: 0, offenseShare: 0 });
+    });
+
+    it('shows the bubble above the knob only while the slider is dragged', async () => {
+      await renderBig({});
+      const view = document.defaultView;
+      const track = document.getElementById('statsThresholdTrack');
+      assert.equal(track.classList.contains('is-dragging'), false);
+      document.getElementById('statsThresholdInput').dispatchEvent(new view.Event('pointerdown', { bubbles: true }));
+      assert.equal(track.classList.contains('is-dragging'), true);
+      view.dispatchEvent(new view.Event('pointerup'));
+      assert.equal(track.classList.contains('is-dragging'), false);
     });
 
     it('says so when a city has no data in the selected dates', async () => {

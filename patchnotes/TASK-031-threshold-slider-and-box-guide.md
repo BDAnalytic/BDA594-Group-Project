@@ -28,3 +28,10 @@
 - **The slider matches the theme.** The browser's own slider is replaced by a rounded bar that fills in `--accent` up to the knob and shows `--accent-tint` past it, and a tall rounded-rectangle knob in `--accent`, ringed in the card's background so it stands off the bar. The knob darkens on hover and drag, and keyboard focus rings it in `--focus-ring`. High-contrast (forced colors) mode keeps the browser's own slider.
 - **In tokens.css:** `--dashboard-threshold-question-size`, `--dashboard-threshold-track-height`, `--dashboard-threshold-knob-width`, `--dashboard-threshold-knob-height` and `--dashboard-threshold-knob-radius`.
 - `statistics.js` sets `--fill` on the slider so the bar fills up to the knob; `statistics.test.js` checks it.
+
+## Follow-up: the number above the knob while dragging
+
+- **A bubble shows the number while the knob is dragged** by mouse, pen or touch. It sits centered above the knob with a point aimed at it, in `--accent` with `--text-on-accent`, follows it along the bar, and fades out on release. Keyboard use leaves it hidden, as the question's number already changes.
+- The slider sits in a wrapper, `#statsThresholdTrack`, which carries `--fill` (now 0 to 100, a plain number) for both the bar and the bubble, and the `is-dragging` class while a pointer holds the knob.
+- **In tokens.css:** `--dashboard-threshold-bubble-size`.
+- `statistics.test.js`: the bubble's number and the drag state set on pointer down and cleared on release.

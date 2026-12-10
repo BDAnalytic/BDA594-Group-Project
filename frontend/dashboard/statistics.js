@@ -165,6 +165,7 @@ function getElements() {
     'statsKpiGrid', 'statsBoxChart', 'statsLorenzChart',
     'statsThresholdInput', 'statsThresholdOutput', 'statsThresholdRecords', 'statsThresholdValue',
     'statsThresholdUnit', 'statsThresholdPeriod', 'statsThresholdMin', 'statsThresholdMax',
+    'statsThresholdTrack', 'statsThresholdBubble',
     'statsTableSearch', 'statsExportCsv', 'statsDataTable', 'statsTableBody',
     'statsTableCount', 'statsPageInfo', 'statsPrevPage', 'statsNextPage', 'statsSettings',
   ].map((id) => [id, document.getElementById(id)])));
@@ -639,6 +640,7 @@ export function thresholdFigures(values, counts, threshold) {
 function updateThresholdQuery() {
   const {
     statsThresholdInput, statsThresholdOutput, statsThresholdValue, statsThresholdUnit, statsThresholdPeriod,
+    statsThresholdTrack, statsThresholdBubble,
   } = getElements();
   if (!statsThresholdInput || !statsThresholdOutput || !cachedData) return;
 
@@ -653,9 +655,11 @@ function updateThresholdQuery() {
     statsThresholdPeriod.textContent = thresholdPeriod(filters.start, filters.end, cities);
   }
   statsThresholdInput.setAttribute('aria-valuetext', `${shown} ${range.unit}`);
-  // How far along the slider's bar is filled, for the CSS track.
+  // How far along the slider's bar is filled, for the CSS track and the bubble above the knob, which
+  // read it from the slider's wrapper.
   const fill = ((threshold - range.min) / (range.max - range.min)) * 100;
-  statsThresholdInput.style.setProperty('--fill', `${Math.min(100, Math.max(0, fill)).toFixed(2)}%`);
+  statsThresholdTrack?.style.setProperty('--fill', Math.min(100, Math.max(0, fill)).toFixed(2));
+  if (statsThresholdBubble) statsThresholdBubble.textContent = shown;
   markThreshold(threshold);
 
   thresholdDays = new Set();
@@ -860,6 +864,17 @@ export function setUpStatistics(data) {
     }
     settings?.update();
   };
+  // The bubble with the number floats above the knob only while it is dragged, by mouse, pen or touch.
+  if (els.statsThresholdInput && els.statsThresholdTrack) {
+    const endDrag = () => els.statsThresholdTrack.classList.remove('is-dragging');
+    els.statsThresholdInput.addEventListener('pointerdown', () => {
+      els.statsThresholdTrack.classList.add('is-dragging');
+      window.addEventListener('pointerup', endDrag, { once: true });
+      window.addEventListener('pointercancel', endDrag, { once: true });
+    });
+    els.statsThresholdInput.addEventListener('blur', endDrag);
+  }
+
   els.statsThresholdInput?.addEventListener('input', () => {
     if (typeof requestAnimationFrame !== 'function') return followThreshold();
     cancelAnimationFrame(thresholdFrame);

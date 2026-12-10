@@ -896,12 +896,57 @@ button.pill[hidden]:not(.correlation-reset) {
   font-variant-numeric: tabular-nums;
 }
 
-/* The slider: a rounded bar filled in --accent up to the knob (statistics.js sets --fill), and a tall
+/* The slider: a rounded bar filled in --accent up to the knob (--fill on its wrapper), and a tall
    rounded knob ringed in the card's wash so it stands off the bar. Sizes are tokens in tokens.css. */
-.stats-threshold-range {
-  --fill: 0%;
+.stats-threshold-track {
+  --fill: 0;                       /* 0 to 100: how far along the knob is, set by statistics.js */
   --knob-w: var(--dashboard-threshold-knob-width);
   --knob-h: var(--dashboard-threshold-knob-height);
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The number above the knob while it is dragged. The knob's centre runs from half its width in from
+   one end to half its width in from the other, so the bubble follows that span. */
+.stats-threshold-bubble {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: calc(var(--knob-w) / 2 + (100% - var(--knob-w)) * var(--fill) / 100);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-on-accent);
+  font-family: var(--font-data);
+  font-size: var(--dashboard-threshold-bubble-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+
+/* Its point, aimed at the knob. */
+.stats-threshold-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 5px solid transparent;
+  border-top-color: var(--accent);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.stats-threshold-track.is-dragging .stats-threshold-bubble {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.stats-threshold-range {
   flex: 1;
   min-width: 0;
   height: calc(var(--knob-h) + 6px);
@@ -919,7 +964,7 @@ button.pill[hidden]:not(.correlation-reset) {
 .stats-threshold-range::-webkit-slider-runnable-track {
   height: var(--dashboard-threshold-track-height);
   border-radius: 999px;
-  background: linear-gradient(to right, var(--accent) var(--fill), var(--accent-tint) var(--fill));
+  background: linear-gradient(to right, var(--accent) calc(var(--fill) * 1%), var(--accent-tint) calc(var(--fill) * 1%));
 }
 
 .stats-threshold-range::-moz-range-track {
@@ -979,6 +1024,7 @@ button.pill[hidden]:not(.correlation-reset) {
 @media (prefers-reduced-motion: reduce) {
   .stats-threshold-range::-webkit-slider-thumb { transition: none; }
   .stats-threshold-range::-moz-range-thumb { transition: none; }
+  .stats-threshold-bubble { transition: none; }
 }
 
 @media (forced-colors: active) {
