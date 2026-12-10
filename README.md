@@ -11,7 +11,7 @@
 │  ├─ notebooks/     original data exploration
 │  └─ DATA_CONTRACT.md   what's in crime.db, for the website
 ├─ frontend/    static site (HTML, JavaScript, CSS): home page, dashboard.html, recommendations.html, about.html + data/ exported from crime.db
-└─ docs/        project proposal and other write-ups
+└─ docs/        project proposal, the UI modernization plan and its implementation report
 ```
 
 Open this folder (`BDA594-Group-Project/`) in VS Code. The shared `.vscode/settings.json` points Python and notebooks at `backend/.venv`.

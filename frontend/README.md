@@ -461,6 +461,8 @@ git add ../frontend/data
 
 ## Deploying
 
+The UI modernization was checked against a copy of this folder served under `/BDA594-Group-Project/`, as GitHub Pages serves it; `docs/UI_MODERNIZATION_REPORT.md` has the results and the full acceptance matrix. Keep every address in the pages relative (no leading `/`) and match file names letter for letter, because GitHub Pages is case-sensitive.
+
 The site is this folder as-is: commit the page and `data/`, and any static host can serve it.
 
 ### GitHub Pages
