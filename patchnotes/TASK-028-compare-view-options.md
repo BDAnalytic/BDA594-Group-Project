@@ -19,6 +19,14 @@
 - **Saving a figure** saves the charts shown: the pies, the bars or both.
 - **Unchanged:** the data behind every chart, the filters, Day of week and Hour of day. The view settings are not kept in links.
 
+## Follow-up: one shape at a time, one pie per city, controls per figure
+
+- **Bars or pies, not both.** The shared View control is gone. Offenses by category and Crime mix each have a **Show** switch (Bars, Pies) under their heading, with their own Bars and Sort controls beside it, shown only while that figure shows bars. Changing one figure's controls redraws only that figure.
+- **One pie per city, always.** The Array and Matrix choice is gone, and with it the pie per crime group and the pie per picked crime against a gray rest. Offenses by category pies split each city's offenses by category; Crime mix pies split each city's selected offenses by picked crime.
+- **Pies draw in the figure's own chart**, so each figure has one chart again and a saved figure is the chart shown. The second chart element, its spacing rule and the saved-image filter for hidden charts are gone.
+- **The key no longer runs into the pies.** The top margin makes room for as many lines as the key takes, and each pie starts a title's height down, so the city names sit clear of it.
+- Tests: the per-figure switches, bars or pies one at a time with each figure on its own, the Crime mix pies, wrapping with room for the key, and each figure's own sort and direction.
+
 ## Files
 
 - `dashboard.html`: the View, Pies, Bars and Sort controls; a pie chart under each of the two figures; each figure's save button covers both of its charts.

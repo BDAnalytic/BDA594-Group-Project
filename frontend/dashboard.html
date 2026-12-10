@@ -83,34 +83,40 @@
       <h2>Compare cities</h2>
       <p class="subtle">How the selected cities differ in volume, crime mix and timing. Hover a bar, slice or point for its value.</p>
 
-      <!-- How Offenses by category and Crime mix are drawn: bars, pies or both, and how the bars stand and sort. -->
-      <div class="panel-controls compare-view-controls" role="group" aria-label="How the category and crime mix charts are drawn">
+      <h3 data-figure="compareCategories">Offenses by category</h3>
+      <div class="panel-controls">
         <div class="filter-field">
-          <span class="field-label" id="compareViewLabel">View</span>
-          <div id="compareView" class="pill-group segmented" role="group" aria-labelledby="compareViewLabel"></div>
+          <span class="field-label" id="compareCategoriesShowLabel">Show</span>
+          <div id="compareCategoriesShow" class="pill-group segmented" role="group" aria-labelledby="compareCategoriesShowLabel"></div>
         </div>
-        <div class="filter-field" id="comparePieLayoutField">
-          <span class="field-label" id="comparePieLayoutLabel">Pies</span>
-          <div id="comparePieLayout" class="pill-group segmented" role="group" aria-labelledby="comparePieLayoutLabel"></div>
+        <div class="filter-field" id="compareCategoriesDirectionField">
+          <span class="field-label" id="compareCategoriesDirectionLabel">Bars</span>
+          <div id="compareCategoriesDirection" class="pill-group segmented" role="group" aria-labelledby="compareCategoriesDirectionLabel"></div>
         </div>
-        <div class="filter-field" id="compareBarDirectionField">
-          <span class="field-label" id="compareBarDirectionLabel">Bars</span>
-          <div id="compareBarDirection" class="pill-group segmented" role="group" aria-labelledby="compareBarDirectionLabel"></div>
-        </div>
-        <div class="filter-field" id="compareBarSortField">
-          <span class="field-label" id="compareBarSortLabel">Sort</span>
-          <div id="compareBarSort" class="pill-group segmented" role="group" aria-labelledby="compareBarSortLabel"></div>
+        <div class="filter-field" id="compareCategoriesSortField">
+          <span class="field-label" id="compareCategoriesSortLabel">Sort</span>
+          <div id="compareCategoriesSort" class="pill-group segmented" role="group" aria-labelledby="compareCategoriesSortLabel"></div>
         </div>
       </div>
-
-      <h3 data-figure="compareCategories compareCategoriesPies">Offenses by category</h3>
       <div id="compareCategories" class="chart"></div>
-      <div id="compareCategoriesPies" class="chart" hidden></div>
       <p id="compareCategoriesNote" class="subtle chart-note"></p>
 
-      <h3 data-figure="compareMix compareMixPies">Crime mix</h3>
+      <h3 data-figure="compareMix">Crime mix</h3>
+      <div class="panel-controls">
+        <div class="filter-field">
+          <span class="field-label" id="compareMixShowLabel">Show</span>
+          <div id="compareMixShow" class="pill-group segmented" role="group" aria-labelledby="compareMixShowLabel"></div>
+        </div>
+        <div class="filter-field" id="compareMixDirectionField">
+          <span class="field-label" id="compareMixDirectionLabel">Bars</span>
+          <div id="compareMixDirection" class="pill-group segmented" role="group" aria-labelledby="compareMixDirectionLabel"></div>
+        </div>
+        <div class="filter-field" id="compareMixSortField">
+          <span class="field-label" id="compareMixSortLabel">Sort</span>
+          <div id="compareMixSort" class="pill-group segmented" role="group" aria-labelledby="compareMixSortLabel"></div>
+        </div>
+      </div>
       <div id="compareMix" class="chart is-stacked"></div>
-      <div id="compareMixPies" class="chart" hidden></div>
       <p id="compareMixNote" class="subtle chart-note"></p>
 
       <div class="compare-grid">

@@ -481,15 +481,9 @@ button.disclosure {
   margin: 10px 0 14px;
 }
 
-/* A Compare view control that does not apply, such as Sort while only pies are shown. */
+/* A Compare view control that does not apply, such as Sort while pies are shown. */
 .panel-controls .filter-field[hidden] {
   display: none;
-}
-
-/* The bars and the pies of one Compare figure, when both are shown, stand apart. */
-#compareCategories:not([hidden]) + .chart,
-#compareMix:not([hidden]) + .chart {
-  margin-top: 24px;
 }
 
 .pill-group {

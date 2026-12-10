@@ -94,22 +94,22 @@ const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/
 const {
   renderCompare, setUpCompare, sortedOrder, weekdayIndexes,
 } = await import(pathToFileURL(join(FRONTEND, 'dashboard/compare.js')).href);
-// jsdom lays nothing out, so the category pies' width is set here: unknown unless a test narrows it.
-let categoryPiesWidth = 0;
-Object.defineProperty(document.getElementById('compareCategoriesPies'), 'clientWidth', { get: () => categoryPiesWidth });
+// jsdom lays nothing out, so the category chart's width is set here: unknown unless a test narrows it.
+let categoriesWidth = 0;
+Object.defineProperty(document.getElementById('compareCategories'), 'clientWidth', { get: () => categoriesWidth });
 setUpFilterBar(data, () => {});
 setUpCompare(data);
 
 /** The labels of the pressed pills in the group. */
 const pressedLabels = (id) => pillsIn(document, id).filter((pill) => pill.getAttribute('aria-pressed') === 'true').map((pill) => pill.textContent);
 
-/** Puts the view controls back to their opening state: bars alone, horizontal, in display order. */
+/** Puts both figures' view controls back to their opening state: bars, horizontal, in display order. */
 function resetView() {
-  if (!pressedLabels('compareView').includes('Bars')) clickPill(document, 'compareView', 'Bars');
-  if (pressedLabels('compareView').includes('Pies')) clickPill(document, 'compareView', 'Pies');
-  clickPill(document, 'compareBarDirection', 'Horizontal');
-  clickPill(document, 'compareBarSort', 'Display order');
-  clickPill(document, 'comparePieLayout', 'Array');
+  for (const prefix of ['compareCategories', 'compareMix']) {
+    clickPill(document, `${prefix}Show`, 'Bars');
+    clickPill(document, `${prefix}Direction`, 'Horizontal');
+    clickPill(document, `${prefix}Sort`, 'Display order');
+  }
 }
 
 /** Types a date into the filter bar's From or To box, as a user would. */
@@ -671,6 +671,7 @@ describe('Compare hover cards', () => {
 describe('Compare view controls', () => {
   const hidden = (id) => document.getElementById(id).hidden;
   const card = (id, curveNumber, pointIndex) => document.getElementById(id).hoverCardDescribe([{ curveNumber, pointIndex }]);
+  const CITY_NAMES = ['Los Angeles', 'San Diego', 'San Francisco'];
   // Extra offenses on the first day, so the cities rank their categories differently.
   const EXTRA = [
     { city: 'LA', date: '2025-01-06', category: 'Theft', count: 20 },
@@ -683,42 +684,43 @@ describe('Compare view controls', () => {
     assert.deepEqual(sortedOrder([3, 1, 2, 1], 'descending'), [0, 2, 1, 3]);
   });
 
-  it('opens on bars alone, showing the bar controls and not the pie layout', () => {
+  it('opens both figures on bars, each with its own bar controls shown', () => {
     setUp();
-    assert.deepEqual(pressedLabels('compareView'), ['Bars']);
-    assert.deepEqual([hidden('compareCategories'), hidden('compareCategoriesPies'), hidden('compareMix'), hidden('compareMixPies')],
-      [false, true, false, true]);
-    assert.deepEqual([hidden('comparePieLayoutField'), hidden('compareBarDirectionField'), hidden('compareBarSortField')], [true, false, false]);
-    assert.deepEqual(pressedLabels('compareBarDirection'), ['Horizontal']);
-    assert.deepEqual(pressedLabels('compareBarSort'), ['Display order']);
+    for (const prefix of ['compareCategories', 'compareMix']) {
+      assert.deepEqual(pressedLabels(`${prefix}Show`), ['Bars']);
+      assert.deepEqual([hidden(`${prefix}DirectionField`), hidden(`${prefix}SortField`)], [false, false]);
+      assert.deepEqual(pressedLabels(`${prefix}Direction`), ['Horizontal']);
+      assert.deepEqual(pressedLabels(`${prefix}Sort`), ['Display order']);
+    }
   });
 
-  it('adds pies beside the bars, can drop the bars, and keeps at least one view on', () => {
+  it('shows bars or pies, one at a time, for each figure on its own', () => {
     const { note } = setUp();
-    clickPill(document, 'compareView', 'Pies');
-    assert.deepEqual(pressedLabels('compareView'), ['Bars', 'Pies']);
-    assert.deepEqual([hidden('compareCategories'), hidden('compareCategoriesPies')], [false, false]);
-    assert.deepEqual(drawn.compareCategoriesPies.map((trace) => trace.type), ['pie', 'pie', 'pie']);
-    assert.deepEqual(drawn.compareMixPies.map((trace) => trace.name), ['Los Angeles', 'San Diego', 'San Francisco']);
-    assert.match(note('compareCategoriesNote'), /Dimmed LA bars and slices are Society and Other categories/);
+    clickPill(document, 'compareCategoriesShow', 'Pies');
+    assert.deepEqual(pressedLabels('compareCategoriesShow'), ['Pies']);
+    assert.deepEqual(drawn.compareCategories.map((trace) => trace.type), ['pie', 'pie', 'pie']);
+    assert.deepEqual([hidden('compareCategoriesDirectionField'), hidden('compareCategoriesSortField')], [true, true]);
+    // Crime mix keeps its bars and its controls.
+    assert.equal(drawn.compareMix[0].type, 'bar');
+    assert.equal(hidden('compareMixSortField'), false);
+    assert.match(note('compareCategoriesNote'), /Dimmed LA slices are Society and Other categories/);
 
-    clickPill(document, 'compareView', 'Bars');
-    assert.deepEqual(pressedLabels('compareView'), ['Pies']);
-    assert.deepEqual([hidden('compareCategories'), hidden('compareMix'), hidden('compareMixPies')], [true, true, false]);
-    assert.deepEqual([hidden('comparePieLayoutField'), hidden('compareBarSortField')], [false, true]);
-    assert.doesNotMatch(note('compareMixNote'), /Each bar/);
+    clickPill(document, 'compareMixShow', 'Pies');
+    assert.deepEqual(drawn.compareMix.map((trace) => trace.name), CITY_NAMES);
     assert.match(note('compareMixNote'), /Each pie is one city's selected offenses split by picked crime\./);
+    assert.match(note('compareMixNote'), /LA's Society and Other slices are dimmed/);
+    assert.doesNotMatch(note('compareMixNote'), /Each bar/);
 
-    // Pies are the only view left, so a click on them changes nothing.
-    clickPill(document, 'compareView', 'Pies');
-    assert.deepEqual(pressedLabels('compareView'), ['Pies']);
-    assert.equal(hidden('compareMixPies'), false);
+    clickPill(document, 'compareCategoriesShow', 'Bars');
+    assert.equal(drawn.compareCategories[0].type, 'bar');
+    assert.equal(hidden('compareCategoriesSortField'), false);
   });
 
-  it('draws one pie per city with the categories in display order and colors that follow the crime', () => {
+  it('draws one pie per city of its offenses by category, in display order with colors that follow the crime', () => {
     setUp();
-    clickPill(document, 'compareView', 'Pies');
-    const [la, sd, sf] = drawn.compareCategoriesPies;
+    clickPill(document, 'compareCategoriesShow', 'Pies');
+    const [la, sd, sf] = drawn.compareCategories;
+    assert.deepEqual([la, sd, sf].map((pie) => pie.title.text), CITY_NAMES);
     const names = CATEGORIES.filter((entry) => entry.group !== 'Non-Crime').map((entry) => entry.category);
     for (const pie of [la, sd, sf]) {
       assert.deepEqual(pie.labels, names);
@@ -733,61 +735,45 @@ describe('Compare view controls', () => {
     assert.equal(la.marker.colors[0], sd.marker.colors[0]);
     // A label takes the ink that stands out on its slice.
     assert.deepEqual(la.textfont.color, la.marker.colors.map(display.inkOn));
-    const robbery = card('compareCategoriesPies', 1, 0);
+    const robbery = card('compareCategories', 1, 0);
     assert.deepEqual([robbery.title, robbery.subtitle, robbery.value, robbery.unit],
       ['Robbery', 'San Diego', '10.0%', 'of the city\'s offenses shown']);
-    assert.equal(card('compareCategoriesPies', 0, drugs).note, "Unreliable: LA's records before its 2024 NIBRS switch leave out most offenses without a victim");
+    assert.equal(card('compareCategories', 0, drugs).note, "Unreliable: LA's records before its 2024 NIBRS switch leave out most offenses without a victim");
   });
 
-  it('lays the category matrix out as a row per city and a pie per group, turned when it would not fit', () => {
-    const { layouts, note } = setUp();
-    clickPill(document, 'compareView', 'Pies');
-    clickPill(document, 'comparePieLayout', 'Matrix');
-    const pies = drawn.compareCategoriesPies;
-    assert.equal(pies.length, 12);
-    assert.deepEqual(pies.slice(0, 4).map((pie) => pie.name), GROUPS);
-    assert.deepEqual(pies[0].labels, ['Robbery', 'Aggravated Assault', 'Homicide']);
-    assert.deepEqual(layouts.compareCategoriesPies.annotations.map((label) => label.text),
-      ['<b>Los Angeles</b>', '<b>San Diego</b>', '<b>San Francisco</b>']);
-    assert.match(note('compareCategoriesNote'), /shares within its group, not how large the group is/);
-
-    // Two pies fit across, fewer than the four groups: a row per group, a pie per city.
-    categoryPiesWidth = 390;
-    clickPill(document, 'comparePieLayout', 'Array');
-    clickPill(document, 'comparePieLayout', 'Matrix');
-    assert.deepEqual(layouts.compareCategoriesPies.annotations.map((label) => label.text), GROUPS.map((group) => `<b>${group}</b>`));
-    assert.deepEqual(drawn.compareCategoriesPies.slice(0, 3).map((pie) => pie.name), ['Los Angeles', 'San Diego', 'San Francisco']);
-    // The array wraps too: two pies on the first row, one on the next.
-    clickPill(document, 'comparePieLayout', 'Array');
-    const rows = new Set(drawn.compareCategoriesPies.map((pie) => pie.domain.y.join()));
-    assert.equal(rows.size, 2);
-    categoryPiesWidth = 0;
-  });
-
-  it('gives each picked crime of the mix matrix its share against a gray rest', () => {
-    const { note } = setUp();
+  it('draws one Crime mix pie per city, with a slice per picked crime', () => {
+    setUp();
     clickPill(document, 'groupPills', 'Violent');
     clickPill(document, 'categoryPills', 'Burglary');
-    clickPill(document, 'compareView', 'Pies');
-    clickPill(document, 'comparePieLayout', 'Matrix');
-    const pies = drawn.compareMixPies;
-    assert.equal(pies.length, 6);
-    const [violent, burglary] = pies;
-    assert.deepEqual(violent.labels, ['Violent', 'Rest of the picked crimes']);
-    // Three Violent categories and one Burglary, at 14 offenses each.
-    assert.deepEqual(violent.values, [42, 14]);
-    assert.deepEqual(burglary.values, [14, 42]);
-    assert.deepEqual(violent.text, ['75%', '']);
-    assert.equal(violent.marker.colors[1], display.themeColors().grid);
-    const rest = card('compareMixPies', 0, 1);
-    assert.deepEqual([rest.title, rest.subtitle, rest.value], ['Rest of the picked crimes', 'Los Angeles', '25.0%']);
-    assert.match(note('compareMixNote'), /the gray rest is the other picked crimes/);
+    clickPill(document, 'compareMixShow', 'Pies');
+    const pies = drawn.compareMix;
+    assert.equal(pies.length, 3);
+    for (const pie of pies) {
+      assert.deepEqual(pie.labels, ['Violent', 'Burglary']);
+      // Three Violent categories and one Burglary, at 14 offenses each.
+      assert.deepEqual(pie.values, [42, 14]);
+      assert.deepEqual(pie.text, ['75%', '25%']);
+    }
+    const sd = card('compareMix', 1, 0);
+    assert.deepEqual([sd.title, sd.subtitle, sd.value], ['Violent', 'San Diego', '75.0%']);
+  });
+
+  it('wraps the pies onto another row when three would not fit across, with room for the key', () => {
+    const { layouts } = setUp();
+    categoriesWidth = 390;
+    clickPill(document, 'compareCategoriesShow', 'Pies');
+    const rows = drawn.compareCategories.map((pie) => pie.domain.y.join());
+    assert.equal(rows[0], rows[1]);
+    assert.notEqual(rows[1], rows[2]);
+    // Two names of the key fit on a line at this width, so its ten names take five lines, each given room.
+    assert.ok(layouts.compareCategories.margin.t >= 5 * 22);
+    categoriesWidth = 0;
   });
 
   it('sorts each city\'s bars in a panel of its own, least or greatest first', () => {
     const { layouts, note } = setUp();
     data.dailyCounts.push(...EXTRA);
-    clickPill(document, 'compareBarSort', 'Greatest first');
+    clickPill(document, 'compareCategoriesSort', 'Greatest first');
     const [la, sd, sf] = drawn.compareCategories;
     assert.deepEqual([la.yaxis, sd.yaxis, sf.yaxis], ['y', 'y2', 'y3']);
     assert.equal(la.y[0], 'Theft');
@@ -797,44 +783,50 @@ describe('Compare view controls', () => {
     assert.deepEqual(sf.y, CATEGORIES.filter((entry) => entry.group !== 'Non-Crime').map((entry) => entry.category));
     assert.deepEqual(layouts.compareCategories.yaxis.categoryarray, la.y);
     assert.deepEqual(layouts.compareCategories.yaxis2.categoryarray, sd.y);
-    assert.deepEqual(layouts.compareCategories.annotations.map((label) => label.text),
-      ['<b>Los Angeles</b>', '<b>San Diego</b>', '<b>San Francisco</b>']);
+    assert.deepEqual(layouts.compareCategories.annotations.map((label) => label.text), CITY_NAMES.map((name) => `<b>${name}</b>`));
     // Colors follow the crime, so Theft has one color in every panel.
     assert.equal(la.marker.color[0], sf.marker.color[sf.y.indexOf('Theft')]);
     assert.match(note('compareCategoriesNote'), /own panel with its categories greatest first/);
     assert.doesNotMatch(note('compareCategoriesNote'), /shared display order/);
     const theft = card('compareCategories', 0, 0);
     assert.deepEqual([theft.title, theft.subtitle, theft.value], ['Los Angeles', 'Theft', '34']);
+    // The Crime mix keeps its own sort: still stacked.
+    assert.equal(drawn.compareMix[0].orientation, 'h');
+    assert.equal(document.getElementById('compareMix').classList.contains('is-stacked'), true);
 
-    // The Crime mix ranks its shares per city too, without the stacked bars' larger corners.
+    // Sorted, the Crime mix ranks its shares per city too, without the stacked bars' larger corners.
+    clickPill(document, 'compareMixSort', 'Greatest first');
     const [laMix] = drawn.compareMix;
     assert.equal(laMix.y[0], 'Property');
     assert.ok(laMix.x[0] > laMix.x[1]);
     assert.equal(document.getElementById('compareMix').classList.contains('is-stacked'), false);
     assert.match(note('compareMixNote'), /as shares greatest first, so each panel has its own order/);
 
-    clickPill(document, 'compareBarSort', 'Least first');
+    clickPill(document, 'compareCategoriesSort', 'Least first');
     assert.equal(drawn.compareCategories[0].y.at(-1), 'Theft');
     assert.equal(drawn.compareCategories[1].y.at(-1), 'Robbery');
     data.dailyCounts.splice(-EXTRA.length);
-    clickPill(document, 'compareBarSort', 'Display order');
+    clickPill(document, 'compareMixSort', 'Display order');
     assert.equal(document.getElementById('compareMix').classList.contains('is-stacked'), true);
   });
 
-  it('stands the bars up when Vertical is picked, sorted or not', () => {
+  it('stands each figure\'s bars up when its Vertical is picked, sorted or not', () => {
     const { layouts } = setUp();
-    clickPill(document, 'compareBarDirection', 'Vertical');
+    clickPill(document, 'compareCategoriesDirection', 'Vertical');
     const [la] = drawn.compareCategories;
     assert.equal(la.orientation, 'v');
     assert.equal(la.x[0], 'Robbery');
     assert.equal(la.y[0], 14);
+    assert.equal(drawn.compareMix[0].orientation, 'h');
+
+    clickPill(document, 'compareMixDirection', 'Vertical');
     const [violent] = drawn.compareMix;
     assert.equal(violent.orientation, 'v');
-    assert.deepEqual(violent.x, ['Los Angeles', 'San Diego', 'San Francisco']);
+    assert.deepEqual(violent.x, CITY_NAMES);
     assert.equal(violent.textangle, 0);
     assert.deepEqual(layouts.compareMix.yaxis.range, [0, 100]);
 
-    clickPill(document, 'compareBarSort', 'Greatest first');
+    clickPill(document, 'compareCategoriesSort', 'Greatest first');
     const panels = drawn.compareCategories;
     assert.deepEqual(panels.map((trace) => [trace.orientation, trace.xaxis, trace.yaxis]),
       [['v', 'x', 'y'], ['v', 'x2', 'y2'], ['v', 'x3', 'y3']]);

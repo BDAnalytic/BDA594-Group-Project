@@ -31,36 +31,46 @@ const RATE_NOTE = 'Rates use each city\'s Census population for the year; 2026 u
 const PANEL_ROW_PX = 22;
 const PANEL_COLUMN_PX = 260;
 const SLANTED_NAMES_PX = 150;
-// A row of pies is at most PIE_CELL_PX tall and at least PIE_MIN_CELL_PX; a row of pies narrower than
-// PIE_MIN_WIDTH_PX each wraps, or turns.
+// A row of pies is at most PIE_CELL_PX tall and at least PIE_MIN_CELL_PX; pies narrower than
+// PIE_MIN_WIDTH_PX each wrap onto another row.
 const PIE_CELL_PX = 240;
 const PIE_MIN_CELL_PX = 140;
 const PIE_MIN_WIDTH_PX = 170;
-// The slice of a matrix pie that is not its crime.
-const REST_NAME = 'Rest of the picked crimes';
+// For the pies' key: the room one entry takes, a line of entries, and the width assumed before layout.
+const KEY_ENTRY_PX = 190;
+const KEY_LINE_PX = 22;
+const DEFAULT_CHART_WIDTH_PX = 1100;
+// The room a pie's title takes above the pie.
+const PIE_TITLE_PX = 22;
+
+// The two figures with view controls, and the prefix of their elements' ids.
+const FIGURE_IDS = { categories: 'compareCategories', mix: 'compareMix' };
 
 const elements = Object.fromEntries([
-  'compareView', 'comparePieLayout', 'comparePieLayoutField', 'compareBarDirection', 'compareBarDirectionField',
-  'compareBarSort', 'compareBarSortField',
-  'compareCategories', 'compareCategoriesPies', 'compareCategoriesNote', 'compareMix', 'compareMixPies', 'compareMixNote',
+  ...Object.values(FIGURE_IDS).flatMap((prefix) => [
+    prefix, `${prefix}Note`, `${prefix}Show`, `${prefix}Direction`, `${prefix}DirectionField`, `${prefix}Sort`, `${prefix}SortField`,
+  ]),
   'compareWeekdayShow', 'compareWeekdays', 'compareWeekdaysNote', 'compareHours', 'compareHoursNote',
 ].map((id) => [id, document.getElementById(id)]));
 
 /**
- * How Offenses by category and Crime mix are drawn. bars and pies: which are shown, at least one.
- * pieLayout: 'array', one pie per city, or 'matrix', a city by crime grid. direction: 'horizontal' or
+ * How Offenses by category and Crime mix are each drawn, set by the controls under each heading.
+ * shape: 'bars' or 'pies', one at a time; pies are one per city. direction: 'horizontal' or
  * 'vertical' bars. sort: 'display' (the shared display order), 'ascending' or 'descending'.
  */
-const view = { bars: true, pies: false, pieLayout: 'array', direction: 'horizontal', sort: 'display' };
-const VIEW_OPTIONS = [{ value: 'bars', label: 'Bars' }, { value: 'pies', label: 'Pies' }];
-const PIE_LAYOUTS = [{ value: 'array', label: 'Array' }, { value: 'matrix', label: 'Matrix' }];
+const views = {
+  categories: { shape: 'bars', direction: 'horizontal', sort: 'display' },
+  mix: { shape: 'bars', direction: 'horizontal', sort: 'display' },
+};
+const SHAPES = [{ value: 'bars', label: 'Bars' }, { value: 'pies', label: 'Pies' }];
 const DIRECTIONS = [{ value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }];
 const SORTS = [
   { value: 'display', label: 'Display order' },
   { value: 'ascending', label: 'Least first' },
   { value: 'descending', label: 'Greatest first' },
 ];
-let viewPills = null;
+// Each figure's Show pills, to press the shape drawn.
+const showPills = {};
 
 let weekdayShowPills = null;
 // The Day of week view the user picked, 'bars' or 'grid'; Grid falls back to bars above MAX_GRID_ITEMS.
@@ -127,13 +137,8 @@ function earlyEnds(data) {
 }
 
 /** 'least first' or 'greatest first', for the notes on sorted bars. */
-function sortWords() {
-  return view.sort === 'ascending' ? 'least first' : 'greatest first';
-}
-
-/** The marks shown, for the notes: 'bars', 'pies' or 'bars and pies'. */
-function shownMarks() {
-  return [view.bars && 'bars', view.pies && 'pies'].filter(Boolean).join(' and ');
+function sortWords(settings) {
+  return settings.sort === 'ascending' ? 'least first' : 'greatest first';
 }
 
 /**
@@ -151,9 +156,10 @@ export function sortedOrder(values, sort) {
  * Sorted bars: one panel per selected city, top to bottom under the city's name, each with a bar per
  * part in the Sort's order, so every panel names its own parts. All panels share one value scale.
  * parts: [{ name, value(code), color(code), card(code) }]. axis: { title, tickformat, ticksuffix }.
+ * settings: the figure's view settings, for its direction and sort.
  */
-function rankedPanels(data, theme, parts, axis) {
-  const horizontal = view.direction === 'horizontal';
+function rankedPanels(data, theme, parts, axis, settings) {
+  const horizontal = settings.direction === 'horizontal';
   const count = filters.cities.length;
   const panelPx = horizontal ? PANEL_ROW_PX * Math.max(parts.length, 1) : PANEL_COLUMN_PX;
   const gapPx = GRID_PANEL_GAP_PX + (horizontal ? 0 : SLANTED_NAMES_PX);
@@ -174,7 +180,7 @@ function rankedPanels(data, theme, parts, axis) {
   const cards = [];
   filters.cities.forEach((code, c) => {
     const values = parts.map((part) => part.value(code));
-    const order = sortedOrder(values, view.sort);
+    const order = sortedOrder(values, settings.sort);
     const names = order.map((i) => parts[i].name);
     const suffix = c ? String(c + 1) : '';
     const top = 1 - c * (panel + gap);
@@ -206,89 +212,72 @@ function rankedPanels(data, theme, parts, axis) {
 }
 
 /**
- * Pies in rows, in a chart `width` px wide (0 when not laid out yet). rows: [{ name, pies: [{ title,
- * slices: [{ name, value, color, text, card }] }] }]; with `named`, each row's name heads it. Every pie keeps its slices' order and colors, and a pie's size
- * says nothing about its total. The key cannot hide a slice, since that would change every share.
+ * One pie per selected city, titled by the city, side by side in a chart `width` px wide (0 when not
+ * laid out yet); where they would be narrower than PIE_MIN_WIDTH_PX they wrap onto more rows.
+ * pieOf(code) gives a city's slices: [{ name, value, color, text, card }]. Every pie keeps its slices'
+ * order and colors, and a pie's size says nothing about its total. The key cannot hide a slice, since
+ * that would change every share.
  */
-function pieGrid(theme, rows, named, width) {
-  const columns = Math.max(1, ...rows.map((row) => row.pies.length));
+function cityPies(data, theme, pieOf, width) {
+  const count = filters.cities.length;
+  const across = width ? Math.max(1, Math.min(count, Math.floor(width / PIE_MIN_WIDTH_PX))) : count;
+  const rowCount = Math.ceil(count / across);
   // A row is as tall as its pies are wide, plus their titles, so narrow pies leave no gap above them.
-  const cellPx = width ? Math.min(PIE_CELL_PX, Math.max(PIE_MIN_CELL_PX, width / columns + 30)) : PIE_CELL_PX;
-  const headingPx = named ? LABEL_GAP + HEADING_HEIGHT : 0;
-  const rowGapPx = named ? GRID_PANEL_GAP_PX : 24;
-  const plotPx = rows.length * cellPx + (rows.length - 1) * rowGapPx;
-  const margin = { t: 56 + headingPx, r: 16, b: 16, l: 16 };
+  const cellPx = width ? Math.min(PIE_CELL_PX, Math.max(PIE_MIN_CELL_PX, width / across + 30)) : PIE_CELL_PX;
+  const rowGapPx = 24;
+  const plotPx = rowCount * cellPx + (rowCount - 1) * rowGapPx;
+  // The key holds a slice name per entry; room above the pies for as many lines as it will take, so
+  // it never runs into the pies' titles.
+  const keyNames = filters.cities.length ? pieOf(filters.cities[0]).length : 0;
+  const keyLines = Math.ceil(keyNames / Math.max(1, Math.floor((width || DEFAULT_CHART_WIDTH_PX) / KEY_ENTRY_PX)));
+  const margin = { t: 24 + KEY_LINE_PX * Math.max(1, keyLines), r: 16, b: 16, l: 16 };
   const layout = {
     ...baseLayout(),
     hovermode: 'closest',
     margin,
     height: margin.t + margin.b + plotPx,
-    legend: legendAbove(plotPx, { traceorder: 'normal', itemclick: false, itemdoubleclick: false }, headingPx),
+    legend: legendAbove(plotPx, { traceorder: 'normal', itemclick: false, itemdoubleclick: false }),
     annotations: [],
   };
   const traces = [];
   const cards = [];
-  rows.forEach((row, r) => {
-    const top = 1 - (r * (cellPx + rowGapPx)) / plotPx;
+  filters.cities.forEach((code, c) => {
+    const row = Math.floor(c / across);
+    const column = c % across;
+    const top = 1 - (row * (cellPx + rowGapPx)) / plotPx;
     const bottom = Math.max(0, top - cellPx / plotPx);
-    if (named) layout.annotations.push(headingAbove(row.name, top, theme.text));
-    row.pies.forEach((pie, p) => {
-      const x = [p / columns + 0.01, (p + 1) / columns - 0.01];
-      traces.push({
-        type: 'pie',
-        name: pie.title,
-        title: { text: pie.title, position: 'top center' },
-        labels: pie.slices.map((slice) => slice.name),
-        values: pie.slices.map((slice) => slice.value),
-        text: pie.slices.map((slice) => slice.text),
-        textinfo: 'text',
-        textposition: 'inside',
-        insidetextorientation: 'horizontal',
-        // Each label takes the ink that stands out on its slice, since the paler category shades lose white.
-        textfont: { color: pie.slices.map((slice) => inkOn(slice.color)), weight: 700 },
-        sort: false,
-        direction: 'clockwise',
-        rotation: 0,
-        marker: { colors: pie.slices.map((slice) => slice.color), line: { color: theme.surface, width: 2 } },
-        domain: { x, y: [bottom, top] },
-      });
-      cards.push(pie.slices.map((slice) => slice.card));
-      if (!pie.slices.some((slice) => slice.value > 0)) {
-        layout.annotations.push({
-          text: 'No offenses', xref: 'paper', yref: 'paper', x: (x[0] + x[1]) / 2, y: (bottom + top) / 2,
-          showarrow: false, font: { color: theme.text },
-        });
-      }
+    const x = [column / across + 0.01, (column + 1) / across - 0.01];
+    // Plotly draws a pie's title just above its area, so the area starts a title's height down.
+    const y = [bottom, Math.max(bottom, top - PIE_TITLE_PX / plotPx)];
+    const slices = pieOf(code);
+    const name = data.cities[code].name;
+    traces.push({
+      type: 'pie',
+      name,
+      title: { text: name, position: 'top center' },
+      labels: slices.map((slice) => slice.name),
+      values: slices.map((slice) => slice.value),
+      text: slices.map((slice) => slice.text),
+      textinfo: 'text',
+      textposition: 'inside',
+      insidetextorientation: 'horizontal',
+      // Each label takes the ink that stands out on its slice, since the paler category shades lose white.
+      textfont: { color: slices.map((slice) => inkOn(slice.color)), weight: 700 },
+      sort: false,
+      direction: 'clockwise',
+      rotation: 0,
+      marker: { colors: slices.map((slice) => slice.color), line: { color: theme.surface, width: 2 } },
+      domain: { x, y },
     });
+    cards.push(slices.map((slice) => slice.card));
+    if (!slices.some((slice) => slice.value > 0)) {
+      layout.annotations.push({
+        text: 'No offenses', xref: 'paper', yref: 'paper', x: (x[0] + x[1]) / 2, y: (bottom + top) / 2,
+        showarrow: false, font: { color: theme.text },
+      });
+    }
   });
   return { traces, layout, cards };
-}
-
-/** How many pies fit side by side in `element`; any number when it has no width yet. */
-function piesAcross(element) {
-  const width = element.clientWidth;
-  return width ? Math.max(1, Math.floor(width / PIE_MIN_WIDTH_PX)) : Infinity;
-}
-
-/** One pie per city, titled by the city, wrapped into rows of `across`. */
-function arrayRows(data, pieOf, across) {
-  const pies = filters.cities.map((code) => ({ title: data.cities[code].name, ...pieOf(code) }));
-  const rows = [];
-  for (let i = 0; i < pies.length; i += Math.max(1, Math.min(across, pies.length))) rows.push({ name: '', pies: pies.slice(i, i + across) });
-  return rows;
-}
-
-/**
- * A row per city and a pie per column, each pie titled by its column; where the columns would not fit
- * across, turned to a row per column and a pie per city.
- */
-function matrixRows(data, columns, pieOf, across) {
-  const cityNames = filters.cities.map((code) => data.cities[code].name);
-  const cells = filters.cities.map((code) => columns.map((column) => pieOf(code, column)));
-  if (columns.length <= across) {
-    return cityNames.map((name, r) => ({ name, pies: cells[r].map((pie, c) => ({ title: columns[c].name, ...pie })) }));
-  }
-  return columns.map((column, c) => ({ name: column.name, pies: cells.map((row, r) => ({ title: cityNames[r], ...row[c] })) }));
 }
 
 /** A slice's share of its pie as a label, or none when it is too thin for one. */
@@ -296,19 +285,17 @@ function sliceLabel(share) {
   return share >= MIX_LABEL_MIN_PERCENT ? `${share.toFixed(0)}%` : '';
 }
 
-/** Shows the charts and controls the view asks for, and paints the view pills. */
-function applyView() {
-  elements.compareCategories.hidden = !view.bars;
-  elements.compareMix.hidden = !view.bars;
-  elements.compareCategoriesPies.hidden = !view.pies;
-  elements.compareMixPies.hidden = !view.pies;
-  elements.comparePieLayoutField.hidden = !view.pies;
-  elements.compareBarDirectionField.hidden = !view.bars;
-  elements.compareBarSortField.hidden = !view.bars;
-  viewPills?.select({ pressed: VIEW_OPTIONS.map((option) => option.value).filter((name) => view[name]) });
+/** Shows a figure's bar controls only while it shows bars, and presses its Show pill. */
+function applyView(figure) {
+  const settings = views[figure];
+  const prefix = FIGURE_IDS[figure];
+  elements[`${prefix}DirectionField`].hidden = settings.shape !== 'bars';
+  elements[`${prefix}SortField`].hidden = settings.shape !== 'bars';
+  showPills[figure]?.select(settings.shape);
 }
 
 function renderCategories(data, theme) {
+  const settings = views.categories;
   const categories = data.categories.filter((category) => category.group !== 'Non-Crime'
     && categoryMatches(data, category.category));
   const totals = Object.fromEntries(filters.cities.map((code) => [code, {}]));
@@ -324,24 +311,21 @@ function renderCategories(data, theme) {
     return isUnreliable(code, category.group) ? dimmed(color) : color;
   };
   const noteOf = (code, category) => (isUnreliable(code, category.group) ? UNRELIABLE_NOTE : null);
+  const pies = settings.shape === 'pies';
 
-  if (view.bars) drawCategoryBars(data, theme, categories, { format, valueOf, colorOf, noteOf });
-  if (view.pies) drawCategoryPies(data, theme, categories, { format, valueOf, colorOf, noteOf });
+  if (pies) drawCategoryPies(data, theme, categories, { format, valueOf, colorOf, noteOf });
+  else drawCategoryBars(data, theme, categories, { format, valueOf, colorOf, noteOf });
 
   const notes = [crimesShown(data)];
-  if (view.bars && view.sort === 'display') {
+  if (pies) {
+    notes.push('Each pie is one city\'s offenses split by category, in the display order, so it shows the city\'s mix of crime types, not how many offenses it has.');
+  } else if (settings.sort === 'display') {
     notes.push('Categories are in the shared display order, grouped Violent, Property, Vehicle, Society, Other.');
-  } else if (view.bars) {
-    notes.push(`Each city has its own panel with its categories ${sortWords()}, so read the names on each panel. A category keeps its color on every panel.`);
-  }
-  if (view.pies && view.pieLayout === 'array') {
-    notes.push('Each pie is one city\'s offenses split by category, in the display order.');
-  } else if (view.pies) {
-    notes.push('Each pie is one city\'s offenses in one crime group, split by its picked categories. A pie shows shares within its group, not how large the group is.');
+  } else {
+    notes.push(`Each city has its own panel with its categories ${sortWords(settings)}, so read the names on each panel. A category keeps its color on every panel.`);
   }
   if (filters.cities.includes('LA') && categories.some((category) => isUnreliable('LA', category.group))) {
-    const marks = [view.bars && 'bars', view.pies && 'slices'].filter(Boolean).join(' and ');
-    notes.push(`Dimmed LA ${marks} are Society and Other categories. LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so they undercount.`);
+    notes.push(`Dimmed LA ${pies ? 'slices' : 'bars'} are Society and Other categories. LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so they undercount.`);
   }
   if (filters.measure === 'rate') notes.push(RATE_NOTE);
   elements.compareCategoriesNote.textContent = [...notes, ...earlyEnds(data)].join(' ');
@@ -349,7 +333,8 @@ function renderCategories(data, theme) {
 
 /** Offenses by category as bars: grouped by category in the display order, or a sorted panel per city. */
 function drawCategoryBars(data, theme, categories, { format, valueOf, colorOf, noteOf }) {
-  const horizontal = view.direction === 'horizontal';
+  const settings = views.categories;
+  const horizontal = settings.direction === 'horizontal';
   const valueTitle = `${measureName()}<br>${formatDate(filters.start)} – ${formatDate(filters.end)}`;
   const cardOf = (code, category) => ({
     color: colorOf(code, category),
@@ -359,14 +344,14 @@ function drawCategoryBars(data, theme, categories, { format, valueOf, colorOf, n
     unit: measureUnit(),
     note: noteOf(code, category),
   });
-  if (view.sort !== 'display') {
+  if (settings.sort !== 'display') {
     const parts = categories.map((category) => ({
       name: category.category,
       value: (code) => valueOf(code, category),
       color: (code) => colorOf(code, category),
       card: (code) => cardOf(code, category),
     }));
-    const { traces, layout, cards } = rankedPanels(data, theme, parts, { title: valueTitle, tickformat: ',' });
+    const { traces, layout, cards } = rankedPanels(data, theme, parts, { title: valueTitle, tickformat: ',' }, settings);
     drawChart(elements.compareCategories, traces, layout, {}, cardsFor(cards));
     return;
   }
@@ -403,45 +388,32 @@ function drawCategoryBars(data, theme, categories, { format, valueOf, colorOf, n
   drawChart(elements.compareCategories, traces, layout, {}, cardsFor(cards));
 }
 
-/** Offenses by category as pies: one per city, or a city by crime group matrix. */
+/** Offenses by category as pies: one per city, its offenses split by category. */
 function drawCategoryPies(data, theme, categories, { format, valueOf, colorOf, noteOf }) {
-  const element = elements.compareCategoriesPies;
-  const across = piesAcross(element);
-  /** A pie of `parts` of one city's offenses; `whole` names what the shares are of. */
-  const pieOf = (code, parts, whole) => {
-    const total = parts.reduce((sum, category) => sum + valueOf(code, category), 0);
-    return {
-      slices: parts.map((category) => {
-        const value = valueOf(code, category);
-        const share = total ? (value * 100) / total : 0;
-        return {
-          name: category.category,
-          value,
+  const element = elements.compareCategories;
+  const pieOf = (code) => {
+    const total = categories.reduce((sum, category) => sum + valueOf(code, category), 0);
+    return categories.map((category) => {
+      const value = valueOf(code, category);
+      const share = total ? (value * 100) / total : 0;
+      return {
+        name: category.category,
+        value,
+        color: colorOf(code, category),
+        text: sliceLabel(share),
+        card: {
           color: colorOf(code, category),
-          text: sliceLabel(share),
-          card: {
-            color: colorOf(code, category),
-            title: category.category,
-            subtitle: data.cities[code].name,
-            value: `${formatSpec(share, '.1f')}%`,
-            unit: `of ${whole}`,
-            sections: [{ rows: [{ label: measureName(), value: formatSpec(value, format) }] }],
-            note: noteOf(code, category),
-          },
-        };
-      }),
-    };
+          title: category.category,
+          subtitle: data.cities[code].name,
+          value: `${formatSpec(share, '.1f')}%`,
+          unit: 'of the city\'s offenses shown',
+          sections: [{ rows: [{ label: measureName(), value: formatSpec(value, format) }] }],
+          note: noteOf(code, category),
+        },
+      };
+    });
   };
-  let rows;
-  if (view.pieLayout === 'array') {
-    rows = arrayRows(data, (code) => pieOf(code, categories, 'the city\'s offenses shown'), across);
-  } else {
-    const groups = [...new Set(categories.map((category) => category.group))].map((group) => ({ name: group }));
-    rows = matrixRows(data, groups, (code, group) => pieOf(
-      code, categories.filter((category) => category.group === group.name), `the city's ${group.name} offenses shown`,
-    ), across);
-  }
-  const { traces, layout, cards } = pieGrid(theme, rows, view.pieLayout === 'matrix', element.clientWidth);
+  const { traces, layout, cards } = cityPies(data, theme, pieOf, element.clientWidth);
   drawChart(element, traces, layout, {}, cardsFor(cards));
 }
 
@@ -455,6 +427,7 @@ export function mixSegments(items) {
 }
 
 function renderMix(data, theme) {
+  const settings = views.mix;
   const items = selectionItems(data);
   const segments = mixSegments(items);
   const segmentOf = new Map(segments.flatMap((segment, i) => segment.categories.map((category) => [category, i])));
@@ -476,51 +449,50 @@ function renderMix(data, theme) {
     sections: [{ rows: [{ label: 'Offenses', value: formatSpec(counts[code][i], ',.0f') }] }],
     note: isUnreliable(code, segment.group) ? UNRELIABLE_NOTE : null,
   });
-  const mix = { segments, counts, cityTotal, shareOf, colorOf, cardOf };
+  const mix = { segments, counts, shareOf, colorOf, cardOf };
   // With no offenses anywhere there are no marks, so the notes about what a mark shows don't apply.
   const anyOffense = filters.cities.some((code) => cityTotal(code) > 0);
+  const pies = settings.shape === 'pies';
 
-  if (view.bars) drawMixBars(data, theme, mix, anyOffense);
-  if (view.pies) drawMixPies(data, theme, mix);
+  if (pies) drawMixPies(data, theme, mix);
+  else drawMixBars(data, theme, mix, anyOffense);
 
   const lone = items.length === 1 && items[0].kind === 'group';
   const notes = [crimesShown(data)];
   if (!anyOffense) {
-    notes.push(`No selected city has any of the picked crimes in the date range, so there are no ${shownMarks()}. Widen the dates or pick more crimes.`);
+    notes.push(`No selected city has any of the picked crimes in the date range, so there are no ${pies ? 'pies' : 'bars'}. Widen the dates or pick more crimes.`);
   } else {
     // mixSegments split a lone group into its categories, so describe those segments.
     const split = lone
       ? `${items[0].name} offenses split by category`
       : 'selected offenses split by picked crime';
-    if (view.bars && view.sort === 'display') {
+    if (pies) {
+      notes.push(`Each pie is one city's ${split}.`);
+    } else if (settings.sort === 'display') {
       notes.push(lone
         ? `Each bar is one city's ${split}.`
         : `Each bar is one city's ${split}: a whole group is one segment, and a category picked on its own is another.`);
-    } else if (view.bars) {
-      notes.push(`Each panel is one city's ${split}, as shares ${sortWords()}, so each panel has its own order.`);
-    }
-    if (view.pies && view.pieLayout === 'array') {
-      notes.push(`Each pie is one city's ${split}.`);
-    } else if (view.pies) {
-      notes.push('Each pie is one picked crime\'s share of a city\'s selected offenses; the gray rest is the other picked crimes.');
+    } else {
+      notes.push(`Each panel is one city's ${split}, as shares ${sortWords(settings)}, so each panel has its own order.`);
     }
     notes.push('Shares are the same for counts and rates.');
-    if (items.length === 1 && !lone) notes.push(`Every ${view.bars ? 'bar' : 'pie'} is all ${items[0].name}. Pick more crimes to compare the mix.`);
+    if (items.length === 1 && !lone) notes.push(`Every ${pies ? 'pie' : 'bar'} is all ${items[0].name}. Pick more crimes to compare the mix.`);
   }
   // Only groups with an LA segment on the chart are dimmed; the filter bar warns about the selection.
   const dimmedGroups = filters.cities.includes('LA')
     ? segments.filter((segment, i) => isUnreliable('LA', segment.group) && shareOf('LA', i) > 0).map((segment) => segment.group)
     : [];
   if (dimmedGroups.length) {
-    notes.push(`LA's ${joinNames([...new Set(dimmedGroups)])} segments are dimmed: LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so they undercount.`);
+    notes.push(`LA's ${joinNames([...new Set(dimmedGroups)])} ${pies ? 'slices' : 'segments'} are dimmed: LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so they undercount.`);
   }
   elements.compareMixNote.textContent = notes.join(' ');
 }
 
 /** Crime mix as bars: a stacked bar per city in the display order, or a sorted panel of shares per city. */
 function drawMixBars(data, theme, { segments, counts, shareOf, colorOf, cardOf }, anyOffense) {
-  const horizontal = view.direction === 'horizontal';
-  const stacked = view.sort === 'display';
+  const settings = views.mix;
+  const horizontal = settings.direction === 'horizontal';
+  const stacked = settings.sort === 'display';
   elements.compareMix.classList.toggle('is-stacked', stacked);
   const emptyNote = [{
     text: 'No offenses to split: none of the selected cities has the picked crimes in this date range.',
@@ -533,7 +505,9 @@ function drawMixBars(data, theme, { segments, counts, shareOf, colorOf, cardOf }
       color: (code) => colorOf(code, segment),
       card: (code) => cardOf(code, segment, i),
     }));
-    const { traces, layout, cards } = rankedPanels(data, theme, parts, { title: 'Share of the city\'s offenses', tickformat: '.0f', ticksuffix: '%' });
+    const { traces, layout, cards } = rankedPanels(
+      data, theme, parts, { title: 'Share of the city\'s offenses', tickformat: '.0f', ticksuffix: '%' }, settings,
+    );
     if (!anyOffense) layout.annotations.push(...emptyNote);
     drawChart(elements.compareMix, traces, layout, {}, cardsFor(cards));
     return;
@@ -594,46 +568,19 @@ function drawMixBars(data, theme, { segments, counts, shareOf, colorOf, cardOf }
   drawChart(elements.compareMix, traces, layout, {}, cardsFor(cards));
 }
 
-/**
- * Crime mix as pies: one per city of its picked crimes, or a matrix with a pie per city and picked
- * crime, each that crime's share against the rest of the city's picked crimes.
- */
-function drawMixPies(data, theme, { segments, counts, cityTotal, shareOf, colorOf, cardOf }) {
-  const element = elements.compareMixPies;
-  const across = piesAcross(element);
-  const sliceOf = (code, segment, i) => ({
+/** Crime mix as pies: one per city, its picked crimes as slices. */
+function drawMixPies(data, theme, { segments, counts, shareOf, colorOf, cardOf }) {
+  const element = elements.compareMix;
+  // Pies have no bars, so the stacked bars' corner rule has nothing to round.
+  element.classList.remove('is-stacked');
+  const pieOf = (code) => segments.map((segment, i) => ({
     name: segment.name,
     value: counts[code][i],
     color: colorOf(code, segment),
     text: sliceLabel(shareOf(code, i)),
     card: cardOf(code, segment, i),
-  });
-  let rows;
-  if (view.pieLayout === 'array') {
-    rows = arrayRows(data, (code) => ({ slices: segments.map((segment, i) => sliceOf(code, segment, i)) }), across);
-  } else {
-    const columns = segments.map((segment, i) => ({ name: segment.name, segment, i }));
-    rows = matrixRows(data, columns, (code, { segment, i }) => {
-      const rest = cityTotal(code) - counts[code][i];
-      return {
-        slices: [sliceOf(code, segment, i), {
-          name: REST_NAME,
-          value: rest,
-          color: theme.grid,
-          text: '',
-          card: {
-            color: theme.grid,
-            title: REST_NAME,
-            subtitle: data.cities[code].name,
-            value: `${formatSpec(cityTotal(code) ? 100 - shareOf(code, i) : 0, '.1f')}%`,
-            unit: 'of the city\'s offenses',
-            sections: [{ rows: [{ label: 'Offenses', value: formatSpec(rest, ',.0f') }] }],
-          },
-        }],
-      };
-    }, across);
-  }
-  const { traces, layout, cards } = pieGrid(theme, rows, view.pieLayout === 'matrix', element.clientWidth);
+  }));
+  const { traces, layout, cards } = cityPies(data, theme, pieOf, element.clientWidth);
   drawChart(element, traces, layout, {}, cardsFor(cards));
 }
 
@@ -912,46 +859,30 @@ function renderHours(data, theme) {
   elements.compareHoursNote.textContent = notes.join(' ');
 }
 
-/** The parts that draw Offenses by category and Crime mix, each failing on its own. */
-function viewParts(data, theme) {
-  return [
-    {
-      name: 'The offenses by category chart',
-      at: view.bars ? elements.compareCategories : elements.compareCategoriesPies,
-      draw: () => renderCategories(data, theme),
-    },
-    { name: 'The crime mix chart', at: view.bars ? elements.compareMix : elements.compareMixPies, draw: () => renderMix(data, theme) },
-  ];
+/** The part that draws one figure with view controls, failing on its own. */
+function figurePart(data, theme, figure) {
+  return figure === 'categories'
+    ? { name: 'The offenses by category chart', at: elements.compareCategories, draw: () => renderCategories(data, theme) }
+    : { name: 'The crime mix chart', at: elements.compareMix, draw: () => renderMix(data, theme) };
 }
 
 /**
- * Wires the view controls above the charts, which redraw Offenses by category and Crime mix, and the
- * Day of week Show switch, which redraws only that panel.
+ * Wires each figure's Show, Bars and Sort controls, which redraw only that figure, and the Day of week
+ * Show switch, which redraws only that panel.
  */
 export function setUpCompare(data) {
-  const redraw = () => {
-    applyView();
-    drawParts(viewParts(data, themeColors()));
-  };
-  // Either view can be switched off, but not both: a click on the only one shown does nothing.
-  viewPills = createPills(elements.compareView, VIEW_OPTIONS, { pressed: ['bars'] }, (name) => {
-    if (view[name] && !(view.bars && view.pies)) return;
-    view[name] = !view[name];
-    redraw();
-  }, { multiple: true });
-  createPills(elements.comparePieLayout, PIE_LAYOUTS, view.pieLayout, (layout) => {
-    view.pieLayout = layout;
-    redraw();
-  });
-  createPills(elements.compareBarDirection, DIRECTIONS, view.direction, (direction) => {
-    view.direction = direction;
-    redraw();
-  });
-  createPills(elements.compareBarSort, SORTS, view.sort, (sort) => {
-    view.sort = sort;
-    redraw();
-  });
-  applyView();
+  for (const [figure, prefix] of Object.entries(FIGURE_IDS)) {
+    const settings = views[figure];
+    const change = (key) => (value) => {
+      settings[key] = value;
+      applyView(figure);
+      drawParts([figurePart(data, themeColors(), figure)]);
+    };
+    showPills[figure] = createPills(elements[`${prefix}Show`], SHAPES, settings.shape, change('shape'));
+    createPills(elements[`${prefix}Direction`], DIRECTIONS, settings.direction, change('direction'));
+    createPills(elements[`${prefix}Sort`], SORTS, settings.sort, change('sort'));
+    applyView(figure);
+  }
 
   weekdayShowPills = createPills(elements.compareWeekdayShow, [
     { value: 'bars', label: 'Bars' },
@@ -965,9 +896,9 @@ export function setUpCompare(data) {
 /** Draws the four Compare panels from the shared filters. */
 export function renderCompare(data) {
   const theme = themeColors();
-  applyView();
   drawParts([
-    ...viewParts(data, theme),
+    figurePart(data, theme, 'categories'),
+    figurePart(data, theme, 'mix'),
     { name: 'The day of week chart', at: elements.compareWeekdays, draw: () => renderWeekdays(data, theme) },
     { name: 'The hour of day chart', at: elements.compareHours, draw: () => renderHours(data, theme) },
   ]);
