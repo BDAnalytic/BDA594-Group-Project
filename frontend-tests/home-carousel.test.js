@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { importFrontend, loadPage } from './helpers/page.js';
 
 const { document } = loadPage('index.html');
-const { nearestSlide, setUpCarousel } = await importFrontend('home/carousel.js');
+const { ADVANCE_MS, RESUME_MS, nearestSlide, setUpCarousel } = await importFrontend('home/carousel.js');
 const { content } = await importFrontend('shared/content.js');
 
 const TEXT = content.home.carousel;
@@ -51,7 +51,7 @@ const current = (dots) => dots.findIndex((dot) => dot.getAttribute('aria-current
 const middleOf = (index) => 35 + index * 300 - (350 - 280) / 2;
 
 describe('the home page period carousels', () => {
-  beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }));
+  beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'] }));
   afterEach(() => mock.timers.reset());
 
   it('picks the slide nearest the middle of the row', () => {
@@ -78,11 +78,73 @@ describe('the home page period carousels', () => {
     assert.deepEqual(track.lastScroll, { left: middleOf(3), behavior: 'auto' });
   });
 
-  it('never moves by itself', () => {
-    const { carousel, track } = freshCarousel();
+  it('moves on to the next slide by itself, and back to the first after the last', () => {
+    const { carousel, track, dots } = freshCarousel({ start: 3 });
+    mock.timers.tick(ADVANCE_MS - 1);
+    assert.equal(carousel.state().current, 3);
+    mock.timers.tick(1);
+    assert.equal(current(dots()), 4);
+    assert.deepEqual(track.lastScroll, { left: middleOf(4), behavior: 'smooth' });
+    mock.timers.tick(ADVANCE_MS);
+    assert.equal(carousel.state().current, 0);
+  });
+
+  it('waits RESUME_MS after the reader moves it, counted from the last move, then moves on again', () => {
+    const { carousel, dots } = freshCarousel({ start: 3 });
+    mock.timers.tick(2000);
+    dots()[0].click();
+    mock.timers.tick(RESUME_MS - 1000);
+    dots()[1].click();
+    mock.timers.tick(RESUME_MS - 1);
+    assert.equal(carousel.state().current, 1, 'each move starts the wait over');
+    mock.timers.tick(1);
+    assert.equal(carousel.state().current, 2);
+    mock.timers.tick(ADVANCE_MS);
+    assert.equal(carousel.state().current, 3, 'then it keeps its usual pace');
+  });
+
+  it('counts a swipe and a sideways wheel as the reader moving it, but not its own scrolling or an up-and-down wheel', () => {
+    const { carousel, track } = freshCarousel({ start: 0 });
+    track.scrollLeft = middleOf(1);
+    track.dispatchEvent(new window.Event('scroll'));
+    track.dispatchEvent(new window.WheelEvent('wheel', { deltaY: 120 }));
+    mock.timers.tick(ADVANCE_MS);
+    assert.equal(carousel.state().current, 2, 'its own scroll and a vertical wheel do not hold it');
+
+    track.dispatchEvent(new window.WheelEvent('wheel', { deltaX: 120 }));
+    mock.timers.tick(ADVANCE_MS);
+    assert.equal(carousel.state().current, 2, 'a sideways wheel waits RESUME_MS');
+    mock.timers.tick(RESUME_MS - ADVANCE_MS);
+    assert.equal(carousel.state().current, 3);
+
+    track.dispatchEvent(new window.Event('touchstart'));
+    assert.equal(carousel.state().waiting, false, 'a finger on the row holds it');
+    track.scrollLeft = middleOf(1);
+    track.dispatchEvent(new window.Event('scroll'));
+    track.dispatchEvent(new window.Event('touchend'));
+    mock.timers.tick(RESUME_MS - 1);
+    assert.equal(carousel.state().current, 1);
+    mock.timers.tick(1);
+    assert.equal(carousel.state().current, 2);
+  });
+
+  it('holds while keyboard focus is inside a slide, but not on a dot', () => {
+    const { carousel, track, dots } = freshCarousel();
+    const link = track.children[3].querySelector('a');
+    link.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+    assert.equal(carousel.state().waiting, false);
+    link.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+    assert.equal(carousel.state().waiting, true);
+    dots()[2].dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+    assert.equal(carousel.state().waiting, true, 'a clicked dot keeps the focus, and must not stop it for good');
+  });
+
+  it('never moves by itself when the reader asks for reduced motion', () => {
+    const { carousel, track } = freshCarousel({ reduce: true });
     const before = track.lastScroll;
     mock.timers.tick(60000);
     assert.equal(carousel.state().current, 3);
+    assert.equal(carousel.state().waiting, false);
     assert.equal(track.lastScroll, before);
   });
 

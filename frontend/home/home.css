@@ -41,8 +41,8 @@
   position: relative;
   gap: var(--space-sm);
   /* Each slide is as wide as the row less this padding, so it sits in the middle with a strip of
-     each neighbor showing in the padding. */
-  padding: 0 10%;
+     each neighbor showing in the padding, which the edge fade covers. */
+  padding: 0 var(--home-carousel-fade);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -84,9 +84,9 @@
 }
 
 .period-note {
-  margin: 10px 0 0;
-  color: var(--text-muted);
-  font-size: var(--home-city-detail-size);
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--home-period-note-size);
   line-height: var(--leading-note);
 }
 
@@ -107,10 +107,43 @@
   gap: 16px 24px;
 }
 
+/* The Map card's chart slide: a row a city, the area's name on the left and its chart across the rest. */
+.finding-card-wide .period-slide .area-charts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.area-charts .finding-city {
+  grid-template-columns: minmax(170px, 240px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 24px;
+}
+
+.area-charts .finding-city > :not(.year-chart-host) {
+  grid-column: 1;
+}
+
+.area-charts .year-chart-host {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  margin-top: 0;
+}
+
 @media (max-width: 600px) {
   .home-lead-track .period-slide .finding-cities,
   .finding-card-wide .period-slide .finding-cities {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a phone the chart goes under the area's name, the slide's full width. */
+  .area-charts .finding-city {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .area-charts .year-chart-host {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 4px;
   }
 }
 
@@ -150,14 +183,16 @@ button.period-dot:focus-visible {
   outline-offset: 2px;
 }
 
-/* The chart of each full year (year-chart.js): as wide as its slide, up to the width where its text,
-   which grows with it, is still about the size of the text beside it. */
+/* The chart of each full year (year-chart.js). Its box is as wide as its slide or row, and the chart is
+   drawn at the box's width in pixels, so its text keeps its size at every window width. */
+.year-chart-host {
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+
 .year-chart {
   display: block;
-  width: 100%;
-  max-width: 400px;
-  height: auto;
-  margin-top: 4px;
   overflow: visible;
 }
 
@@ -193,7 +228,7 @@ button.period-dot:focus-visible {
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  font-size: var(--home-city-detail-size);
+  font-size: var(--home-period-note-size);
 }
 
 .year-chart-key li::before {
@@ -374,7 +409,7 @@ button.period-dot:focus-visible {
 
 .finding-city {
   display: grid;
-  gap: 2px;
+  gap: 5px;
   padding-left: 10px;
   border-left: 3px solid var(--city);
 }
@@ -397,7 +432,16 @@ button.period-dot:focus-visible {
 
 .finding-city-detail {
   font-size: var(--home-city-detail-size);
+  line-height: var(--leading-note);
   color: var(--text-muted);
+}
+
+/* The figures a detail line or note compares, set apart from the words around them. */
+.finding-figure {
+  color: var(--text);
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .finding-link {

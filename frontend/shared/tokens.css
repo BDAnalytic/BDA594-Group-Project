@@ -299,11 +299,12 @@
   --home-city-name-size: 28px;
   --home-city-value-size: 24px;                 /* keep at 24 px or more: the city colors need large text */
   --home-city-detail-size: 16px;
-  --home-carousel-fade: 10%;        /* how far each edge of a card's period carousel fades: the whole strip where a neighbor shows */
+  --home-carousel-fade: 6%;         /* the strip at each edge of a card's period carousel where a neighbor shows, all of it faded */
+  --home-period-note-size: 18px;    /* the notes and chart keys under a slide's figures */
   --home-period-label-size: 20px;   /* each period slide's heading: "A day", "A year" */
-  /* The year charts' text, in chart units: a chart is drawn 280 units wide and grows with its slide. */
-  --home-chart-axis-size: 11px;     /* years and grid values */
-  --home-chart-label-size: 12px;    /* each line's last value */
+  /* The year charts' text. year-chart.js holds the same sizes, to leave room for it. */
+  --home-chart-axis-size: 13px;     /* years and grid values */
+  --home-chart-label-size: 15px;    /* each line's last value */
   --home-link-size: 24px;           /* "Open Compare" and the other card links */
 }
 

@@ -2,8 +2,16 @@
 // full year, as slides in a carousel. The slides sit in one row that scrolls sideways, the current one in
 // the middle with its neighbors showing at the edges, which fade while more slides lie beyond them.
 //
-// The carousel moves only when the reader moves it: a swipe or sideways scroll, a dot, or the arrow
-// keys on the dots. It never moves on its own.
+// Each carousel moves on to the next slide by itself every few seconds, and back to the first after the
+// last. When the reader moves it (a swipe, a sideways scroll, a dot or the arrow keys on the dots), it
+// waits until they have left it alone for RESUME_MS before moving on by itself again; each move starts
+// that wait over. It never moves while a finger is on it, keyboard focus is inside a slide, it is off
+// screen or the tab is hidden, and never by itself when the reader asks for reduced motion.
+
+/** How long each slide stays in view before the next one comes. */
+export const ADVANCE_MS = 6000;
+/** How long after the reader last moved a carousel it starts moving by itself again. */
+export const RESUME_MS = 10000;
 
 /** The slide nearest the middle of the row, given each slide's left edge and width and the row's scroll. */
 export function nearestSlide(slides, scrollLeft, viewWidth) {
@@ -27,7 +35,8 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
   const slides = [...track.children];
   const titles = slides.map((slide, index) => slide.querySelector('h3')?.textContent ?? `${index + 1}`);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const state = { current: start };
+  // `quietUntil` is when the wait after the reader's last move ends.
+  const state = { current: start, held: new Set(), timer: null, touching: false, quietUntil: 0 };
 
   region.setAttribute('role', 'region');
   region.setAttribute('aria-roledescription', 'carousel');
@@ -43,7 +52,10 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
     button.type = 'button';
     button.className = 'period-dot';
     button.setAttribute('aria-label', `${showWord}: ${titles[index]}`);
-    button.addEventListener('click', () => show(index));
+    button.addEventListener('click', () => {
+      readerMoved();
+      show(index);
+    });
     return button;
   });
   dots.replaceChildren(...dotButtons);
@@ -53,6 +65,7 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
     if (!step) return;
     event.preventDefault();
     const index = Math.min(Math.max(state.current + step, 0), slides.length - 1);
+    readerMoved();
     show(index);
     dotButtons[index].focus();
   });
@@ -84,19 +97,69 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
     paintEdges();
   }
 
+  /**
+   * Waits for the next move by itself: ADVANCE_MS, or longer while the wait after the reader's last move
+   * runs. Nothing is waited for while something holds the carousel or with reduced motion.
+   */
+  function schedule() {
+    clearTimeout(state.timer);
+    state.timer = null;
+    if (reduceMotion?.matches || state.held.size) return;
+    state.timer = setTimeout(advance, Math.max(ADVANCE_MS, state.quietUntil - Date.now()));
+  }
+
+  function advance() {
+    show((state.current + 1) % slides.length);
+    schedule();
+  }
+
+  /** The reader moved the carousel: it waits RESUME_MS from now before moving by itself. */
+  function readerMoved() {
+    state.quietUntil = Date.now() + RESUME_MS;
+    schedule();
+  }
+
+  const hold = (reason) => { state.held.add(reason); schedule(); };
+  const release = (reason) => { state.held.delete(reason); schedule(); };
+
+  // A finger on the row holds it, and the row moving under that finger is a swipe. Scroll events alone
+  // cannot tell: the carousel's own moves, and the browser settling a slide into place, fire them too.
+  track.addEventListener('touchstart', () => { state.touching = true; hold('touch'); }, { passive: true });
+  for (const type of ['touchend', 'touchcancel']) {
+    track.addEventListener(type, () => { state.touching = false; release('touch'); }, { passive: true });
+  }
+  // A sideways wheel or trackpad move is the reader's too; an up-and-down one scrolls the page past.
+  track.addEventListener('wheel', (event) => {
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) readerMoved();
+  }, { passive: true });
+  // Keyboard focus inside a slide holds it while there. Focus on a dot does not: a clicked dot keeps the
+  // focus, and the carousel must still move on once the reader has left it alone for RESUME_MS. Nor
+  // does the pointer resting on it, for the same reason.
+  track.addEventListener('focusin', () => hold('focus'));
+  track.addEventListener('focusout', (event) => { if (!track.contains(event.relatedTarget)) release('focus'); });
   // The browser counts a slide showing at the edge as in view; bring a focused slide to the middle.
   track.addEventListener('focusin', (event) => {
     const index = slides.findIndex((slide) => slide.contains(event.target));
     if (index >= 0 && index !== state.current) show(index);
   });
+  document.addEventListener('visibilitychange', () => (document.hidden ? hold('hidden') : release('hidden')));
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver(([entry]) => (entry.isIntersecting ? release('offscreen') : hold('offscreen')), { threshold: 0.5 })
+      .observe(region);
+  }
 
   track.addEventListener('scroll', () => {
     const boxes = slides.map((slide) => ({ left: slide.offsetLeft, width: slide.offsetWidth }));
     state.current = nearestSlide(boxes, track.scrollLeft, track.clientWidth);
+    if (state.touching) readerMoved();
     paintCurrent();
     paintEdges();
   }, { passive: true });
 
   show(start, true);
-  return { state: () => ({ current: state.current }), show };
+  schedule();
+  return {
+    state: () => ({ current: state.current, waiting: state.timer !== null, held: [...state.held] }),
+    show,
+  };
 }

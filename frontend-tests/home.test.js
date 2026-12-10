@@ -6,7 +6,10 @@ import { before, describe, it } from 'node:test';
 import { importFrontend, loadPage } from './helpers/page.js';
 import { FRONTEND } from './helpers/paths.js';
 
-const { document } = loadPage('index.html');
+const { window, document } = loadPage('index.html');
+// Reduced motion: the carousels never move by themselves, so no timer keeps the tests running.
+// home-carousel.test.js tests their moving with mock timers.
+window.matchMedia = (query) => ({ matches: query.includes('reduced-motion'), addEventListener() {} });
 const requested = [];
 globalThis.fetch = async (url) => {
   requested.push(url);
@@ -212,9 +215,12 @@ describe('the home page on the checked-in data', () => {
       // The chart slide draws 2020 to 2025: the full years, without the partial 2026.
       const chart = slides(id)[4].querySelector('svg.year-chart');
       assert.ok(chart, id);
-      assert.deepEqual([...chart.querySelectorAll('text.year-chart-axis')].map((node) => node.textContent).filter((text) => /^20\d\d$/.test(text)),
-        ['2020', '2021', '2022', '2023', '2024', '2025']);
-      assert.match(chart.querySelector('title').textContent, /2020 to 2025/);
+      // Every year is in the text a screen reader hears; the axis writes as many as fit, the last always.
+      const spoken = chart.querySelector('title').textContent;
+      for (const year of ['2020', '2021', '2022', '2023', '2024', '2025']) assert.match(spoken, new RegExp(`${year} [\\d,.]+`), `${id} ${year}`);
+      assert.doesNotMatch(spoken, /2026/);
+      const written = [...chart.querySelectorAll('text.year-chart-axis')].map((node) => node.textContent).filter((text) => /^20\d\d$/.test(text));
+      assert.equal(written.at(-1), '2025');
     }
   });
 

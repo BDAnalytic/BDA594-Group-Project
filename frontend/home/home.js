@@ -12,7 +12,7 @@ import { UNRELIABLE_LA_GROUPS } from '../dashboard/filters.js';
 import { dashboardLink } from '../dashboard/link.js';
 import { describe, fillZeroDays } from '../dashboard/statistics.js';
 import { setUpCarousel } from './carousel.js';
-import { yearChart } from './year-chart.js';
+import { chartHost, releaseCharts, yearChart } from './year-chart.js';
 
 const elements = Object.fromEntries([
   'status', 'findingsScope', 'homeScale', 'scopeTitle', 'homeNextTitle', 'homeNextLinks',
@@ -231,7 +231,29 @@ export function periodNumber(value) {
   return formatNumber(value, value < 100 ? 1 : 0);
 }
 
-/** A list item for one city: its name in the city color, a value and one or more detail lines or nodes. */
+/**
+ * A line of text whose **marked** parts are figures, set apart so the numbers being compared stand out:
+ * "**8,133** vs **4,134** offenses". The marks are not shown.
+ */
+export function withFigures(element, text) {
+  text.split(/\*\*(.+?)\*\*/).forEach((part, index) => {
+    if (!part) return;
+    if (index % 2 === 0) {
+      element.append(part);
+      return;
+    }
+    const figure = document.createElement('strong');
+    figure.className = 'finding-figure';
+    figure.textContent = part;
+    element.append(figure);
+  });
+  return element;
+}
+
+/**
+ * A list item for one city: its name in the city color, a value and one or more detail lines or nodes.
+ * A detail line's **marked** figures are emphasized (withFigures).
+ */
 function cityItem(code, name, value, details) {
   const item = document.createElement('li');
   item.className = 'finding-city';
@@ -253,8 +275,7 @@ function cityItem(code, name, value, details) {
     }
     const line = document.createElement('span');
     line.className = 'finding-city-detail';
-    line.textContent = detail;
-    item.append(line);
+    item.append(withFigures(line, detail));
   }
   return item;
 }
@@ -269,12 +290,14 @@ function cityList(items) {
 function slideNote(text) {
   const note = document.createElement('p');
   note.className = 'period-note';
-  note.textContent = text;
-  return note;
+  return withFigures(note, text);
 }
 
 /** "a day", "a week": how the slides' figures name their period. */
 const periodWords = (period) => `a ${period}`;
+// The charts' heights in px: the three short cards' charts, and each row of the Map card's.
+const LEAD_CHART_HEIGHT = 200;
+const AREA_CHART_HEIGHT = 170;
 
 // The slide each card was on, so a redraw (on a theme change) keeps it.
 const carousels = {};
@@ -309,10 +332,10 @@ function fillCarousel(card, box, slide, yearsSlide) {
 /** The chart of each full year: one line per city in its color, its values written by `format`. */
 function citiesChart(years, cities, valuesOf, format, summary) {
   const colors = themeColors().cities;
-  return yearChart({
-    years, format, summary,
+  return chartHost((width) => yearChart({
+    years, format, summary, width, height: LEAD_CHART_HEIGHT,
     lines: cities.map((entry) => ({ name: entry.name, color: colors[entry.city], values: valuesOf(entry) })),
-  });
+  }));
 }
 
 /** The cities by name with a dot in each one's color: the key to a chart's lines. */
@@ -371,7 +394,7 @@ function renderStatistics({ days, years }) {
       const summary = entry.periods[period];
       if (!summary) return cityItem(entry.city, entry.name, '–', `No whole ${period} in these dates`);
       return cityItem(entry.city, entry.name, `${formatNumber(summary.median)} ${periodWords(period)}`,
-        `Busiest: ${periodName(summary.peakStart, period)}, with ${formatNumber(summary.peak)}`);
+        `Busiest: **${periodName(summary.peakStart, period)}**, with **${formatNumber(summary.peak)}**`);
     }))];
     if (period === 'day' && days.some((entry) => entry.periods.day?.peakStart.endsWith('-01-01'))) {
       nodes.push(slideNote('January 1 runs high every year: reports with no known date may be filed under it.'));
@@ -390,11 +413,11 @@ function renderStatistics({ days, years }) {
 const percent = (value, digits = 1) => `${value.toFixed(digits)}%`;
 const dollars = (value) => `$${formatNumber(value / 1000, 1)}k`;
 
-/** "90% higher than", "12% lower than" or "about the same as". */
+/** "**90%** higher than", "**12%** lower than" or "about the same as", the figure marked for withFigures. */
 function relativeTo(value, reference) {
   const difference = Math.round((value / reference - 1) * 100);
   if (difference === 0) return 'about the same as';
-  return `${Math.abs(difference)}% ${difference > 0 ? 'higher' : 'lower'} than`;
+  return `**${Math.abs(difference)}%** ${difference > 0 ? 'higher' : 'lower'} than`;
 }
 
 /** The crime group whose share of the area's offenses differs most from its share citywide. */
@@ -411,15 +434,15 @@ function standoutGroup(profile, city) {
  */
 function areaDetails(entry, period, spanDays) {
   const each = (total) => periodNumber(perPeriod(total, spanDays, period));
-  const lines = [`${each(entry.count)} offenses in an average ${period}, ${percent(entry.share * 100)} of the city's total`];
+  const lines = [`**${each(entry.count)}** offenses in an average ${period}, **${percent(entry.share * 100)}** of the city's total`];
   const { profile, citywide: city } = entry;
   if (!profile) return lines;
   lines.push(`Population density ${relativeTo(profile.density, city.density)} the city`);
-  if (profile.povertyRate !== null) lines.push(`Poverty ${percent(profile.povertyRate)} (city ${percent(city.povertyRate)})`);
-  if (profile.income !== null) lines.push(`Median household income ${dollars(profile.income)} (city ${dollars(city.income)})`);
-  lines.push(`${each(profile.rate)} offenses per 100,000 residents ${periodWords(period)} (city ${each(city.rate)})`);
+  if (profile.povertyRate !== null) lines.push(`Poverty **${percent(profile.povertyRate)}** (city ${percent(city.povertyRate)})`);
+  if (profile.income !== null) lines.push(`Median household income **${dollars(profile.income)}** (city ${dollars(city.income)})`);
+  lines.push(`**${each(profile.rate)}** offenses per 100,000 residents ${periodWords(period)} (city ${each(city.rate)})`);
   const mix = standoutGroup(profile, city);
-  lines.push(`${mix.group} crime ${percent(mix.area, 0)} of offenses (city ${percent(mix.city, 0)})`);
+  lines.push(`${mix.group} crime **${percent(mix.area, 0)}** of offenses (city ${percent(mix.city, 0)})`);
   return lines;
 }
 
@@ -431,18 +454,23 @@ function renderMap({ areas, years, areaSpanDays }) {
     ? 'In every city, the busiest area is denser and has more poverty than the city as a whole.'
     : `${denser} of ${profiled.length} busiest areas are denser than their city, and ${poorer} of ${profiled.length} have more poverty.`;
   const color = (entry) => themeColors().cities[entry.city];
+  // The chart slide gives each city a row, its chart as wide as the slide beside the area's name.
+  const areaCharts = cityList(areas.filter((entry) => entry.profile).map((entry) => cityItem(entry.city, entry.name, entry.label, [chartHost((width) => yearChart({
+    years,
+    width,
+    height: AREA_CHART_HEIGHT,
+    format: (value) => formatNumber(value),
+    summary: `${entry.label} and all of ${entry.name}, offenses per 100,000 residents in each full year, ${yearsLabel(years)}.`,
+    lines: [
+      { name: entry.label, color: color(entry), values: entry.yearRates.area },
+      { name: entry.name, color: color(entry), values: entry.yearRates.city, dashed: true },
+    ],
+  }))])));
+  areaCharts.classList.add('area-charts');
   fillCarousel('map', elements.mapCities, (period) => [cityList(areas.map((entry) => (
     cityItem(entry.city, entry.name, entry.label, areaDetails(entry, period, areaSpanDays))
   )))], () => [
-    cityList(areas.filter((entry) => entry.profile).map((entry) => cityItem(entry.city, entry.name, entry.label, [yearChart({
-      years,
-      format: (value) => formatNumber(value),
-      summary: `${entry.label} and all of ${entry.name}, offenses per 100,000 residents in each full year, ${yearsLabel(years)}.`,
-      lines: [
-        { name: entry.label, color: color(entry), values: entry.yearRates.area },
-        { name: entry.name, color: color(entry), values: entry.yearRates.city, dashed: true },
-      ],
-    })]))),
+    areaCharts,
     slideNote(`Offenses per 100,000 residents in each full year, ${yearsLabel(years)}: the busiest area (solid, filled dot) and its whole city (dashed, hollow dot).`),
   ]);
 }
@@ -454,8 +482,8 @@ function renderPoverty({ quarters, years, areaSpanDays, censusYear }) {
   elements.povertyAnswer.textContent = `${every}, the highest-poverty quarter of areas has more offenses per resident than the lowest-poverty quarter.`;
   const charted = measured.filter((entry) => entry.yearRatios.every((ratio) => Number.isFinite(ratio)));
   fillCarousel('poverty', elements.povertyCities, (period) => [cityList(measured.map(({ city, name, quarters: q }) => cityItem(city, name, `${q.ratio.toFixed(1)}×`, [
-    `${periodNumber(perPeriod(q.high, areaSpanDays, period))} vs ${periodNumber(perPeriod(q.low, areaSpanDays, period))} offenses per 100,000 residents in an average ${period}`,
-    `Poverty ${percent(q.highAbove)} and up vs ${percent(q.lowBelow)} and below`,
+    `**${periodNumber(perPeriod(q.high, areaSpanDays, period))}** vs **${periodNumber(perPeriod(q.low, areaSpanDays, period))}** offenses per 100,000 residents in an average ${period}`,
+    `Poverty **${percent(q.highAbove)}** and up vs **${percent(q.lowBelow)}** and below`,
   ])))], () => [
     citiesChart(years, charted, (entry) => entry.yearRatios, (value) => `${value.toFixed(1)}×`,
       `How many times the lowest-poverty quarter's offense rate the highest-poverty quarter's was, in each full year, ${yearsLabel(years)}.`),
@@ -468,6 +496,7 @@ let findings = null;
 
 function render() {
   if (!findings) return;
+  releaseCharts();
   renderCompare(findings);
   renderStatistics(findings);
   renderMap(findings);
