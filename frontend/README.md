@@ -6,7 +6,7 @@ Each page is an HTML file at the top of this folder, so its address stays the sa
 
 | File | What it is |
 |---|---|
-| `index.html`, `home/home.js`, `home/home.css` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab (see [Home page](#home-page)) |
+| `index.html`, `home/home.js`, `home/home.css`, `home/carousel.js` | The home page: one headline finding each from Compare, Statistics and Map, linking to that tab, and the phone carousel of the first three (see [Home page](#home-page)) |
 | `dashboard.html` | Dashboard layout: banner, shared filter bar, tab bar and one panel per tab |
 | `dashboard/app.js` | Dashboard entry point: loads the data, sets up the banner, wires the filter bar and tabs, and renders the active tab (or the one named in the address, such as `dashboard.html#map`) |
 | `dashboard/filters.js` | The shared filter bar and the `filters` state object every tab reads; also its defaults, which filters differ from them, the resets, and `setFilters` for a link |
@@ -347,10 +347,20 @@ Every page ends with the same footer, filled in by `footer.js` from `content.js`
 |---|---|---|
 | Compare | Offenses per 100,000 residents in each city, highest first | Compare, per 100,000 residents |
 | Statistics | Each city's median offenses a day, with its busiest day | Statistics |
-| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 1,000 residents, and the crime group whose share differs most | Map |
 | Map + Census | Offenses per 1,000 residents in each city's highest-poverty quarter of areas against its lowest, pooled over each quarter's residents. Areas under 1,000 residents are left out | Correlation |
+| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 1,000 residents, and the crime group whose share differs most | Map |
 
-The page reads top to bottom as: what the findings cover (the scope sentence and three figures worked out from the data: offenses counted, cities, days covered), the four findings with Compare leading, the census note, and three closing links (the dashboard, the recommendations, the methodology). The headings and link text of the scope and closing links are in `content.js` (`home.scope`, `home.next`).
+The page reads top to bottom as: what the findings cover (the scope sentence and three figures worked out from the data: offenses counted, cities, days covered), the four findings, the census note, and three closing links (the dashboard, the recommendations, the methodology).
+
+The first three findings are short (one figure a city), so they share a row of three equal cards; the busiest-area finding has six lines a city and spans the width below them. Every card's answer sentence is the same size. The row changes with the window:
+
+| Window | The three short findings |
+|---|---|
+| Wider than 1000 px | Three cards side by side, each city's figure under the last |
+| 601 to 1000 px | One card a row, the three cities side by side |
+| 600 px and narrower | A carousel (`home/carousel.js`): one row that scrolls sideways, a card at a time, with the cards beside it showing at the faded edges |
+
+The carousel moves on to the next card every 6 seconds and back to the first after the last. It holds while a finger, the mouse or the keyboard is on a card, while it is off screen and while the browser tab is hidden. A swipe, a sideways trackpad move or a dot stops it until the reader presses Play; scrolling the page up or down past it does not. With reduced motion asked for, it starts stopped. The dots name their cards for screen readers, and the row is announced as a carousel only while it is one. Tabbing to a card's link brings that card to the middle. Its label and button words are in `content.js` (`home.carousel`). The headings and link text of the scope and closing links are in `content.js` (`home.scope`, `home.next`).
 
 Each card's link opens its dashboard tab set to the crimes and dates the findings use (`findingLinks` in `home.js`, written with `dashboardLink`), so the reader can check a finding against the charts; the dashboard says above its tabs what the link set. The offenses counted on this page equal the dashboard's header total after following a link.
 

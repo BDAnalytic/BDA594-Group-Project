@@ -48,6 +48,9 @@ export const content = {
       map: { kicker: 'Map + Census', title: 'Where are offenses concentrated?', link: 'Open the Map' },
       poverty: { kicker: 'Map + Census', title: 'How do offense rates differ with poverty?', link: 'Open Correlation' },
     },
+    // On a phone the first three cards become a carousel that moves on by itself. `label` names it for
+    // screen readers; `pause` and `play` are its button; `show` starts each dot's name ("Show: Which city…").
+    carousel: { label: 'Key findings', pause: 'Pause', play: 'Play', show: 'Show' },
     // The line above the cards that says what every finding covers; its sentence and the three
     // figures are worked out from the data. Each label follows its figure: "3 cities".
     scope: {

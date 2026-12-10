@@ -5,17 +5,19 @@
   outline-offset: 2px;
 }
 
-/* Home page: one finding card per tab. Compare and Statistics side by side; the Map and poverty
-   cards span the width, one column per city. */
+/* Home page: the findings. Compare, Statistics and the poverty finding share a row of three equal
+   cards; the Map finding, with more to say about each city, spans the width below them. */
 .home-findings {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   margin-bottom: 16px;
 }
 
-.finding-card-wide {
-  grid-column: 1 / -1;
+.home-lead-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
 }
 
 .finding-card-wide .finding-cities {
@@ -23,16 +25,134 @@
   gap: 16px 24px;
 }
 
-/* The first finding leads: more room and a larger answer. */
-.finding-card-featured .finding-answer {
-  font-size: var(--card-title-size);
-  line-height: 1.3;
+/* The carousel's buttons show only on a phone (below). */
+.home-lead-controls {
+  display: none;
 }
 
-@media (max-width: 800px) {
-  .home-findings {
+/* Narrower than three cards fit: one card a row, its cities side by side. */
+@media (max-width: 1000px) {
+  .home-lead-track {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .home-lead-track .finding-cities {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 24px;
+  }
+}
+
+/* On a phone the three cards are a carousel (carousel.js): one row that scrolls sideways, a card at a
+   time, with the cards beside it showing at the edges. The row runs to the edges of the screen, past
+   the page's side padding, and each edge fades while more cards lie beyond it. */
+@media (max-width: 600px) {
+  .home-lead-track {
+    --fade-start: var(--home-carousel-fade);
+    --fade-end: var(--home-carousel-fade);
+    display: flex;
+    position: relative;
+    gap: var(--space-sm);
+    margin: 0 calc(-1 * var(--space-sm));
+    padding: 0 var(--space-sm);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+  }
+
+  .home-lead-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home-lead-track::after {
+    /* Keeps the page's side padding after the last card too. */
+    content: '';
+    flex: 0 0 1px;
+  }
+
+  .home-lead-track.at-start {
+    --fade-start: 0px;
+  }
+
+  .home-lead-track.at-end {
+    --fade-end: 0px;
+  }
+
+  .home-lead-track > .finding-card {
+    flex: 0 0 78%;
+    min-width: 0;
+    scroll-snap-align: center;
+  }
+
+  .home-lead-track .finding-cities {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-lead-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    margin-top: var(--space-sm);
+  }
+}
+
+/* The page's side padding is 12 px on phones and 8 px on the smallest (base.css); the row runs past it. */
+@media (max-width: 380px) {
+  .home-lead-track {
+    margin: 0 calc(-1 * var(--space-xs));
+    padding: 0 var(--space-xs);
+  }
+}
+
+.home-lead-dots {
+  display: flex;
+}
+
+button.home-lead-play {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--home-carousel-button-size);
+}
+
+button.home-lead-play:hover {
+  background: var(--surface-hover);
+}
+
+/* Each dot is a 32 px target around a small mark; the current card's mark is wider and accent blue. */
+button.home-lead-dot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.home-lead-dot::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: width var(--motion-select) var(--ease-standard), background-color var(--motion-select) var(--ease-standard);
+}
+
+button.home-lead-dot[aria-current="true"]::before {
+  width: 22px;
+  background: var(--accent-stripe);
+}
+
+button.home-lead-play:focus-visible,
+button.home-lead-dot:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* What every finding covers, said before the findings: a band the width of the cards below, with

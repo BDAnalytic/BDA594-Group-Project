@@ -195,8 +195,8 @@ describe('the home page on the checked-in data', () => {
     assert.deepEqual(links, [
       `dashboard.html?${shared}&measure=rate#compare`,
       `dashboard.html?${shared}#statistics`,
-      `dashboard.html?${shared}#map`,
       `dashboard.html?${shared}#correlation`,
+      `dashboard.html?${shared}#map`,
     ], 'each link carries the crimes and dates the findings were worked out from');
   });
 
@@ -234,11 +234,13 @@ describe('the home page on the checked-in data', () => {
     assert.equal(figures['days covered'], days.toLocaleString('en-US'));
   });
 
-  it('leads with the Compare finding and keeps all four', () => {
+  it('puts the three short findings in one row of equal cards, and the Map finding below them', () => {
     const cards = [...document.querySelectorAll('.home-findings [data-card]')];
-    assert.deepEqual(cards.map((card) => card.dataset.card), ['compare', 'statistics', 'map', 'poverty']);
-    assert.ok(cards[0].classList.contains('finding-card-featured'));
-    assert.equal(document.querySelectorAll('.finding-card-featured').length, 1);
+    assert.deepEqual(cards.map((card) => card.dataset.card), ['compare', 'statistics', 'poverty', 'map']);
+    const row = [...document.querySelectorAll('#homeLeadTrack > [data-card]')].map((card) => card.dataset.card);
+    assert.deepEqual(row, ['compare', 'statistics', 'poverty']);
+    assert.ok(document.querySelector('[data-card="map"]').classList.contains('finding-card-wide'));
+    assert.equal(document.querySelectorAll('.finding-card-featured').length, 0, 'no card is set apart from the others');
   });
 
   it('ends with links to the dashboard, the recommendations and the methodology', () => {

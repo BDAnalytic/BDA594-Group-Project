@@ -293,6 +293,8 @@
   --home-city-name-size: 28px;
   --home-city-value-size: 24px;                 /* keep at 24 px or more: the city colors need large text */
   --home-city-detail-size: 16px;
+  --home-carousel-fade: 32px;       /* how far each edge of the phone carousel fades */
+  --home-carousel-button-size: 16px;
   --home-link-size: 24px;           /* "Open Compare" and the other card links */
 }
 

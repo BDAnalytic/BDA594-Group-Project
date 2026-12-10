@@ -10,6 +10,7 @@ import { formatDate, formatNumber, joinNames, themeColors } from '../shared/disp
 import { UNRELIABLE_LA_GROUPS } from '../dashboard/filters.js';
 import { dashboardLink } from '../dashboard/link.js';
 import { describe, fillZeroDays } from '../dashboard/statistics.js';
+import { setUpCarousel } from './carousel.js';
 
 const elements = Object.fromEntries([
   'status', 'findingsScope', 'homeScale', 'scopeTitle', 'homeNextTitle', 'homeNextLinks',
@@ -184,8 +185,8 @@ function renderCompare(rates) {
 }
 
 function renderStatistics(days) {
-  const busiest = [...days].sort((a, b) => b.median - a.median)[0];
-  elements.statisticsAnswer.textContent = `${busiest.name} records the most on a median day: ${formatNumber(busiest.median)} offenses.`;
+  const busiest = [...days].sort((a, b) => b.median - a.median)[0]; // The first index who has the largest median from all cities. Math: 
+  elements.statisticsAnswer.textContent = `${busiest.name} has the most on a median day: ${formatNumber(busiest.median)} offenses.`;
   elements.statisticsCities.replaceChildren(...days.map((entry) => (
     cityItem(entry.city, entry.name, `${formatNumber(entry.median)} a day`, `Busiest day ${formatDate(entry.peakDate)}, with ${formatNumber(entry.peak)}`)
   )));
@@ -318,6 +319,13 @@ async function init() {
   setUpFooter();
   renderCardText();
   renderPageText();
+  setUpCarousel({
+    region: document.getElementById('homeLead'),
+    track: document.getElementById('homeLeadTrack'),
+    playButton: document.getElementById('homeLeadPlay'),
+    dots: document.getElementById('homeLeadDots'),
+    text: content.home.carousel,
+  });
 
   try {
     const files = ['metadata.json', 'crime_categories.json', 'daily_counts.json', 'city_population.json', 'zip_monthly.json',
