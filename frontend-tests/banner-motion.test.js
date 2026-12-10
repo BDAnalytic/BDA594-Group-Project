@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { importFrontend, loadPage } from './helpers/page.js';
 
 const { window, document } = loadPage('index.html');
-const { countyAt, emblemOffset, layoutBox, pointerOffset, setUpBannerMotion } = await importFrontend('shared/banner-motion.js');
+const { countyAt, emblemOffset, layoutBox, mapArea, pointerOffset, setUpBannerMotion } = await importFrontend('shared/banner-motion.js');
 
 const BOX = { left: 100, top: 50, width: 800, height: 200 };
 
@@ -86,6 +86,37 @@ describe('the banner\'s parallax and county highlight', () => {
     const { banner } = freshBanner();
     const img = banner.querySelector('img');
     assert.deepEqual(layoutBox(img, banner, BOX), { left: 650, top: 100, width: 100, height: 100 });
+  });
+
+  /** Lays the map out 400 × 300 px at the banner's bottom left, as base.css does (half wide, 1.5 tall). */
+  function layOutMap(t, banner) {
+    Object.defineProperty(banner, 'clientHeight', { value: 200, configurable: true });
+    const svg = banner.querySelector('svg');
+    const computed = window.getComputedStyle;
+    t.mock.method(window, 'getComputedStyle', (element) => (element === svg
+      ? { left: '0px', bottom: '0px', width: '400px', height: '300px' } : computed(element)));
+  }
+
+  it('finds the part of the map the reader sees, cut to the banner, or the whole banner without a layout', (t) => {
+    const { banner } = freshBanner();
+    const svg = banner.querySelector('svg');
+    assert.deepEqual(mapArea(svg, banner, BOX), BOX, 'no layout to read');
+    layOutMap(t, banner);
+    assert.deepEqual(mapArea(svg, banner, BOX), { left: 100, top: 50, width: 400, height: 200 });
+  });
+
+  it('tilts the map in full over it, less past its edge, and by the pointer across the part seen', (t) => {
+    const { banner, move, runFrame, shift } = freshBanner();
+    layOutMap(t, banner);
+    move(300, 100);
+    runFrame();
+    assert.deepEqual(shift(), ['0.000', '-0.500'], 'over the map: from its middle');
+    move(580, 150);
+    runFrame();
+    assert.deepEqual(shift(), ['0.500', '0.000'], 'half the reach past its right edge: half strength');
+    move(660, 150);
+    runFrame();
+    assert.deepEqual(shift(), ['0.000', '0.000'], 'a full reach past it, on an emblem: still');
   });
 
   it('keeps checking the county under a still pointer while the layers settle, then stops', (t) => {

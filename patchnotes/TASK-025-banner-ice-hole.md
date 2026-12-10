@@ -8,6 +8,15 @@
 - **The map gives way to the emblems.** As the pointer comes within 48 px of an emblem, the map's drift and tilt fade by the same measure, easing in, and rest once the pointer is on the emblem. The county highlight goes out on an emblem, so only the emblem moves.
 - **A stronger site name.** "California Crime Dashboard" is 34 px (was 30), bolder, and drawn in an icy gradient: teal to blue in light mode, ice white to sky blue in dark mode. Under forced colors it is plain text.
 
+## Follow-up: the map tilts the county under the pointer toward the reader
+
+- **Strongest over the map.** The map's tilt and drift were measured from the banner's middle, so they peaked at the banner's far left and kept going over the text and emblems. They are now measured from the middle of the part of the map the reader sees (`mapArea`, the map's laid-out box cut to the banner), in full while the pointer is over it and fading out over 160 px past its edge (`MAP_REACH`).
+- **The county under the pointer looms larger.** The tilt brings the side under the pointer toward the reader. Measured in Edge at full offset, a county at the map's right edge grows to about 1.8 times its area with the pointer there, and the far side shrinks.
+- **A pivot in the visible part.** The map turned about the middle of its whole box, which reaches above the banner, so tilting up or down swung the hidden top and shrank the visible counties either way. It now turns about the middle of the part the reader sees (`transform-origin: 50% calc(100% - 50% / 1.5)`).
+- **A gentler tilt up and down.** On a map this short, a steep vertical tilt squashes it more than the perspective enlarges it. The map tilts 60 degrees sideways (`--tilt`) and 25 degrees up and down (`--tilt-y`), at which the county under the pointer grows on every side (about 1.2 to 1.25 times at the top and bottom edges).
+- The county highlight still lands on the county under the pointer: 40 of 40 grid points matched.
+- Tests: `banner-motion.test.js` checks the map's visible part (and the whole banner without a layout to read), and the tilt in full over the map, at half strength half its reach past it, and still beyond.
+
 ## Colors
 
 Every new color is in the sRGB gamut. The site name's two ends, against the lightest and darkest parts of the floor, keep these contrast ratios:

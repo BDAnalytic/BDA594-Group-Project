@@ -372,10 +372,11 @@ button.reset-button:focus-visible,
 }
 
 /* The parallax (banner-motion.js), in --parallax-x and --parallax-y, -1 to 1. The county map gets the
-   pointer's offset from its middle across half the banner, whenever the pointer is on the banner. Each
-   emblem gets it across the emblem itself, only while the pointer is on it or near it, fading out as
-   the pointer moves away. Each layer says how far it shifts (--shift-x, --shift-y; negative moves
-   against the pointer) and swivels to face the pointer in 3D (--tilt), at full offset. Every change
+   pointer's offset across the part of it the reader sees, in full while the pointer is over it and
+   fading out past its edge. Each emblem gets it across the emblem itself, only while the pointer is on
+   it or near it. Each layer says how far it shifts (--shift-x, --shift-y; negative moves against the
+   pointer) and swivels its side under the pointer toward the reader in 3D (--tilt; --tilt-y up and
+   down, if different), at full offset. Every change
    takes one shared time, so the layers and the county highlight stay in step: following the pointer
    eases out, and going back to rest (`is-returning`: the pointer left the banner or an emblem's
    reach) eases in. */
@@ -386,7 +387,7 @@ button.reset-button:focus-visible,
   --tilt: 0deg;
   transform: perspective(600px)
     translate3d(calc(var(--parallax-x, 0) * var(--shift-x)), calc(var(--parallax-y, 0) * var(--shift-y)), 0)
-    rotateX(calc(var(--parallax-y, 0) * var(--tilt))) rotateY(calc(var(--parallax-x, 0) * var(--tilt) * -1));
+    rotateX(calc(var(--parallax-y, 0) * var(--tilt-y, var(--tilt)))) rotateY(calc(var(--parallax-x, 0) * var(--tilt) * -1));
   transition: transform var(--motion-banner) var(--ease-out);
 }
 
@@ -416,16 +417,22 @@ button.reset-button:focus-visible,
 /* California's counties sit behind the banner's text, turned so the coast runs along the bottom edge.
    The map is fitted, bottom-aligned, to a box this much taller than the banner, so the height is the
    zoom: at 100% the whole state shows, and taller boxes zoom in and crop inland counties at the top. */
-/* The map lies furthest back: it drifts against the pointer and tilts in 3D to face it. */
+/* The map lies furthest back: it drifts against the pointer and tilts the side under the pointer toward
+   the reader, so the county there looms larger. It turns about the middle of the part the reader sees,
+   the bottom 1 / 1.5 of its box (the 1.5 is its height below), so the tilt brings that part's near side
+   forward instead of swinging the hidden top. Up and down it tilts less (--tilt-y): the map is short,
+   and past about 30 degrees the squashing outweighs the perspective, so the near side shrinks. */
 .county-outlines {
   --shift-x: -16px;
   --shift-y: -10px;
   --tilt: 60deg;
+  --tilt-y: 25deg;
   position: absolute;
   left: 0;
   bottom: 0;
   width: 50%;
   height: 150%;
+  transform-origin: 50% calc(100% - 50% / 1.5);
   pointer-events: none;
   fill: none;
   stroke: var(--county-line);

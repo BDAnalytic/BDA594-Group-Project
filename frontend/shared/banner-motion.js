@@ -1,6 +1,7 @@
 // The banner's motion. While the pointer is on the banner, the walls of the ice hole shift as if the
-// pointer were the reader's eye, the county map drifts and tilts against it (a parallax) and the
-// county under it stands out. Each of the cities' emblems moves only when the pointer is on it or near
+// pointer were the reader's eye, and the county under it stands out. The county map drifts against the
+// pointer and tilts its near side toward the reader, so the county under the pointer looms larger;
+// it moves fully while the pointer is over the map and fades out past the map's edge. Each of the cities' emblems moves only when the pointer is on it or near
 // it, shifting and swivelling toward it (base.css), most sensitively near the emblem's centre; as the
 // pointer nears an emblem, the map settles back and the county highlight goes out, so only the emblem
 // moves. A change toward the pointer eases out (quick to start, slow to settle); a return to rest eases
@@ -34,12 +35,15 @@ export const EMBLEM_REACH = 48;
 export function emblemOffset(box, clientX, clientY, reach = EMBLEM_REACH) {
   const curve = (t) => Math.sign(t) * (1 - (1 - Math.abs(t)) ** 2);
   const linear = pointerOffset(box, clientX, clientY);
-  const strength = emblemNearness(box, clientX, clientY, reach);
+  const strength = nearness(box, clientX, clientY, reach);
   return { x: curve(linear.x) * strength, y: curve(linear.y) * strength };
 }
 
-/** How near the pointer is to an emblem: 1 on it, falling to 0 at EMBLEM_REACH pixels past its edge. */
-export function emblemNearness(box, clientX, clientY, reach = EMBLEM_REACH) {
+/** How far past the map's edge the pointer still moves it, in pixels; it eases off over this reach. */
+export const MAP_REACH = 160;
+
+/** How near the pointer is to a box: 1 on it, falling to 0 at `reach` pixels past its edge. */
+export function nearness(box, clientX, clientY, reach) {
   const outside = Math.hypot(
     Math.max(Math.abs(clientX - (box.left + box.width / 2)) - box.width / 2, 0),
     Math.max(Math.abs(clientY - (box.top + box.height / 2)) - box.height / 2, 0),
@@ -62,6 +66,26 @@ export function layoutBox(element, banner, bannerBox) {
 }
 
 /**
+ * The part of the county map the reader sees, as laid out before its shift and tilt: its own box from
+ * its computed place inside the banner (computed sizes leave transforms out), cut to the banner, which
+ * hides the rest. Without a layout to read, the whole banner.
+ */
+export function mapArea(map, banner, bannerBox) {
+  const style = window.getComputedStyle?.(map);
+  const [left, bottom, width, height] = ['left', 'bottom', 'width', 'height'].map((name) => parseFloat(style?.[name]));
+  if (![left, bottom, width, height].every(Number.isFinite)) return bannerBox;
+  const insideLeft = bannerBox.left + banner.clientLeft;
+  const insideBottom = bannerBox.top + banner.clientTop + banner.clientHeight;
+  const area = {
+    left: Math.max(insideLeft + left, bannerBox.left),
+    top: Math.max(insideBottom - bottom - height, bannerBox.top),
+    right: Math.min(insideLeft + left + width, bannerBox.left + bannerBox.width),
+    bottom: Math.min(insideBottom - bottom, bannerBox.top + bannerBox.height),
+  };
+  return { left: area.left, top: area.top, width: area.right - area.left, height: area.bottom - area.top };
+}
+
+/**
  * The county outline under a point on screen, or null. It asks the browser for everything at the point,
  * text and buttons above the map included, so the map's 3D tilt and shift count exactly as drawn
  * (getScreenCTM leaves out the perspective). base.css lets each county's shape take the test.
@@ -73,8 +97,9 @@ export function countyAt(svg, clientX, clientY) {
 
 /**
  * Sets the banner's motion up. It writes the pointer's offset from the banner's middle to --eye-x and
- * --eye-y on the banner (the ice hole's walls) and, scaled down as the pointer nears an emblem, to
- * --parallax-x and --parallax-y on the county map; each emblem gets its own (emblemOffset). base.css
+ * --eye-y on the banner (the ice hole's walls). The county map gets the offset from the middle of the
+ * part of it the reader sees (mapArea), in --parallax-x and --parallax-y, in full over the map, less past
+ * its edge (MAP_REACH) and less near an emblem; each emblem gets its own (emblemOffset). base.css
  * turns these into each one's movement. The county under the pointer is marked `is-hovered`, unless
  * the pointer is on an emblem. Leaving the banner puts everything back, easing in.
  */
@@ -121,11 +146,18 @@ export function setUpBannerMotion(banner) {
     const box = banner.getBoundingClientRect();
     const boxes = emblems().map((emblem) => [emblem, layoutBox(emblem, banner, box)]);
     // How near the pointer is to the nearest emblem: the map gives way to it.
-    const near = Math.max(0, ...boxes.map(([, emblemBox]) => emblemNearness(emblemBox, pointer.x, pointer.y)));
+    const near = Math.max(0, ...boxes.map(([, emblemBox]) => nearness(emblemBox, pointer.x, pointer.y, EMBLEM_REACH)));
     if (!reduceMotion?.matches) {
-      const offset = pointerOffset(box, pointer.x, pointer.y);
-      look(offset.x, offset.y, false);
-      if (outlines) shift(outlines, offset.x * (1 - near), offset.y * (1 - near), near > 0);
+      const eye = pointerOffset(box, pointer.x, pointer.y);
+      look(eye.x, eye.y, false);
+      if (outlines) {
+        // The map answers the pointer across the part of it the reader sees, fully while the pointer
+        // is over it, and less past its edge or near an emblem.
+        const area = mapArea(outlines, banner, box);
+        const offset = pointerOffset(area, pointer.x, pointer.y);
+        const strength = nearness(area, pointer.x, pointer.y, MAP_REACH) * (1 - near);
+        shift(outlines, offset.x * strength, offset.y * strength, near > 0 || strength === 0);
+      }
       for (const [emblem, emblemBox] of boxes) {
         const offset = emblemOffset(emblemBox, pointer.x, pointer.y);
         shift(emblem, offset.x, offset.y, offset.x === 0 && offset.y === 0);
