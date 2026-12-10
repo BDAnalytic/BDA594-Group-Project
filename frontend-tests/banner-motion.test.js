@@ -112,11 +112,15 @@ describe('the banner\'s parallax and county highlight', () => {
     assert.equal(countyAt(elsewhere, 350, 100), null, 'only this map\'s counties');
   });
 
-  it('moves the map across the whole banner and each emblem by the pointer near it, in one frame', () => {
+  it('moves the map across the whole banner, giving way near an emblem, and each emblem by the pointer near it', () => {
     const { move, runFrame, shifts } = freshBanner();
+    move(620, 150);
+    runFrame();
+    assert.deepEqual(shifts(), [['0.188', '0.000'], ['-0.375', '0.000'], ['0.000', '0.000']],
+      '30 px from the first emblem: the map at 5/8 of its offset, the emblem at 3/8 strength');
     move(740, 175);
     runFrame();
-    assert.deepEqual(shifts(), [['0.600', '0.250'], ['0.960', '0.750'], ['-0.792', '0.594']]);
+    assert.deepEqual(shifts(), [['0.000', '0.000'], ['0.960', '0.750'], ['-0.792', '0.594']], 'on an emblem the map rests');
     move(200, 100);
     runFrame();
     assert.deepEqual(shifts(), [['-0.750', '-0.500'], ['0.000', '0.000'], ['0.000', '0.000']], 'emblems far away rest');
@@ -152,7 +156,7 @@ describe('the banner\'s parallax and county highlight', () => {
     const returning = () => [...banner.querySelectorAll('svg, img')].map((element) => element.classList.contains('is-returning'));
     move(720, 150);
     runFrame();
-    assert.deepEqual(returning(), [false, false, false], 'the pointer on the first emblem and near the second');
+    assert.deepEqual(returning(), [true, false, false], 'on the first emblem and near the second: the map gives way');
     move(200, 100);
     runFrame();
     assert.deepEqual(returning(), [false, true, true], 'out of the emblems\' reach: they go back, the map follows');
@@ -163,11 +167,37 @@ describe('the banner\'s parallax and county highlight', () => {
     assert.equal(banner.querySelector('path.is-returning'), null, 'the county lit again eases out');
   });
 
+  it('turns the county highlight out while the pointer is on an emblem', () => {
+    const { banner, move, runFrame, hovered } = freshBanner();
+    const county = banner.querySelector('path');
+    document.elementsFromPoint = () => [county, banner];
+    move(620, 150);
+    runFrame();
+    assert.deepEqual(hovered(), [true, false], 'near an emblem the county still shows');
+    move(700, 150);
+    runFrame();
+    assert.deepEqual(hovered(), [false, false], 'on it, the county goes out');
+    assert.ok(county.classList.contains('is-returning'), 'easing in');
+  });
+
+  it('moves the ice hole\'s walls by the pointer as the reader\'s eye, and puts them back on leaving', () => {
+    const { banner, move, runFrame } = freshBanner();
+    const eye = () => [banner.style.getPropertyValue('--eye-x'), banner.style.getPropertyValue('--eye-y')];
+    move(740, 175);
+    runFrame();
+    assert.deepEqual(eye(), ['0.600', '0.250'], 'from the banner\'s middle, even on an emblem');
+    assert.equal(banner.classList.contains('is-returning'), false);
+    banner.dispatchEvent(new window.Event('pointerleave'));
+    assert.deepEqual(eye(), ['0.000', '0.000']);
+    assert.ok(banner.classList.contains('is-returning'), 'easing in');
+  });
+
   it('keeps the layers still with reduced motion, but still marks the county', () => {
-    const { move, runFrame, shifts, hovered } = freshBanner({ reduce: true });
+    const { banner, move, runFrame, shifts, hovered } = freshBanner({ reduce: true });
     move(200, 100);
     runFrame();
     assert.deepEqual(shifts(), [['', ''], ['', ''], ['', '']]);
+    assert.equal(banner.style.getPropertyValue('--eye-x'), '', 'the walls stay still');
     assert.deepEqual(hovered(), [true, false]);
   });
 

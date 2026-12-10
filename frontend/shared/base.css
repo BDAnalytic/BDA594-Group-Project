@@ -295,15 +295,65 @@ button.reset-button:focus-visible,
   font-size: var(--banner-intro-size);
 }
 
-/* The theme button sits in the banner's corner, so on a phone it does not take a row of its own. */
+/* The banner looks like a hole cut in ice, the page its surface: the card is lit at its floor and
+   framed by an icy rim with a lit lip below, and its walls (::after) shade the edges, over the county
+   map but under the text, emblems and theme button. The reader's eye is the pointer: banner-motion.js
+   writes its offset from the banner's middle, -1 to 1, to --eye-x and --eye-y, and the walls' shadow
+   shifts against it, the near rim hiding more of the floor and the far wall coming into view. Moving
+   in eases out and going back to rest eases in (`is-returning`), with the layers. The theme button
+   sits in the banner's corner, so on a phone it does not take a row of its own. */
 .site-banner {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
+  border-color: var(--ice-rim);
+  background: radial-gradient(ellipse 75% 100% at 50% 40%, var(--ice-floor), var(--surface));
+  box-shadow: 0 1px 0 var(--ice-lip);
+}
+
+.site-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset calc(var(--eye-x, 0) * -30px) calc(var(--eye-y, 0) * -20px + 6px) 30px -6px var(--ice-wall),
+    inset 0 0 44px 2px var(--ice-wall);
+  transition: box-shadow var(--motion-banner) var(--ease-out);
+}
+
+.site-banner.is-returning::after {
+  transition-timing-function: var(--ease-in);
+}
+
+.site-banner > .header-text,
+.site-banner > .banner-emblems,
+.site-banner > .header-actions {
+  z-index: 1;
 }
 
 .site-banner .header-text {
   position: relative;
   flex: 1 1 420px;
+}
+
+/* The site's name, above the title: an icy gradient, bolder than the eyebrow elsewhere. */
+.site-banner .eyebrow {
+  font-weight: 700;
+  letter-spacing: .03em;
+  background: linear-gradient(90deg, var(--ice-title-from), var(--ice-title-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .site-banner .eyebrow {
+    background: none;
+    color: CanvasText;
+  }
 }
 
 /* The cities' emblems sit right of the text at one shared height, clear of the theme button.
@@ -378,7 +428,7 @@ button.reset-button:focus-visible,
   height: 150%;
   pointer-events: none;
   fill: none;
-  stroke: var(--accent-text);
+  stroke: var(--county-line);
   stroke-width: 1;
 }
 

@@ -57,7 +57,7 @@
   --page-text-size: 16px;
 
   /* Every page: the banner */
-  --banner-eyebrow-size: var(--size-ui);
+  --banner-eyebrow-size: 34px;                 /* the site's name, above the title */
   --banner-title-size: var(--size-h1);
   --banner-intro-size: var(--meta-size);       /* follows the summary lines, including their phone size */
   --banner-button-size: var(--size-body);
@@ -118,7 +118,16 @@
   --accent: oklch(54.6% 0.215 262.9);             /* filled buttons, pressed pills, the eyebrow */
   --accent-hover: oklch(48.8% 0.217 264.4);       /* hovered filled buttons */
   --accent-text: oklch(48.8% 0.217 264.4);        /* links, the current tab and page, highlighted numbers */
-  --county-hover: oklch(52% 0.26 264.4);          /* the banner's county under the pointer: a stronger accent */
+  /* The banner as a hole in ice (base.css): the counties' lines, the one under the pointer, the floor's
+     glow, the walls' shadow, the rim and its lit lip, and the two ends of the site name's gradient. */
+  --county-line: oklch(62% 0.106 215);
+  --county-hover: oklch(56% 0.1 222);
+  --ice-floor: oklch(96.5% 0.022 215);
+  --ice-wall: oklch(45% 0.07 230 / .3);
+  --ice-rim: oklch(82% 0.05 215);
+  --ice-lip: oklch(100% 0 0 / .9);
+  --ice-title-from: oklch(52% 0.093 222);
+  --ice-title-to: oklch(48.8% 0.217 264.4);
   --accent-mark: oklch(54.6% 0.215 262.9);        /* kickers, icons, active lines, focus rings */
   --accent-stripe: oklch(54.6% 0.215 262.9);      /* the current contents link, pipeline steps */
   --accent-border: oklch(54.6% 0.215 262.9);      /* pressed and hovered pill borders */
@@ -255,7 +264,14 @@
   --control-border: oklch(55.5% 0.02 260);
 
   --accent-text: oklch(80.9% 0.096 251.8);
-  --county-hover: oklch(90% 0.045 251.8);
+  --county-line: oklch(82% 0.09 210);
+  --county-hover: oklch(95% 0.05 205);
+  --ice-floor: oklch(26% 0.05 232);
+  --ice-wall: oklch(8% 0.027 250 / .75);
+  --ice-rim: oklch(72% 0.08 215 / .45);
+  --ice-lip: oklch(85% 0.06 210 / .22);
+  --ice-title-from: oklch(92% 0.08 205);
+  --ice-title-to: oklch(80% 0.11 235);
   --accent-mark: oklch(80.9% 0.096 251.8);
   --accent-stripe: oklch(71.4% 0.143 254.6);
   --accent-border: oklch(62.3% 0.188 259.8);

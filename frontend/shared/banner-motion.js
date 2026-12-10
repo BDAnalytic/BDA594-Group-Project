@@ -1,12 +1,12 @@
-// The banner's motion. While the pointer is anywhere on the banner, the county map drifts against it
-// (a parallax) and the county under it stands out. Each of the cities' emblems moves only when the
-// pointer is on it or near it, shifting and swivelling toward it (base.css), most sensitively near
-// the emblem's centre, and settles back as the pointer moves away. A change toward the pointer eases
-// out (quick to start, slow to settle); a return to rest, when the pointer leaves the banner or moves
-// out of an emblem's reach, eases in (slow to start, quick to land), marked `is-returning`. All follow the pointer in the same animation frame and ease
-// out over the same time, so they stay in step.
-// Only a mouse or other hovering pointer drives it; with reduced motion asked for, the layers stay
-// still and only the county highlight shows.
+// The banner's motion. While the pointer is on the banner, the walls of the ice hole shift as if the
+// pointer were the reader's eye, the county map drifts and tilts against it (a parallax) and the
+// county under it stands out. Each of the cities' emblems moves only when the pointer is on it or near
+// it, shifting and swivelling toward it (base.css), most sensitively near the emblem's centre; as the
+// pointer nears an emblem, the map settles back and the county highlight goes out, so only the emblem
+// moves. A change toward the pointer eases out (quick to start, slow to settle); a return to rest eases
+// in (slow to start, quick to land), marked `is-returning`. All follow the pointer in the same
+// animation frame and take the same time, so they stay in step. Only a mouse or other hovering pointer
+// drives it; with reduced motion asked for, nothing moves and only the county highlight shows.
 
 /**
  * How far the pointer is from a point, as a share of half the box: -1 at half the box's width (or
@@ -34,14 +34,17 @@ export const EMBLEM_REACH = 48;
 export function emblemOffset(box, clientX, clientY, reach = EMBLEM_REACH) {
   const curve = (t) => Math.sign(t) * (1 - (1 - Math.abs(t)) ** 2);
   const linear = pointerOffset(box, clientX, clientY);
-  const x = curve(linear.x);
-  const y = curve(linear.y);
+  const strength = emblemNearness(box, clientX, clientY, reach);
+  return { x: curve(linear.x) * strength, y: curve(linear.y) * strength };
+}
+
+/** How near the pointer is to an emblem: 1 on it, falling to 0 at EMBLEM_REACH pixels past its edge. */
+export function emblemNearness(box, clientX, clientY, reach = EMBLEM_REACH) {
   const outside = Math.hypot(
     Math.max(Math.abs(clientX - (box.left + box.width / 2)) - box.width / 2, 0),
     Math.max(Math.abs(clientY - (box.top + box.height / 2)) - box.height / 2, 0),
   );
-  const strength = Math.max(1 - outside / reach, 0);
-  return { x: x * strength, y: y * strength };
+  return Math.max(1 - outside / reach, 0);
 }
 
 /**
@@ -69,11 +72,11 @@ export function countyAt(svg, clientX, clientY) {
 }
 
 /**
- * Sets the banner's motion up. It writes the pointer's offset to --parallax-x and --parallax-y on the
- * county map (from the banner's middle, which the map's own tilt does not move) and on each emblem
- * (emblemOffset), which
- * base.css turns into each one's movement, and marks the county under the pointer `is-hovered`.
- * Leaving the banner puts everything back, easing in.
+ * Sets the banner's motion up. It writes the pointer's offset from the banner's middle to --eye-x and
+ * --eye-y on the banner (the ice hole's walls) and, scaled down as the pointer nears an emblem, to
+ * --parallax-x and --parallax-y on the county map; each emblem gets its own (emblemOffset). base.css
+ * turns these into each one's movement. The county under the pointer is marked `is-hovered`, unless
+ * the pointer is on an emblem. Leaving the banner puts everything back, easing in.
  */
 export function setUpBannerMotion(banner) {
   const hovering = window.matchMedia?.('(hover: hover) and (pointer: fine)');
@@ -102,29 +105,34 @@ export function setUpBannerMotion(banner) {
   const emblems = () => [...banner.querySelectorAll('.banner-emblems img')];
   const layers = () => [outlines, ...emblems()].filter(Boolean);
 
-  // A layer going back to rest eases in; one following the pointer eases out.
-  function shift(layer, x, y, returning = false) {
+  // A layer going back to rest eases in; one following the pointer eases out. The banner's own pair is
+  // the reader's eye, for the walls.
+  function shift(layer, x, y, returning = false, names = ['--parallax-x', '--parallax-y']) {
     layer.classList.toggle('is-returning', returning);
-    layer.style.setProperty('--parallax-x', x.toFixed(3));
-    layer.style.setProperty('--parallax-y', y.toFixed(3));
+    layer.style.setProperty(names[0], x.toFixed(3));
+    layer.style.setProperty(names[1], y.toFixed(3));
   }
+  const look = (x, y, returning) => shift(banner, x, y, returning, ['--eye-x', '--eye-y']);
 
   // One update a frame, however often the pointer moves: every layer and the highlight together.
   function update() {
     frame = null;
     if (!pointer) return;
+    const box = banner.getBoundingClientRect();
+    const boxes = emblems().map((emblem) => [emblem, layoutBox(emblem, banner, box)]);
+    // How near the pointer is to the nearest emblem: the map gives way to it.
+    const near = Math.max(0, ...boxes.map(([, emblemBox]) => emblemNearness(emblemBox, pointer.x, pointer.y)));
     if (!reduceMotion?.matches) {
-      const box = banner.getBoundingClientRect();
-      if (outlines) {
-        const offset = pointerOffset(box, pointer.x, pointer.y);
-        shift(outlines, offset.x, offset.y);
-      }
-      for (const emblem of emblems()) {
-        const offset = emblemOffset(layoutBox(emblem, banner, box), pointer.x, pointer.y);
+      const offset = pointerOffset(box, pointer.x, pointer.y);
+      look(offset.x, offset.y, false);
+      if (outlines) shift(outlines, offset.x * (1 - near), offset.y * (1 - near), near > 0);
+      for (const [emblem, emblemBox] of boxes) {
+        const offset = emblemOffset(emblemBox, pointer.x, pointer.y);
         shift(emblem, offset.x, offset.y, offset.x === 0 && offset.y === 0);
       }
     }
-    highlight(countyAt(outlines, pointer.x, pointer.y));
+    if (near === 1) highlight(null, true);
+    else highlight(countyAt(outlines, pointer.x, pointer.y));
     if (!reduceMotion?.matches && performance.now() - movedAt < settleMs) frame = requestAnimationFrame(update);
   }
 
@@ -139,6 +147,7 @@ export function setUpBannerMotion(banner) {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
     for (const layer of layers()) shift(layer, 0, 0, true);
+    look(0, 0, true);
     highlight(null, true);
   });
   return { update: () => update() };
