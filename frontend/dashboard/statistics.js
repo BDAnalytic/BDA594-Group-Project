@@ -4,7 +4,7 @@
 import { settingsSummary } from '../shared/controls.js';
 import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
 import { drawParts } from '../shared/feedback.js';
-import { baseLayout, currentTheme, drawChart, formatDate, formatNumber, themeColors } from '../shared/display.js';
+import { baseLayout, currentTheme, drawChart, formatDate, formatNumber, legendAbove, themeColors } from '../shared/display.js';
 import { categoryMatches, filters } from './filters.js';
 
 const PAGE_SIZE = 25;
@@ -374,10 +374,14 @@ function renderCharts(data, dailyTotalsByCity) {
     };
   });
 
+  // The box plot and the Lorenz curve sit side by side, so they share a height and a top margin, and
+  // their plots line up under the Lorenz legend.
+  const chartHeight = 360;
+  const margin = { t: 64, r: 20, b: 45, l: 50 };
   const boxLayout = {
     ...baseLayout(),
-    height: 320,
-    margin: { t: 20, r: 20, b: 40, l: 50 },
+    height: chartHeight,
+    margin,
     yaxis: {
       title: { text: unitLabel, font: { size: 12 } },
       gridcolor: theme.grid,
@@ -423,8 +427,8 @@ function renderCharts(data, dailyTotalsByCity) {
 
   const lorenzLayout = {
     ...baseLayout(),
-    height: 320,
-    margin: { t: 20, r: 20, b: 45, l: 45 },
+    height: chartHeight,
+    margin,
     xaxis: {
       title: { text: '% of days (ranked lowest to highest crime)', font: { size: 11 } },
       range: [0, 100],
@@ -435,12 +439,8 @@ function renderCharts(data, dailyTotalsByCity) {
       range: [0, 100],
       gridcolor: theme.grid,
     },
-    legend: {
-      orientation: 'h',
-      x: 0,
-      y: -0.22,
-      font: { size: 11 },
-    },
+    // Above the plot, LABEL_GAP off it, like every legend.
+    legend: legendAbove(chartHeight - margin.t - margin.b, { font: { size: 11 } }),
   };
 
   const lorenzDescribe = ([point]) => {

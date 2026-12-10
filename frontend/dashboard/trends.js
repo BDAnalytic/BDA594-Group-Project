@@ -3,7 +3,8 @@
 
 import { PER_RESIDENTS, addDays, datesBetween, populationFor } from '../shared/data.js';
 import {
-  baseLayout, drawChart, formatDate, formatMonth, itemLineColor, joinNames, themeColors,
+  HEADING_HEIGHT, LABEL_GAP, baseLayout, drawChart, formatDate, formatMonth, headingAbove, itemLineColor, joinNames, legendAbove,
+  themeColors,
 } from '../shared/display.js';
 import { describeCrimes, filters, selectionItems } from './filters.js';
 import { settingsSummary } from '../shared/controls.js';
@@ -19,7 +20,13 @@ const MARKER_SIZE = 8;
 const SUM_MARKER_SIZE = 14;
 // Days either side of a lone plotted period, so the axis shows calendar dates around it.
 const SINGLE_PERIOD_PAD_DAYS = { day: 1, week: 4, month: 16 };
-const PANEL_GAP = 0.07;
+// The space between stacked panels, in px: a heading LABEL_GAP above its panel, and room above the
+// heading to keep it apart from the panel before.
+const PANEL_GAP_PX = 2 * LABEL_GAP + HEADING_HEIGHT + 10;
+// The height of one row of legend entries.
+const LEGEND_ROW_HEIGHT = 22;
+// The share of the plot's height the range slider under the x axis takes.
+const SLIDER_THICKNESS = 0.08;
 const TITLE_LINE_CHARS = 34;
 const NARROW = window.matchMedia('(max-width: 800px)');
 
@@ -519,8 +526,17 @@ export function renderTrends(data) {
   const height = singlePanel ? 480 : 120 + 190 * panels.length;
   const titleLines = yAxisTitleLines(options);
   const yTitle = titleLines.join('<br>');
+  // The hover card names every line, so the legend is only needed where end labels can't be shown.
+  const showLegend = layout.cityOnly && singlePanel && !showEndLabels;
+  // Every panel of several has a heading; a lone city or crime panel keeps one, the combined plot none.
+  const hasHeading = !singlePanel || Boolean(panels[0]);
+  // Above the plot: a heading LABEL_GAP off it, then a legend LABEL_GAP above that.
+  const headingSpace = hasHeading ? LABEL_GAP + HEADING_HEIGHT : 0;
+  const legendSpace = showLegend ? LABEL_GAP + LEGEND_ROW_HEIGHT : 0;
   // Each title line needs about 16 px beside the tick labels.
-  const margin = { t: singlePanel ? 48 : 28, r: showEndLabels ? 110 : 16, b: 40, l: 56 + 16 * titleLines.length };
+  const margin = { t: Math.max(24, headingSpace + legendSpace + 8), r: showEndLabels ? 110 : 16, b: 40, l: 56 + 16 * titleLines.length };
+  // The plot's height in px, less the range slider under it.
+  const plotHeight = (height - margin.t - margin.b) * (1 - SLIDER_THICKNESS);
   const axisStyle = { gridcolor: theme.grid, zeroline: false, tickformat: ',', rangemode: options.indexed ? 'normal' : 'tozero' };
   const plotLayout = {
     ...baseLayout(),
@@ -528,9 +544,8 @@ export function renderTrends(data) {
     margin,
     // Hovering anywhere over a period picks every line at it; the hover card lists them all.
     hovermode: 'x unified',
-    // The hover card names every line, so the legend is only needed where end labels can't be shown.
-    showlegend: layout.cityOnly && singlePanel && !showEndLabels,
-    legend: { orientation: 'h', x: 0, y: 1.1 },
+    showlegend: showLegend,
+    legend: legendAbove(plotHeight, {}, hasHeading ? HEADING_HEIGHT + LABEL_GAP : 0),
     xaxis: {
       type: 'date',
       gridcolor: theme.grid,
@@ -562,10 +577,7 @@ export function renderTrends(data) {
     plotLayout.xaxis.rangeslider.range = range;
   }
 
-  const heading = (title, top) => ({
-    text: `<b>${title}</b>`, xref: 'paper', yref: 'paper', x: 0, y: top,
-    xanchor: 'left', yanchor: 'bottom', showarrow: false, font: { color: theme.text },
-  });
+  const heading = (title, top) => headingAbove(title, top, theme.text);
   if (singlePanel) {
     // A lone city or crime panel keeps its heading; the combined plot has none.
     plotLayout.yaxis = { ...axisStyle, title: { text: yTitle } };
@@ -574,9 +586,10 @@ export function renderTrends(data) {
   } else {
     // Panels share the x axis, drawn under the bottom panel; each keeps its own y scale.
     plotLayout.xaxis.anchor = `y${panels.length}`;
-    const panelHeight = (1 - PANEL_GAP * (panels.length - 1)) / panels.length;
+    const gap = PANEL_GAP_PX / plotHeight;
+    const panelHeight = (1 - gap * (panels.length - 1)) / panels.length;
     panels.forEach((title, i) => {
-      const top = 1 - i * (panelHeight + PANEL_GAP);
+      const top = 1 - i * (panelHeight + gap);
       plotLayout[i === 0 ? 'yaxis' : `yaxis${i + 1}`] = {
         ...axisStyle,
         domain: [Math.max(0, top - panelHeight), top],

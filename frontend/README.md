@@ -90,6 +90,10 @@ The fonts, one per role:
 | `--font-body` | Source Sans 3 | Everything else, including chart text (`shared/display.js` reads this variable for Plotly) |
 | `--font-data` | JetBrains Mono | Totals and statistics on the city cards, number columns in the records table |
 
+### Chart spacing
+
+Every chart keeps one distance, `LABEL_GAP` in `shared/display.js` (18 px), between its plot and each label that stands outside it: the legend, the axis titles, the panel headings and the color bar. Tick labels sit closer, since they belong to their axis, and an axis title stands `LABEL_GAP` beyond its tick labels. The Crime mix's city names keep the same distance from their bars. Legends go above the plot, with `legendAbove`; headings use `headingAbove`. `drawChart` sets every axis title's distance and, once the chart is drawn, measures each label and moves it to `LABEL_GAP` exactly, since Plotly places titles and legends from estimates. Stacked panels (Trends, the Day of week grid) stand a fixed number of pixels apart, so each heading sits clearly with the panel below it.
+
 ## Editing the text
 
 Most of the site's written text lives in two files, so nobody has to dig through the HTML or the scripts to change a sentence:

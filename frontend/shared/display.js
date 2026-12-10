@@ -91,6 +91,82 @@ const PLOT_CONFIG = { responsive: true, displayModeBar: false };
  * and the stylesheet's placeholder min-height would leave a gap under a short chart.
  * `config` adds to the shared Plotly settings for one chart.
  */
+// The space, in px, between a plot and every label that stands outside it: its legend, its axis
+// titles, panel headings and the color bar. Tick labels sit closer, since they belong to their axis.
+export const LABEL_GAP = 18;
+// What Plotly puts between a label and the plot by itself, measured in the browser: legend text
+// above a legend anchored on the plot's top edge, heading text above its anchor, and an x axis title
+// below the tick labels.
+const LEGEND_INSET = 5;
+const HEADING_INSET = 2;
+const X_TITLE_INSET = 1;
+// The height of a heading's line of text, for stacking a legend above it.
+export const HEADING_HEIGHT = 18;
+// Where a legend keeps its distance from the plot, in px, for drawChart to hold after drawing.
+const LEGEND_OFFSET = Symbol('legend offset');
+
+/**
+ * A horizontal legend whose text sits LABEL_GAP above the plot, and `over` px higher still to clear a
+ * heading. `plotHeight` is the plot's expected height in px; drawChart corrects the position once the
+ * chart is drawn and its real height is known. `extra` adds legend settings.
+ */
+export function legendAbove(plotHeight, extra = {}, over = 0) {
+  const offset = LABEL_GAP + over - LEGEND_INSET;
+  const legend = { orientation: 'h', x: 0, xanchor: 'left', yanchor: 'bottom', y: 1 + offset / plotHeight, ...extra };
+  Object.defineProperty(legend, LEGEND_OFFSET, { value: offset });
+  return legend;
+}
+
+/** A panel heading whose text sits LABEL_GAP above the paper height `top`. */
+export function headingAbove(text, top, color) {
+  return {
+    text: `<b>${text}</b>`, xref: 'paper', yref: 'paper', x: 0, y: top, xanchor: 'left', yanchor: 'bottom',
+    yshift: LABEL_GAP - HEADING_INSET, showarrow: false, font: { color },
+  };
+}
+
+/** Starts every axis title LABEL_GAP past its tick labels (holdLabelGaps fine-tunes it); Plotly needs automargin for the standoff. */
+function spaceAxisTitles(layout) {
+  for (const [key, axis] of Object.entries(layout)) {
+    if (!/^[xy]axis\d*$/.test(key) || !axis?.title?.text) continue;
+    axis.title.standoff ??= LABEL_GAP - (key.startsWith('x') ? X_TITLE_INSET : 0);
+    axis.automargin ??= true;
+  }
+}
+
+/**
+ * After a draw, moves each label outside the plot to LABEL_GAP from it, as drawn: a legend made by
+ * legendAbove, now the plot's height is known, and every axis title, whose standoff Plotly counts from
+ * an estimate of the tick labels' size rather than the labels themselves. Skipped for a chart that
+ * isn't showing, which has nothing to measure.
+ */
+function holdLabelGaps(element, layout, tries = 2) {
+  const full = element._fullLayout;
+  if (!full?._size?.h || typeof Plotly.relayout !== 'function' || !element.querySelector) return;
+  const box = (node) => node?.getBoundingClientRect();
+  if (!box(element.querySelector('.nsewdrag'))?.width) return;
+  const update = {};
+  const offset = layout.legend?.[LEGEND_OFFSET];
+  if (offset !== undefined && full.showlegend) {
+    const y = 1 + offset / full._size.h;
+    if (Math.abs(y - full.legend.y) * full._size.h >= 0.5) update['legend.y'] = y;
+  }
+  for (const key of Object.keys(layout).filter((name) => /^[xy]axis\d*$/.test(name) && layout[name]?.title?.text)) {
+    const axis = key.replace('axis', '');
+    const title = box(element.querySelector(`.g-${axis}title text`));
+    const ticks = [...element.querySelectorAll(`.${axis}tick text`)].map(box).filter((tick) => tick.width > 0);
+    if (!title?.width || !ticks.length || !full[key]?.title) continue;
+    const gap = axis.startsWith('x')
+      ? title.top - Math.max(...ticks.map((tick) => tick.bottom))
+      : Math.min(...ticks.map((tick) => tick.left)) - title.right;
+    if (Math.abs(LABEL_GAP - gap) >= 1) update[`${key}.title.standoff`] = Math.max(0, full[key].title.standoff + LABEL_GAP - gap);
+  }
+  if (!Object.keys(update).length) return;
+  // Moving a label can change the margins, and so the plot: check again after.
+  const moved = Plotly.relayout(element, update);
+  if (tries > 1) moved?.then?.(() => holdLabelGaps(element, layout, tries - 1));
+}
+
 /**
  * Draws a Plotly chart. With `describe(points)`, the chart's hover popups are hover cards
  * (shared/hover-card.js): `describe` turns Plotly's hover points into a card model, or null for none.
@@ -107,7 +183,9 @@ export function drawChart(element, traces, layout, config = {}, describe = null)
       delete trace.hovertemplate;
     }
   }
+  spaceAxisTitles(layout);
   const drawn = Plotly.react(element, traces, layout, { ...PLOT_CONFIG, ...config });
+  drawn?.then?.(() => holdLabelGaps(element, layout));
   if (!describe) return;
   attachChartCards(element, describe);
   // A chart's first draw may finish later; its hover events exist only then.

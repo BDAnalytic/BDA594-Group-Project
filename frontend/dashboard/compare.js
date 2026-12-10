@@ -2,7 +2,7 @@
 
 import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
 import {
-  baseLayout, cardsFor, dimmed, drawChart, formatDate, formatSpec, itemColor, joinNames, themeColors,
+  HEADING_HEIGHT, LABEL_GAP, baseLayout, cardsFor, dimmed, drawChart, formatDate, formatSpec, headingAbove, itemColor, joinNames, legendAbove, themeColors,
 } from '../shared/display.js';
 import {
   UNRELIABLE_LA_GROUPS, categoryMatches, describeCrimes, filters, groupMatches, selectionItems, unreliableGroupsPicked,
@@ -13,7 +13,9 @@ import { createPills } from './pills.js';
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 /** Past this many selection items the Day of week grid would not fit, so bars are shown. */
 export const MAX_GRID_ITEMS = 6;
-const GRID_PANEL_GAP = 0.06;
+// The space between the grid's city panels, in px: a heading LABEL_GAP above its panel, and room
+// above the heading to keep it apart from the panel before.
+const GRID_PANEL_GAP_PX = 2 * LABEL_GAP + HEADING_HEIGHT + 10;
 // The grid's color scale reaches at least this far either side of 100, so small differences stay pale.
 const GRID_MIN_SPAN = 20;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -68,14 +70,19 @@ function measureUnit() {
   return measureName().toLowerCase();
 }
 
+/**
+ * The layout every Compare chart shares. Its legend stands LABEL_GAP above the plot; `overrides.legend`
+ * adds legend settings rather than replacing it.
+ */
 function chartLayout(theme, overrides) {
+  const margin = overrides.margin ?? { t: 56, r: 16, b: 56, l: 16 };
   return {
     ...baseLayout(),
     barcornerradius: 4,
     hovermode: 'closest',
-    legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom' },
-    margin: { t: 40, r: 16, b: 56, l: 16 },
+    margin,
     ...overrides,
+    legend: legendAbove(overrides.height - margin.t - margin.b, overrides.legend),
     xaxis: { gridcolor: theme.grid, zeroline: false, automargin: true, ticklabelstandoff: 6, ...overrides.xaxis },
     yaxis: { gridcolor: theme.grid, zeroline: false, automargin: true, ...overrides.yaxis },
   };
@@ -209,10 +216,10 @@ function renderMix(data, theme) {
     barcornerradius: 0,
     // A static key: a legend click would hide a segment's full-color bars but not its dimmed ones,
     // so the crime pills are the way to change the segments.
-    legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', traceorder: 'normal', itemclick: false, itemdoubleclick: false },
+    legend: { traceorder: 'normal', itemclick: false, itemdoubleclick: false },
     xaxis: { range: [0, 100], ticksuffix: '%', title: { text: 'Share of the city\'s offenses' } },
     // The city names stand as far off the bars as the legend does above them.
-    yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)', ticklabelstandoff: 17 },
+    yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)', ticklabelstandoff: LABEL_GAP - 1 },
   });
   // With no offenses anywhere there are no bars, so the notes about what a bar shows don't apply.
   const anyBar = filters.cities.some((code) => cityTotal(code) > 0);
@@ -386,32 +393,34 @@ function weekdayGrid(data, theme, items) {
   const cmax = 100 + span;
   const neutral = (100 - cmin) / (cmax - cmin);
   const rowHeight = 30;
-  const panelPixels = 44 + rowHeight * items.length;
-  const height = 90 + panelPixels * filters.cities.length;
-  const panelHeight = (1 - GRID_PANEL_GAP * (filters.cities.length - 1)) / filters.cities.length;
+  const panelPixels = rowHeight * items.length;
+  const margin = { t: LABEL_GAP + HEADING_HEIGHT + 16, r: 16, b: 40, l: 16 };
+  const gaps = GRID_PANEL_GAP_PX * (filters.cities.length - 1);
+  const plotHeight = panelPixels * filters.cities.length + gaps;
+  const height = margin.t + margin.b + plotHeight;
+  const gap = GRID_PANEL_GAP_PX / plotHeight;
+  const panelHeight = (1 - gap * (filters.cities.length - 1)) / filters.cities.length;
   const layout = chartLayout(theme, {
     height,
-    margin: { t: 40, r: 16, b: 40, l: 16 },
+    margin,
     coloraxis: {
       // Two-sided: below an average day, the surface at 100, above an average day.
       colorscale: [[0, theme.weekdayScale.low], [neutral, theme.surface], [1, theme.weekdayScale.high]],
       cmin,
       cmax,
-      colorbar: { title: { text: '% of<br>average day' }, thickness: 12, len: 0.9, outlinewidth: 0 },
+      // The bar stands LABEL_GAP right of the plot, like every label outside it.
+      colorbar: { title: { text: '% of<br>average day' }, thickness: 12, len: 0.9, outlinewidth: 0, x: 1, xanchor: 'left', xpad: LABEL_GAP },
     },
     xaxis: { type: 'category', anchor: `y${filters.cities.length}`, gridcolor: 'rgba(0,0,0,0)' },
     yaxis: {},
     annotations: [],
   });
   filters.cities.forEach((code, c) => {
-    const top = 1 - c * (panelHeight + GRID_PANEL_GAP);
+    const top = 1 - c * (panelHeight + gap);
     layout[c === 0 ? 'yaxis' : `yaxis${c + 1}`] = {
       type: 'category', autorange: 'reversed', automargin: true, domain: [Math.max(0, top - panelHeight), top], gridcolor: 'rgba(0,0,0,0)',
     };
-    layout.annotations.push({
-      text: `<b>${data.cities[code].name}</b>`, xref: 'paper', yref: 'paper', x: 0, y: top,
-      xanchor: 'left', yanchor: 'bottom', showarrow: false, font: { color: theme.text },
-    });
+    layout.annotations.push(headingAbove(data.cities[code].name, top, theme.text));
   });
   return { traces, layout, cards };
 }
