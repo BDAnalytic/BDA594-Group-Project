@@ -1101,3 +1101,14 @@ button.pill[hidden]:not(.correlation-reset) {
 .map-area-values:empty {
   display: none;
 }
+
+/* Rounds all four corners of every bar; Plotly itself rounds only the far end. Saved images get the
+   same rule from figure-export.js. */
+.barlayer .point > path {
+  clip-path: inset(0 round 5px) fill-box;
+}
+
+/* The Crime mix bars are thicker, so they take a larger radius. */
+#compareMix .barlayer .point > path {
+  clip-path: inset(0 round 12px) fill-box;
+}

@@ -118,6 +118,14 @@ function mixHex(from, to, fraction) {
   return `#${channels.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
 }
 
+// How far a dimmed mark's color moves toward the surface behind it.
+const DIM_FRACTION = 0.5;
+
+/** A faded version of a color, for marks whose numbers are unreliable. */
+export function dimmed(color) {
+  return mixHex(color, themeColors().surface, DIM_FRACTION);
+}
+
 /**
  * The shade of the group's color for the category at `index` of the group's `count` categories.
  * Shades step evenly from lightest to darkest, so the categories of one group all differ.
@@ -138,8 +146,6 @@ export function itemColor(data, item) {
   return categoryShade(item.group, siblings.indexOf(item.name), siblings.length);
 }
 
-const DARK_INK = '#0b0b0b';
-const LIGHT_INK = '#ffffff';
 // Trends lines need this contrast against the plot surface to be seen (WCAG non-text contrast).
 const LINE_CONTRAST = 3;
 
@@ -156,11 +162,6 @@ function relativeLuminance(hex) {
 function contrastRatio(first, second) {
   const [lighter, darker] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
   return (lighter + 0.05) / (darker + 0.05);
-}
-
-/** Near-black or white label ink, whichever has the higher contrast against a fill of this hex color. */
-export function inkFor(hex) {
-  return contrastRatio(DARK_INK, hex) >= contrastRatio(LIGHT_INK, hex) ? DARK_INK : LIGHT_INK;
 }
 
 /**

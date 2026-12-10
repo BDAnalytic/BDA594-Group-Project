@@ -68,6 +68,11 @@ function isPlotlyChart(element) {
   return element.classList.contains('js-plotly-plot');
 }
 
+// Rounds all four corners of every bar; Plotly itself rounds only the far end. The Crime mix bars are
+// thicker and take a larger radius. The same radii are in dashboard.css for the page, which a saved
+// image does not see.
+const barCornersCss = (chartId) => `.barlayer .point > path { clip-path: inset(0 round ${chartId === 'compareMix' ? 12 : 5}px) fill-box; }`;
+
 /**
  * The chart redrawn CHART_WIDTH wide, from Plotly's SVG at print resolution with the page's fonts
  * embedded, since an SVG drawn as an image cannot load fonts of its own.
@@ -81,7 +86,8 @@ async function plotlyCanvas(chart, htmlToImage) {
   svg.setAttribute('width', String(CHART_WIDTH * SCALE));
   svg.setAttribute('height', String(height * SCALE));
   const fonts = document.createElementNS('http://www.w3.org/2000/svg', 'style');
-  fonts.textContent = await htmlToImage.getFontEmbedCSS(chart);
+  fonts.textContent = `${await htmlToImage.getFontEmbedCSS(chart)}
+${barCornersCss(chart.id)}`;
   svg.prepend(fonts);
 
   const image = new Image();

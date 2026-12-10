@@ -2,7 +2,7 @@
 
 import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
 import {
-  baseLayout, drawChart, formatDate, inkFor, itemColor, joinNames, themeColors,
+  baseLayout, dimmed, drawChart, formatDate, itemColor, joinNames, themeColors,
 } from '../shared/display.js';
 import {
   UNRELIABLE_LA_GROUPS, categoryMatches, describeCrimes, filters, groupMatches, selectionItems, unreliableGroupsPicked,
@@ -21,14 +21,6 @@ const HOUR_LABELS = HOURS.map((hour) => `${hour % 12 || 12} ${hour < 12 ? 'am' :
 const HOUR_TICKS = [0, 3, 6, 9, 12, 15, 18, 21];
 // Segments below this share are too thin for a readable label; hover still shows them.
 const MIX_LABEL_MIN_PERCENT = 5;
-// Crime mix stripes are the label ink at this opacity: at least 3:1 against every group color and shade.
-export const MIX_STRIPE_OPACITY = 0.8;
-// Sizes for fitting a boxed label into its segment. Plotly's default font is 12 px, where a digit
-// or % is at most about 7.5 px wide; the box adds its padding and a 1 px border each side. The
-// margin covers the chart's 16 px side margins and the gap before the city labels.
-const MIX_CHAR_PX = 7.5;
-const MIX_LABEL_PAD_PX = 2;
-const MIX_MARGIN_PX = 40;
 const RATE_NOTE = 'Rates use each city\'s Census population for the year; 2026 uses the 2025 estimate.';
 
 const elements = Object.fromEntries([
@@ -39,9 +31,6 @@ const elements = Object.fromEntries([
 let weekdayShowPills = null;
 // The Day of week view the user picked, 'bars' or 'grid'; Grid falls back to bars above MAX_GRID_ITEMS.
 let weekdayView = 'bars';
-// The last Crime mix render's boxed-label candidates and the pixels beside the plot area; null with no bars.
-let mixLabels = null;
-
 const weekdayOf = new Map();
 
 /** 0 for Monday through 6 for Sunday. */
@@ -71,21 +60,6 @@ function crimesShown(data) {
 
 function measureName() {
   return filters.measure === 'rate' ? 'Offenses per 100,000 residents' : 'Offenses';
-}
-
-/**
- * Diagonal stripes over the marks that are unreliable; plain fill elsewhere. Stripes are the
- * surface color at Plotly's overlay default of half opacity, unless `color` and `opacity` are given.
- */
-function stripes(flags, theme, { color = theme.surface, opacity = 0.5 } = {}) {
-  return {
-    shape: flags.map((flag) => (flag ? '/' : '')),
-    fillmode: 'overlay',
-    fgcolor: color,
-    fgopacity: opacity,
-    size: 7,
-    solidity: 0.4,
-  };
 }
 
 function chartLayout(theme, overrides) {
@@ -128,7 +102,7 @@ function renderCategories(data, theme) {
       name,
       y: categories.map((category) => category.category),
       x: categories.map((category) => totals[code][category.category] ?? 0),
-      marker: { color: theme.cities[code], pattern: stripes(flags, theme) },
+      marker: { color: flags.map((flag) => (flag ? dimmed(theme.cities[code]) : theme.cities[code])) },
       customdata: flags.map((flag) => (flag ? '<br>Unreliable: LA counts only offenses with a victim' : '')),
       hovertemplate: `${name}, %{y}: %{x:${format}}%{customdata}<extra></extra>`,
     };
@@ -146,7 +120,7 @@ function renderCategories(data, theme) {
 
   const notes = [crimesShown(data), 'Categories are in the shared display order, grouped Violent, Property, Vehicle, Society, Other.'];
   if (filters.cities.includes('LA') && categories.some((category) => isUnreliable('LA', category.group))) {
-    notes.push('Striped LA bars are Society and Other categories. LA only records offenses with a victim, so they undercount.');
+    notes.push('Dimmed LA bars are Society and Other categories. LA only records offenses with a victim, so they undercount.');
   }
   if (filters.measure === 'rate') notes.push(RATE_NOTE);
   elements.compareCategoriesNote.textContent = [...notes, ...earlyEnds(data)].join(' ');
@@ -177,10 +151,10 @@ function renderMix(data, theme) {
 
   /**
    * One segment's bars for the cities where `include` is true; null leaves the other cities' bar out.
-   * Striped bars carry no text: their labels are boxed annotations, added below.
+   * `unreliable` bars are drawn dimmed.
    */
-  const bars = (segment, i, include, striped) => {
-    const color = itemColor(data, segment);
+  const bars = (segment, i, include, unreliable) => {
+    const color = unreliable ? dimmed(itemColor(data, segment)) : itemColor(data, segment);
     const shares = filters.cities.map((code, c) => (include[c] ? shareOf(code, i) : null));
     return {
       type: 'bar',
@@ -188,22 +162,17 @@ function renderMix(data, theme) {
       name: segment.name,
       y: filters.cities.map((code) => data.cities[code].name),
       x: shares,
-      text: shares.map((share) => (striped ? '' : labelOf(share))),
+      text: shares.map(labelOf),
       textposition: 'inside',
       insidetextanchor: 'middle',
-      textfont: { color: inkFor(color) },
+      textfont: { color: '#ffffff', weight: 700 },
       customdata: filters.cities.map((code) => counts[code][i]),
-      marker: {
-        color,
-        line: { color: theme.surface, width: 2 },
-        // Stripes in the fill's label ink, strong enough to stand out from the fill at 3:1 or more.
-        pattern: stripes(filters.cities.map(() => striped), theme, { color: inkFor(color), opacity: MIX_STRIPE_OPACITY }),
-      },
-      hovertemplate: `%{y}, ${segment.name}: %{x:.1f}% (%{customdata:,} offenses)${striped ? '<br>Unreliable: LA counts only offenses with a victim' : ''}<extra></extra>`,
+      marker: { color, line: { color: theme.surface, width: 2 } },
+      hovertemplate: `%{y}, ${segment.name}: %{x:.1f}% (%{customdata:,} offenses)${unreliable ? '<br>Unreliable: LA counts only offenses with a victim' : ''}<extra></extra>`,
     };
   };
-  // Striped segments go in their own unlisted trace right after the segment's, so the stack order
-  // is unchanged and the legend swatch stays plain.
+  // Dimmed segments go in their own unlisted trace right after the segment's, so the stack order
+  // is unchanged and the legend swatch keeps the full color.
   const flaggedOf = (segment) => filters.cities.map((code) => isUnreliable(code, segment.group));
   const traces = segments.flatMap((segment, i) => {
     const flagged = flaggedOf(segment);
@@ -212,47 +181,21 @@ function renderMix(data, theme) {
     return [plain, { ...bars(segment, i, flagged, true), showlegend: false }];
   });
 
-  // A striped segment's label sits in a box of the segment's own color at the segment's middle,
-  // so it reads against the solid fill rather than across the stripes. Each keeps its share, so
-  // a box too wide for its segment can be left out now and on every resize; hover still shows it.
-  const candidates = segments.flatMap((segment, i) => filters.cities.flatMap((code, c) => {
-    const share = shareOf(code, i);
-    if (!flaggedOf(segment)[c] || !labelOf(share)) return [];
-    const offset = segments.slice(0, i).reduce((total, _, j) => total + shareOf(code, j), 0);
-    const color = itemColor(data, segment);
-    return [{
-      share,
-      annotation: {
-        x: offset + share / 2,
-        y: data.cities[code].name,
-        xref: 'x',
-        yref: 'y',
-        text: labelOf(share),
-        showarrow: false,
-        bgcolor: color,
-        borderpad: MIX_LABEL_PAD_PX,
-        font: { color: inkFor(color) },
-      },
-    }];
-  }));
-  const longestCity = Math.max(...filters.cities.map((code) => data.cities[code].name.length));
-  mixLabels = { candidates, reservedPx: MIX_MARGIN_PX + longestCity * MIX_CHAR_PX };
   const layout = chartLayout(theme, {
     height: 120 + 56 * filters.cities.length,
     barmode: 'stack',
     bargap: 0.3,
     barcornerradius: 0,
-    // A static key: hiding a segment from the legend would restack the bars past the boxed
-    // labels and the striped traces, so the crime pills are the way to change the segments.
+    // A static key: a legend click would hide a segment's full-color bars but not its dimmed ones,
+    // so the crime pills are the way to change the segments.
     legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom', traceorder: 'normal', itemclick: false, itemdoubleclick: false },
     xaxis: { range: [0, 100], ticksuffix: '%', title: { text: 'Share of the city\'s offenses' } },
-    yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)' },
-    annotations: fittingMixLabels(),
+    // The city names stand as far off the bars as the legend does above them.
+    yaxis: { autorange: 'reversed', type: 'category', gridcolor: 'rgba(0,0,0,0)', ticklabelstandoff: 17 },
   });
   // With no offenses anywhere there are no bars, so the notes about what a bar shows don't apply.
   const anyBar = filters.cities.some((code) => cityTotal(code) > 0);
   if (!anyBar) {
-    mixLabels = null;
     layout.annotations = [{
       text: 'No offenses to split: none of the selected cities has the picked crimes in this date range.',
       xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, showarrow: false, font: { color: theme.text, size: 14 },
@@ -273,39 +216,14 @@ function renderMix(data, theme) {
     );
     if (items.length === 1) notes.push(`Every bar is all ${items[0].name}. Pick more crimes to compare the mix.`);
   }
-  // Only groups with an LA segment on the chart are striped; the filter bar warns about the selection.
-  const stripedGroups = filters.cities.includes('LA')
+  // Only groups with an LA segment on the chart are dimmed; the filter bar warns about the selection.
+  const dimmedGroups = filters.cities.includes('LA')
     ? segments.filter((segment, i) => isUnreliable('LA', segment.group) && shareOf('LA', i) > 0).map((segment) => segment.group)
     : [];
-  if (stripedGroups.length) {
-    notes.push(`LA's ${joinNames([...new Set(stripedGroups)])} segments are striped: LA only records offenses with a victim, so they undercount.`);
+  if (dimmedGroups.length) {
+    notes.push(`LA's ${joinNames([...new Set(dimmedGroups)])} segments are dimmed: LA only records offenses with a victim, so they undercount.`);
   }
   elements.compareMixNote.textContent = notes.join(' ');
-}
-
-/**
- * The boxed Crime mix labels whose box fits inside its segment at the chart's current width.
- * The plot area is the chart's width less the margins and the city labels beside the bars.
- */
-function fittingMixLabels() {
-  if (!mixLabels) return [];
-  const plotPx = elements.compareMix.clientWidth - mixLabels.reservedPx;
-  return mixLabels.candidates
-    .filter(({ share, annotation }) => (share / 100) * plotPx >= annotation.text.length * MIX_CHAR_PX + 2 * (MIX_LABEL_PAD_PX + 1))
-    .map(({ annotation }) => annotation);
-}
-
-/**
- * Refits the boxed Crime mix labels to the chart's current width, redrawing them only if the set
- * changes. Runs on window resize, and when the app shows the tab again without re-rendering it:
- * a resize while the tab was hidden finds a width of 0 and leaves the labels as they were.
- */
-export function resizeCompare() {
-  if (!mixLabels || !elements.compareMix.clientWidth) return;
-  const next = fittingMixLabels();
-  const current = elements.compareMix.layout?.annotations ?? [];
-  const key = (labels) => labels.map((label) => `${label.y}:${label.x}`).join('|');
-  if (key(next) !== key(current)) Plotly.relayout(elements.compareMix, { annotations: next });
 }
 
 /**
@@ -337,7 +255,7 @@ export function weekdayIndexes(sums, days) {
   return sums.map((sum, day) => (days[day] && averageDay ? ((sum / days[day]) / averageDay) * 100 : null));
 }
 
-function weekdayBars(data, theme, striped, format) {
+function weekdayBars(data, theme, unreliable, format) {
   const picked = new Set(filters.categories);
   const traces = filters.cities.map((code) => {
     const name = data.cities[code].name;
@@ -346,7 +264,7 @@ function weekdayBars(data, theme, striped, format) {
       name,
       x: WEEKDAYS,
       y: weekdayTotals(data, code, picked).averages,
-      marker: { color: theme.cities[code], pattern: stripes(WEEKDAYS.map(() => striped && code === 'LA'), theme) },
+      marker: { color: unreliable && code === 'LA' ? dimmed(theme.cities[code]) : theme.cities[code] },
       hovertemplate: `${name}, %{x}: %{y:${format}} a day<extra></extra>`,
     };
   });
@@ -487,7 +405,7 @@ function renderWeekdays(data, theme) {
     notes.push('Each bar averages every such weekday in the date range, so ranges with more Mondays than Sundays still compare fairly.');
     if (!gridAllowed) notes.push(`The grid needs ${MAX_GRID_ITEMS} or fewer crimes, counting a whole group as one, so bars are shown.`);
     if (unreliable && filters.cities.includes('LA')) {
-      notes.push(`LA's bars are striped because its ${joinNames(unreliableGroups)} numbers undercount.`);
+      notes.push(`LA's bars are dimmed because its ${joinNames(unreliableGroups)} numbers undercount.`);
     }
   }
   if (filters.measure === 'rate') notes.push(RATE_NOTE);
@@ -510,6 +428,7 @@ function renderHours(data, theme) {
     const days = datesBetween(first, last).length;
     const population = populationFor(data, code, Number(last.slice(0, 4)));
     const name = data.cities[code].name;
+    const color = unreliable && code === 'LA' ? dimmed(theme.cities[code]) : theme.cities[code];
     return {
       type: 'scatter',
       mode: 'lines+markers',
@@ -517,8 +436,8 @@ function renderHours(data, theme) {
       x: HOURS,
       y: perHour.map((count) => (filters.measure === 'rate' ? (count / days) * (PER_RESIDENTS / population) : count / days)),
       customdata: HOUR_LABELS,
-      line: { color: theme.cities[code], width: 2, dash: unreliable && code === 'LA' ? 'dot' : 'solid' },
-      marker: { color: theme.cities[code], size: 8, line: { color: theme.surface, width: 2 } },
+      line: { color, width: 2 },
+      marker: { color, size: 8, line: { color: theme.surface, width: 2 } },
       hovertemplate: `${name}, %{customdata}: %{y:${format}} a day<extra></extra>`,
     };
   });
@@ -559,13 +478,13 @@ function renderHours(data, theme) {
   }
   if (shown.includes('LA')) notes.push('LA\'s peaks at midnight and noon likely include reports with an unknown time.');
   if (unreliable && shown.includes('LA')) {
-    notes.push(`LA's line is dotted because its ${joinNames(unreliableGroups)} numbers undercount.`);
+    notes.push(`LA's line is dimmed because its ${joinNames(unreliableGroups)} numbers undercount.`);
   }
   if (filters.measure === 'rate') notes.push('Rates use each city\'s newest Census population estimate.');
   elements.compareHoursNote.textContent = notes.join(' ');
 }
 
-/** Wires the Day of week Show switch, which redraws only that panel, and refits the mix labels on resize. */
+/** Wires the Day of week Show switch, which redraws only that panel. */
 export function setUpCompare(data) {
   weekdayShowPills = createPills(elements.compareWeekdayShow, [
     { value: 'bars', label: 'Bars' },
@@ -574,8 +493,6 @@ export function setUpCompare(data) {
     weekdayView = view;
     renderWeekdays(data, themeColors());
   });
-  // Plotly resizes the charts with the window; the boxed mix labels are refitted to the new width.
-  window.addEventListener('resize', resizeCompare);
 }
 
 /** Draws the four Compare panels from the shared filters. */

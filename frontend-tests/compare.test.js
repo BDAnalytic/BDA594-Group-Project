@@ -84,6 +84,7 @@ globalThis.Plotly = {
 let mixWidth = 800;
 Object.defineProperty(document.getElementById('compareMix'), 'clientWidth', { get: () => mixWidth });
 const data = makeData();
+const display = await import(pathToFileURL(join(FRONTEND, 'shared/display.js')).href);
 const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
 const { renderCompare, setUpCompare, weekdayIndexes } = await import(pathToFileURL(join(FRONTEND, 'dashboard/compare.js')).href);
 setUpFilterBar(data, () => {});
@@ -125,8 +126,8 @@ describe('Compare tab with a mixed selection', () => {
     // Violent, Property and Society count in full: 3 offenses an hour over 14 days.
     assert.equal(drawn.compareHours[0].y[0], 3 / 14);
     assert.match(note('compareHoursNote'), /shows all Property and Society offenses, not only the picked categories/);
-    assert.equal(drawn.compareHours[0].line.dash, 'dot');
-    assert.match(note('compareHoursNote'), /LA's line is dotted because its Society numbers undercount/);
+    assert.equal(drawn.compareHours[0].line.color, display.dimmed(display.themeColors().cities.LA));
+    assert.match(note('compareHoursNote'), /LA's line is dimmed because its Society numbers undercount/);
   });
 
   it('leaves out the hour note and LA marks when every picked group is whole and reliable', () => {
@@ -135,20 +136,23 @@ describe('Compare tab with a mixed selection', () => {
     clickPill(document, 'groupPills', 'Property');
     render();
     assert.doesNotMatch(note('compareHoursNote'), /not only the picked categories/);
-    assert.doesNotMatch(note('compareHoursNote'), /dotted/);
-    assert.equal(drawn.compareHours[0].line.dash, 'solid');
-    assert.deepEqual(drawn.compareWeekdays[0].marker.pattern.shape, ['', '', '', '', '', '', '']);
-    assert.doesNotMatch(note('compareWeekdaysNote'), /striped/);
+    assert.doesNotMatch(note('compareHoursNote'), /dimmed/);
+    assert.equal(drawn.compareHours[0].line.color, display.themeColors().cities.LA);
+    assert.equal(drawn.compareWeekdays[0].marker.color, display.themeColors().cities.LA);
+    assert.doesNotMatch(note('compareWeekdaysNote'), /dimmed/);
   });
 
-  it('stripes LA weekday bars and names the groups when Society or Other is picked', () => {
+  it('dims LA\'s weekday bars and hour line and names the groups when Society or Other is picked', () => {
     const { document, drawn, render, note } = setUp();
     clickPill(document, 'categoryPills', 'Weapons');
     clickPill(document, 'categoryPills', 'All Other');
     render();
-    assert.deepEqual(drawn.compareWeekdays[0].marker.pattern.shape, ['/', '/', '/', '/', '/', '/', '/']);
-    assert.deepEqual(drawn.compareWeekdays[1].marker.pattern.shape, ['', '', '', '', '', '', '']);
-    assert.match(note('compareWeekdaysNote'), /striped because its Society and Other numbers undercount/);
+    const { cities } = display.themeColors();
+    assert.equal(drawn.compareWeekdays[0].marker.color, display.dimmed(cities.LA));
+    assert.equal(drawn.compareWeekdays[1].marker.color, cities.SD);
+    assert.equal(drawn.compareHours[0].line.color, display.dimmed(cities.LA));
+    assert.equal(drawn.compareHours[0].line.dash, undefined);
+    assert.match(note('compareWeekdaysNote'), /dimmed because its Society and Other numbers undercount/);
   });
 
   it('notes a one-crime mix only when a single category is picked', () => {
@@ -160,10 +164,10 @@ describe('Compare tab with a mixed selection', () => {
     clickPill(document, 'categoryPills', 'Burglary');
     render();
     assert.doesNotMatch(note('compareMixNote'), /Every bar is all/);
-    assert.doesNotMatch(note('compareMixNote'), /striped/);
+    assert.doesNotMatch(note('compareMixNote'), /dimmed/);
     clickPill(document, 'categoryPills', 'Drugs');
     render();
-    assert.match(note('compareMixNote'), /segments are striped/);
+    assert.match(note('compareMixNote'), /segments are dimmed/);
   });
 
   it('names the selection in every chart note, in the header\'s wording', () => {
@@ -256,48 +260,35 @@ describe('Crime mix segments', () => {
     assert.match(note('compareMixNote'), /Every bar is all Theft\. Pick more crimes to compare the mix\./);
   });
 
-  it('stripes LA\'s segment for a Society item in an unlisted trace after the plain one', () => {
+  it('dims LA\'s segment for a Society item, in an unlisted trace after the plain one', () => {
     const { document, render, drawn } = setUp();
     clickPill(document, 'groupPills', 'Violent');
     clickPill(document, 'categoryPills', 'Drugs');
     render();
     assert.deepEqual(drawn.compareMix.map((trace) => trace.name), ['Violent', 'Drugs', 'Drugs']);
-    const [, plain, striped] = drawn.compareMix;
+    const [, plain, faded] = drawn.compareMix;
     assert.deepEqual(plain.x.map((share) => share === null), [true, false, false]);
-    assert.deepEqual(striped.x.map((share) => share === null), [false, true, true]);
-    assert.equal(striped.showlegend, false);
+    assert.deepEqual(faded.x.map((share) => share === null), [false, true, true]);
+    assert.equal(faded.showlegend, false);
+    assert.equal(faded.marker.color, display.dimmed(plain.marker.color));
   });
 
-  it('gives striped segments stripes that stand out at 3:1, and boxes their labels on the solid fill at 4.5:1', () => {
+  it('labels dimmed segments on the bar in bold white, with no stripes', () => {
     const { document, render, drawn, layouts } = setUp();
-    // Society alone splits into its categories, and LA's Society segments are all striped.
+    // Society alone splits into its categories, and LA's Society segments are all dimmed.
     clickPill(document, 'groupPills', 'Society');
     render();
-    const striped = drawn.compareMix.filter((trace) => trace.showlegend === false);
-    assert.deepEqual(striped.map((trace) => trace.name), ['Drugs', 'Weapons', 'Public Order']);
-    const labels = layouts.compareMix.annotations;
-    // One boxed label per striped LA segment, at the middle of each third of the bar.
-    assert.deepEqual(labels.map((label) => [label.text, label.y, label.x.toFixed(2)]), [
-      ['33%', 'Los Angeles', '16.67'], ['33%', 'Los Angeles', '50.00'], ['33%', 'Los Angeles', '83.33'],
-    ]);
-    striped.forEach((trace, i) => {
-      const fill = trace.marker.color;
-      const { fgcolor, fgopacity, shape } = trace.marker.pattern;
-      assert.equal(shape[0], '/');
-      // The label isn't drawn on the striped bar; its box has the segment's solid color behind it.
-      assert.deepEqual(trace.text, ['', '', '']);
-      assert.equal(labels[i].bgcolor, fill);
-      assert.ok(contrast(labels[i].font.color, fill) >= 4.5, `${trace.name} label on its box`);
-      // Plotly blends overlay stripes with the fill at fgopacity.
-      const seenStripe = composite(fgcolor, fill, fgopacity);
-      assert.ok(contrast(seenStripe, fill) >= 3, `${trace.name} stripes: ${contrast(seenStripe, fill).toFixed(2)}`);
-    });
-    // San Diego's and San Francisco's segments aren't striped and keep their labels on the bar.
-    const plain = drawn.compareMix.filter((trace) => trace.showlegend !== false);
-    assert.ok(plain.every((trace) => trace.text[0] === '' && trace.text[1] === '33%'));
+    const faded = drawn.compareMix.filter((trace) => trace.showlegend === false);
+    assert.deepEqual(faded.map((trace) => trace.name), ['Drugs', 'Weapons', 'Public Order']);
+    for (const trace of faded) {
+      assert.equal(trace.marker.pattern, undefined);
+      assert.equal(trace.text[0], '33%');
+      assert.deepEqual(trace.textfont, { color: '#ffffff', weight: 700 });
+    }
+    assert.equal(layouts.compareMix.annotations, undefined);
   });
 
-  it('makes the legend a static key, so a click can\'t restack the bars away from the boxed labels', () => {
+  it('makes the legend a static key, so a click can\'t hide only part of a segment', () => {
     const { document, render, layouts } = setUp();
     clickPill(document, 'groupPills', 'Violent');
     clickPill(document, 'groupPills', 'Society');
@@ -305,52 +296,16 @@ describe('Crime mix segments', () => {
     const { legend } = layouts.compareMix;
     assert.equal(legend.itemclick, false);
     assert.equal(legend.itemdoubleclick, false);
-    // The boxed LA Society label sits in the middle of 50-100, past the Violent segment a legend click could hide.
-    assert.equal(layouts.compareMix.annotations[0].x, 75);
   });
 
-  it('shows a boxed label only when it fits its segment, and refits it on resize', () => {
-    const { document, render, drawn, layouts } = setUp();
-    // Extra LA Drugs and Public Order make LA's Weapons segment 14 of 224 offenses: 6.25%.
-    data.dailyCounts.push(
-      { city: 'LA', date: '2025-01-06', category: 'Drugs', count: 91 },
-      { city: 'LA', date: '2025-01-06', category: 'Public Order', count: 91 },
-    );
-    clickPill(document, 'groupPills', 'Society');
-    mixWidth = 320;
-    render();
-    // At 320 px the plot is about 180 px wide, so 6.25% is about 11 px: too narrow for a 21 px "6%" box.
-    const texts = () => (document.getElementById('compareMix').layout.annotations ?? []).map((label) => label.text);
-    assert.deepEqual(layouts.compareMix.annotations.map((label) => label.text), ['47%', '47%']);
-    const weapons = drawn.compareMix.find((trace) => trace.name === 'Weapons' && trace.showlegend === false);
-    assert.equal(weapons.x[0], 6.25);
-    assert.match(weapons.hovertemplate, /%\{x:\.1f\}%/);
-
-    const before = relayouts.length;
-    mixWidth = 1200;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.deepEqual(texts(), ['47%', '6%', '47%']);
-    assert.equal(relayouts.length, before + 1);
-    // Another resize that keeps the same labels doesn't redraw them.
-    mixWidth = 1100;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.equal(relayouts.length, before + 1);
-    mixWidth = 320;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.deepEqual(texts(), ['47%', '47%']);
-
-    mixWidth = 800;
-    data.dailyCounts.splice(-2, 2);
-  });
-
-  it('names only the undercounted groups LA has a segment for in the striping note', () => {
+  it('names only the undercounted groups LA has a segment for in the dimming note', () => {
     const { document, render, note } = setUp();
     clickPill(document, 'groupPills', 'Society');
     render();
-    assert.match(note('compareMixNote'), /LA's Society segments are striped/);
+    assert.match(note('compareMixNote'), /LA's Society segments are dimmed/);
     clickPill(document, 'categoryPills', 'All Other');
     render();
-    assert.match(note('compareMixNote'), /LA's Society and Other segments are striped/);
+    assert.match(note('compareMixNote'), /LA's Society and Other segments are dimmed/);
 
     // Only Drugs, and LA has none on the one day in range: other cities have bars, LA doesn't.
     const allRows = data.dailyCounts;
@@ -361,15 +316,15 @@ describe('Crime mix segments', () => {
     typeDate(document, 'endDate', '2025-01-08');
     render();
     assert.match(note('compareMixNote'), /Every bar is all Drugs/);
-    assert.doesNotMatch(note('compareMixNote'), /striped/);
+    assert.doesNotMatch(note('compareMixNote'), /dimmed/);
     // The filter bar still warns about the Society pick while LA is on.
     assert.equal(document.getElementById('filterNote').hidden, false);
 
-    // No Drugs anywhere: no bars, and no striping note either.
+    // No Drugs anywhere: no bars, and no dimming note either.
     data.dailyCounts = allRows.filter((row) => !(row.category === 'Drugs' && row.date === '2025-01-08'));
     render();
     assert.match(note('compareMixNote'), /so there are no bars/);
-    assert.doesNotMatch(note('compareMixNote'), /striped/);
+    assert.doesNotMatch(note('compareMixNote'), /dimmed/);
 
     data.dailyCounts = allRows;
     clickPill(document, 'rangePills', 'All data');
@@ -395,7 +350,7 @@ describe('Crime mix segments', () => {
     clickPill(document, 'rangePills', 'All data');
     render();
     assert.match(note('compareMixNote'), /Every bar is all Theft\. Pick more crimes to compare the mix\./);
-    assert.deepEqual(layouts.compareMix.annotations, []);
+    assert.equal(layouts.compareMix.annotations, undefined);
   });
 });
 

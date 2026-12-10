@@ -163,8 +163,6 @@ describe('the page with all of Violent plus Burglary picked', () => {
       .map((row) => row.count));
     const [laHours] = drawn.compareHours.traces;
     assert.ok(Math.abs(sum(laHours.y) - laHourly / laDays) < 1e-6);
-    assert.equal(laHours.line.dash, 'solid');
-    assert.deepEqual(drawn.compareWeekdays.traces[0].marker.pattern.shape, Array(7).fill(''));
 
     // Each weekday bar is that weekday's picked offenses over the number of such days in the city's data window.
     const weekdays = drawn.compareWeekdays.traces;
@@ -262,39 +260,6 @@ describe('the page with all of Violent plus Burglary picked', () => {
     for (const [i, code] of ['LA', 'SD', 'SF'].entries()) {
       assert.match(cards[i], new RegExp(`${format(cityTotal(code))} total offenses`), code);
     }
-  });
-});
-
-describe('Crime mix boxed labels after a resize while Compare is hidden', () => {
-  it('refits the boxes when the cached Compare tab is shown again', () => {
-    // Society alone: LA's Society segments are striped, with boxed labels; Weapons is the narrow one.
-    clickPill(document, 'groupPills', 'All');
-    clickPill(document, 'groupPills', 'Society');
-    const laSociety = dailyCounts.filter((row) => row.city === 'LA' && groupOf[row.category] === 'Society');
-    const weaponsShare = (sum(laSociety.filter((row) => row.category === 'Weapons').map((row) => row.count)) * 100)
-      / sum(laSociety.map((row) => row.count));
-    const weaponsLabel = `${weaponsShare.toFixed(0)}%`;
-    assert.equal(weaponsLabel, '6%');
-    const boxedTexts = () => document.getElementById('compareMix').layout.annotations.map((label) => label.text);
-
-    mixWidth = 900;
-    openTab('compare');
-    assert.ok(boxedTexts().includes(weaponsLabel), boxedTexts().join(' '));
-
-    // Narrow the window while Trends shows: Compare's chart has no width, so nothing is refitted yet.
-    openTab('trends');
-    mixWidth = 270;
-    document.defaultView.dispatchEvent(new document.defaultView.Event('resize'));
-    assert.ok(document.getElementById('compareMix').layout.annotations.some((label) => label.text === weaponsLabel));
-
-    // Showing Compare again, with no filter change, refits the boxes to the narrow chart: the 6% box
-    // goes, while LA's widest segment still has room for its box.
-    openTab('compare');
-    assert.ok(!boxedTexts().includes(weaponsLabel), boxedTexts().join(' '));
-    assert.ok(boxedTexts().length >= 1);
-    const weapons = drawn.compareMix.traces.find((trace) => trace.name === 'Weapons' && trace.showlegend === false);
-    assert.ok(Math.abs(weapons.x[0] - weaponsShare) < 1e-9);
-    assert.match(weapons.hovertemplate, /^%\{y\}, Weapons: %\{x:\.1f\}%/);
   });
 });
 

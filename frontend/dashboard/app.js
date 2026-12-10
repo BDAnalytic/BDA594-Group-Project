@@ -3,7 +3,7 @@
 import { setUpBanner } from '../shared/banner.js';
 import { reportContentProblems } from '../shared/content-format.js';
 import { setUpFooter } from '../shared/footer.js';
-import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
+import { renderCompare, setUpCompare } from './compare.js';
 import { dashboardCaption } from './caption.js';
 import { correlationContext, renderCorrelation } from './correlation.js';
 import { loadData } from '../shared/data.js';
@@ -154,7 +154,6 @@ function showTab(name) {
     // Charts drawn while their panel was hidden need resizing once it's visible.
     for (const chart of document.querySelectorAll(`#${name}Panel .js-plotly-plot`)) Plotly.Plots.resize(chart);
     if (name === 'map') resizeMap();
-    if (name === 'compare') resizeCompare();
   }
 }
 
