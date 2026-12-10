@@ -923,3 +923,116 @@ button.pill[hidden]:not(.correlation-reset) {
   display: flex;
   gap: 8px;
 }
+
+/* A tab's own settings: the count of those changed and their reset, at the end of the tab's controls. */
+.settings-slot {
+  margin-left: auto;
+}
+
+.settings-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Why the Measure switch is fixed while the Correlation tab is open. */
+.filter-lock-note {
+  margin: -4px 0 0;
+  color: var(--text-muted);
+  font-size: var(--dashboard-filter-note-size);
+  text-align: right;
+}
+
+.filter-lock-note[hidden] {
+  display: none;
+}
+
+/* A longer explanation of a term or method, folded under its question. */
+.explain {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--dashboard-chart-note-size);
+  line-height: var(--leading-note);
+}
+
+.explain summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explain summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.explain p,
+.explain dl {
+  max-width: 80ch;
+  margin: 8px 0 0;
+}
+
+.explain dt {
+  margin-top: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.explain dd {
+  margin: 2px 0 0;
+}
+
+@media (max-width: 800px) {
+  .settings-slot {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .filter-lock-note {
+    text-align: left;
+  }
+}
+
+/* The line naming the area marked on the Map and Correlation tabs. */
+.selection-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: var(--space-sm) 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--text);
+  border-radius: var(--radius-sm);
+  font-size: var(--dashboard-chart-note-size);
+}
+
+.selection-line[hidden] {
+  display: none;
+}
+
+.selection-line > span {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.tab-next {
+  margin-top: var(--space-md);
+}
+
+/* A button that reads as a link, for a move within the page. */
+.link-button {
+  display: inline;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -7,6 +7,7 @@ import {
 import {
   UNRELIABLE_LA_GROUPS, categoryMatches, describeCrimes, filters, groupMatches, selectionItems, unreliableGroupsPicked,
 } from './filters.js';
+import { drawParts } from '../shared/feedback.js';
 import { createPills } from './pills.js';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -580,8 +581,10 @@ export function setUpCompare(data) {
 /** Draws the four Compare panels from the shared filters. */
 export function renderCompare(data) {
   const theme = themeColors();
-  renderCategories(data, theme);
-  renderMix(data, theme);
-  renderWeekdays(data, theme);
-  renderHours(data, theme);
+  drawParts([
+    { name: 'The offenses by category chart', at: elements.compareCategories, draw: () => renderCategories(data, theme) },
+    { name: 'The crime mix chart', at: elements.compareMix, draw: () => renderMix(data, theme) },
+    { name: 'The day of week chart', at: elements.compareWeekdays, draw: () => renderWeekdays(data, theme) },
+    { name: 'The hour of day chart', at: elements.compareHours, draw: () => renderHours(data, theme) },
+  ]);
 }

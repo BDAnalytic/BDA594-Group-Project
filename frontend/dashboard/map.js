@@ -1,6 +1,7 @@
 // Map tab: one panel per toggled city, in order LA, SD, SF. SD and SF are shaded by ZIP; LA by LAPD area.
 // Optional per-crime rows repeat the panels for each picked crime, each row in its own hue and scale.
 
+import { isSelected, selectArea, selectedArea, selectionLine } from './selection.js';
 import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 
 import { PER_RESIDENTS } from '../shared/data.js';
@@ -18,7 +19,7 @@ const TILE_MAX_ZOOM = 16;
 const TILE_WAIT_MS = 10000;
 
 const elements = Object.fromEntries([
-  'mapNote', 'mapLegend', 'mapGrid', 'mapRows', 'mapRowsToggle',
+  'mapNote', 'mapLegend', 'mapGrid', 'mapRows', 'mapRowsToggle', 'mapSelection',
 ].map((id) => [id, document.getElementById(id)]));
 
 /**
@@ -31,6 +32,7 @@ const combined = { section: elements.mapGrid, grid: elements.mapGrid, panels: {}
 const rows = new Map();
 // Whether the user wants per-crime rows; they show only while the selection has at most MAX_MAP_ROWS items.
 let rowsOn = false;
+let selectionUpdate = null;
 
 /** The map works in whole months: every month the date range touches. */
 function selectedMonths() {
@@ -169,7 +171,7 @@ function zipCityData(data, code, months, matches) {
     'ZIPs outside the city area are left off the map but still count in the totals.'];
   if (code === 'SF') notes.push('Dashed lines are the current SFPD districts.');
   if (filters.measure === 'rate') notes.push('Rates use each ZIP\'s most recent population estimate.');
-  return { features, valueOf, tooltipOf, values: features.map(valueOf), notes };
+  return { features, valueOf, tooltipOf, idOf: zipOf, values: features.map(valueOf), notes };
 }
 
 /** Features, value lookup, tooltip lookup and notes for Los Angeles, shaded by LAPD area. */
@@ -189,7 +191,7 @@ function lapdCityData(data, months, matches) {
     'each ZIP overlapping the area counts in proportion to the share of the ZIP\'s area inside it, as if residents were spread evenly.',
   ];
   if (filters.measure === 'rate') notes.push('Rates use each area\'s estimated population.');
-  return { features, valueOf, tooltipOf, values: features.map(valueOf), notes };
+  return { features, valueOf, tooltipOf, idOf: nameOf, values: features.map(valueOf), notes };
 }
 
 /**
@@ -217,7 +219,7 @@ function createPanel(data, code, row) {
 
   const map = L.map(chart);
   const tileLayer = L.tileLayer(THEMES[currentTheme()].tiles, { attribution: 'Tiles &copy; Esri', maxZoom: TILE_MAX_ZOOM, crossOrigin: true }).addTo(map);
-  const panel = { section, map, tileLayer, areaLayer: null, districtLayer: null, note, fitted: false };
+  const panel = { section, code, map, tileLayer, areaLayer: null, districtLayer: null, selectedLayer: null, note, fitted: false };
 
   const figureName = () => (row.title ? `${row.title.textContent} · ${title.textContent}` : title.textContent);
   besideHeading(title, downloadButton(figureName, (width) => mapCanvas(panel, width)));
@@ -308,12 +310,38 @@ function drawCredit(context, credit, ratio) {
   context.fillText(text, width - boxWidth + padding, height - boxHeight / 2);
 }
 
-function paintPanel(panel, { features, valueOf, tooltipOf }, breaks, ramp) {
+/**
+ * Shades a panel's areas. Clicking an area selects it (selection.js), and the selected one is drawn
+ * with a heavy outline in the theme's ink, on top of its neighbors. Its shade is the same either way.
+ */
+function paintPanel(panel, { features, valueOf, tooltipOf, idOf }, breaks, ramp) {
   if (panel.areaLayer) panel.map.removeLayer(panel.areaLayer);
+  const outline = themeColors().text;
+  panel.selectedLayer = null;
   panel.areaLayer = L.geoJSON(features, {
-    style: (feature) => ({ fillColor: colorFor(valueOf(feature), breaks, ramp), fillOpacity: 0.75, color: '#ffffff', weight: 1 }),
-    onEachFeature: (feature, layer) => layer.bindTooltip(tooltipOf(feature), { sticky: true }),
+    style: (feature) => ({
+      fillColor: colorFor(valueOf(feature), breaks, ramp), fillOpacity: 0.75,
+      ...(isSelected(panel.code, idOf(feature)) ? { color: outline, weight: 4 } : { color: '#ffffff', weight: 1 }),
+    }),
+    onEachFeature: (feature, layer) => {
+      layer.bindTooltip(tooltipOf(feature), { sticky: true });
+      layer.on('click', () => selectArea(panel.code, idOf(feature)));
+      if (isSelected(panel.code, idOf(feature))) panel.selectedLayer = layer;
+    },
   }).addTo(panel.map);
+  panel.selectedLayer?.bringToFront();
+}
+
+/** Brings the selected area into view on the top row's map and opens its values, after a link from Correlation. */
+export function showSelectedArea() {
+  const area = selectedArea();
+  const panel = area && combined.panels[area.city];
+  if (!panel?.selectedLayer) return;
+  // On a narrow screen the three maps are stacked, and this one may be far down the page.
+  panel.section.scrollIntoView?.({ block: 'center' });
+  panel.map.panTo(panel.selectedLayer.getBounds().getCenter());
+  // A narrow map has no room for the values beside the area; the selection line already names it.
+  if ((panel.map.getSize?.().x ?? Infinity) >= 480) panel.selectedLayer.openTooltip();
 }
 
 /**
@@ -421,6 +449,17 @@ export function renderMap(data) {
     sharedNotes.push('Each per-crime row has its own color and scale, pooled across its panels: a shade means the same value across a row, but not across rows or the top row.');
   }
   elements.mapNote.textContent = sharedNotes.join(' ');
+
+  selectionUpdate ??= selectionLine(elements.mapSelection, data, {
+    link: { label: 'Show in Correlation', tab: 'correlation' },
+    detail: (area) => (filters.cities.includes(area.city) ? '' : 'Its city is switched off in the filters'),
+  });
+  selectionUpdate();
+}
+
+/** Sentences a saved map carries: the months it covers and how far its shades can be compared. */
+export function mapContext() {
+  return [elements.mapNote.textContent.trim()].filter(Boolean);
 }
 
 function allRows() {

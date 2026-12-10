@@ -4,17 +4,19 @@ import { setUpBanner } from '../shared/banner.js';
 import { reportContentProblems } from '../shared/content-format.js';
 import { setUpFooter } from '../shared/footer.js';
 import { renderCompare, resizeCompare, setUpCompare } from './compare.js';
-import { renderCorrelation } from './correlation.js';
+import { dashboardCaption } from './caption.js';
+import { correlationContext, renderCorrelation } from './correlation.js';
 import { loadData } from '../shared/data.js';
 import { currentTheme, formatNumber, joinNames } from '../shared/display.js';
 import { showState, stateMessage } from '../shared/feedback.js';
-import { addFigureDownloads } from '../shared/figure-export.js';
+import { addFigureDownloads, setFigureCaption } from '../shared/figure-export.js';
 import {
-  categoryMatches, changedFilters, describeSelection, filters, paintCityToggles, resetFilters, setFilters, setUpFilterBar,
+  categoryMatches, changedFilters, describeSelection, filters, lockMeasure, paintCityToggles, resetFilters, setFilters, setUpFilterBar,
 } from './filters.js';
 import { readLink } from './link.js';
+import { onAreaChange, setTabOpener } from './selection.js';
 import { setUpToolbar } from './toolbar.js';
-import { renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
+import { mapContext, renderMap, resizeMap, setMapTheme, setUpMap } from './map.js';
 import { renderTrends, setUpTrends } from './trends.js';
 import { renderStatistics, setUpStatistics } from './statistics.js';
 
@@ -67,6 +69,18 @@ function renderActiveTab() {
     showState(panel);
   } catch (error) {
     console.error(error);
+    // The charting and map libraries come from another site. If one did not arrive, trying again
+    // cannot help; reloading the page can.
+    const missing = name === 'map'
+      ? (typeof L === 'undefined' && 'The map library did not load.')
+      : (typeof Plotly === 'undefined' && 'The charting library did not load.');
+    if (missing) {
+      showState(panel, 'error', missing, {
+        detail: 'Check your connection, then reload the page. Your filters are unchanged.',
+        action: { label: 'Reload the page', onClick: () => window.location.reload() },
+      });
+      return;
+    }
     showState(panel, 'error', 'This tab could not be drawn.', {
       detail: 'Your filters are unchanged, and the other tabs still work.',
       action: { label: 'Try again', onClick: () => { if (activeTab === name) renderActiveTab(); } },
@@ -109,6 +123,19 @@ function openLink() {
   elements.tabBar.before(message);
 }
 
+/**
+ * The Correlation tab plots rates and nothing else, so while it is open the Measure switch shows
+ * "per 100,000 residents" and cannot be changed. The reader's own choice is kept and comes back
+ * with any other tab.
+ */
+function lockMeasureFor(name) {
+  if (name === 'correlation') {
+    lockMeasure('rate', 'Correlation always uses offenses per 100,000 residents, so places of different sizes can be compared. Your Measure choice is kept for the other tabs.');
+  } else {
+    lockMeasure();
+  }
+}
+
 /** Shows a tab's panel, rendering it first if the filters changed since it was last drawn. */
 function showTab(name) {
   activeTab = name;
@@ -119,6 +146,7 @@ function showTab(name) {
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
   }
   if (!data) return;
+  lockMeasureFor(name);
   if (renderedVersion[name] !== version) {
     renderActiveTab();
   } else {
@@ -141,6 +169,8 @@ async function init() {
   });
   setUpFooter();
   addFigureDownloads();
+  // A saved figure says above the picture what it shows, in the page's own words.
+  setFigureCaption((figure) => (data ? dashboardCaption(data, figure, { correlation: correlationContext, map: mapContext }) : null));
   // The home page links straight to a tab, such as dashboard.html#map.
   const linkedTab = window.location.hash.slice(1);
   if (linkedTab in RENDERERS) showTab(linkedTab);
@@ -191,6 +221,21 @@ async function load() {
   setUpCompare(data);
   setUpMap(data);
   setUpStatistics(data);
+  lockMeasureFor(activeTab);
+  // A place marked on the Map or a Correlation chart is marked on both. Only those two tabs draw it,
+  // and each is drawn again when next shown; no filter and no total changes.
+  setTabOpener(showTab);
+  // Links in a tab's text that open another tab, such as Compare's pointer to Trends.
+  for (const button of document.querySelectorAll('[data-open-tab]')) {
+    button.addEventListener('click', () => {
+      showTab(button.dataset.openTab);
+      elements.tabBar.querySelector(`[data-tab="${button.dataset.openTab}"]`)?.focus();
+    });
+  }
+  onAreaChange(() => {
+    version += 1;
+    renderActiveTab();
+  });
   openLink();
   const { metadata } = data;
   elements.status.textContent = `Data exported ${metadata.exported_at.slice(0, 10)} from crime.db built ${metadata.database_built_at.slice(0, 10)}.`;

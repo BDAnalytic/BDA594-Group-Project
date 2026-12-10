@@ -6,6 +6,7 @@ import {
   baseLayout, drawChart, formatDate, formatMonth, itemLineColor, joinNames, themeColors,
 } from '../shared/display.js';
 import { describeCrimes, filters, selectionItems } from './filters.js';
+import { settingsSummary } from '../shared/controls.js';
 import { createPills } from './pills.js';
 
 /** Past this many selection items, the chart falls back to one summed line per city. */
@@ -42,12 +43,13 @@ const SERIES_STYLES = {
 };
 
 const elements = Object.fromEntries([
-  'trendPlotType', 'trendGranularity', 'trendRolling', 'trendCounts', 'trendIndexed', 'trendChart', 'trendNote',
+  'trendPlotType', 'trendGranularity', 'trendRolling', 'trendCounts', 'trendIndexed', 'trendChart', 'trendNote', 'trendSettings',
 ].map((id) => [id, document.getElementById(id)]));
 
 let plotTypePills = null;
 let granularityPills = null;
 let rollingPills = null;
+let settings = null;
 // Kept while the button is hidden, so it comes back as it was left.
 let countsMode = 'dimmed';
 
@@ -559,6 +561,7 @@ export function renderTrends(data) {
 
   drawChart(elements.trendChart, traces, plotLayout);
   elements.trendNote.textContent = notes(data, lines, options, layout);
+  settings?.update();
 }
 
 /** Re-renders the chart when one of the tab's own controls changes. */
@@ -589,4 +592,30 @@ export function setUpTrends(data) {
     elements.trendIndexed.setAttribute('aria-pressed', String(!on));
     redraw();
   });
+  // The tab's own settings: a count of those changed, and one button that puts all five back. The
+  // filters above, and the chart's zoom, are not part of it.
+  settings = settingsSummary('Trends', changedTrendSettings, () => {
+    plotTypePills.select('city');
+    granularityPills.select('day');
+    rollingPills.select('0');
+    countsMode = 'dimmed';
+    elements.trendIndexed.setAttribute('aria-pressed', 'false');
+    redraw();
+  });
+  elements.trendSettings.replaceChildren(settings.element);
+}
+
+/**
+ * How many of the tab's five settings differ from their defaults: Plot type, Period, Rolling average,
+ * Counts and Index. Counts is counted only while its button shows, with a rolling average on.
+ */
+export function changedTrendSettings() {
+  const options = readOptions();
+  return [
+    plotTypePills.value !== 'city',
+    granularityPills.value !== 'day',
+    rollingPills.value !== '0',
+    options.windows.length > 0 && countsMode !== 'dimmed',
+    options.indexed,
+  ].filter(Boolean).length;
 }

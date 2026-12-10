@@ -33,9 +33,10 @@
         </div>
         <div class="filter-field">
           <span class="field-label" id="measureLabel">Measure</span>
-          <div id="measurePills" class="pill-group segmented" role="group" aria-labelledby="measureLabel"></div>
+          <div id="measurePills" class="pill-group segmented" role="group" aria-labelledby="measureLabel" aria-describedby="measureLockNote"></div>
         </div>
       </div>
+      <p id="measureLockNote" class="filter-lock-note" hidden></p>
       <div class="filter-row">
         <div class="filter-field">
           <span class="field-label" id="datesLabel">Dates</span>
@@ -107,14 +108,34 @@
           <p id="compareHoursNote" class="subtle chart-note"></p>
         </div>
       </div>
+      <p class="subtle chart-note tab-next">To see how this selection changes over time, <button type="button" class="link-button" data-open-tab="trends">open Trends</button>.</p>
     </section>
 
     <section id="statisticsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Statistics" hidden>
       <h2>Descriptive statistics &amp; distribution</h2>
       <p class="subtle">Summary metrics, daily dispersion box plots, concentration curves, and raw offense records.</p>
+      <div class="panel-controls">
+        <div id="statsSettings" class="settings-slot"></div>
+      </div>
 
       <!-- KPI Summary Cards -->
       <div id="statsKpiGrid" class="stats-kpi-grid"></div>
+      <details class="explain">
+        <summary>How to read these measures</summary>
+        <dl>
+          <dt>Days</dt>
+          <dd>Each city's cards and charts use one value per day: its offenses that day, or its offenses per 100,000 residents when Measure is set to that. Days inside both the selected dates and the city's own data count, and a day with no offense counts as 0.</dd>
+          <dt>Mean and median</dt>
+          <dd>The mean is the total divided by the days. The median is the middle day: half the days had more and half had fewer. A few very busy days pull the mean up and leave the median nearly where it was.</dd>
+          <dt>Standard deviation and CV</dt>
+          <dd>The standard deviation is the typical distance of a day from the mean, in the same unit. The coefficient of variation (CV) is the standard deviation divided by the mean, as a percentage, so cities of different sizes can be compared: a higher CV means the days vary more relative to the usual day. With a mean of 0 it cannot be worked out and shows as 0%.</dd>
+          <dt>Interquartile range (IQR)</dt>
+          <dd>The middle half of the days fall between these two values: a quarter of the days are below the first and a quarter above the second.</dd>
+          <dt>Gini coefficient</dt>
+          <dd>How unevenly the offenses are spread across the days, from 0 to 1. At 0 every day has the same number. Near 1 a few days hold nearly all of them. It describes the days in this selection only; it is not a measure of inequality between people or places.</dd>
+        </dl>
+        <p>These describe what was reported. They are not tests of whether cities differ. <a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+      </details>
 
       <!-- Charts Row -->
       <div class="compare-grid stats-block">
@@ -139,6 +160,10 @@
           <input type="number" id="statsThresholdInput" class="stats-input stats-input-number" placeholder="e.g. 100" min="0" step="any">
           <span id="statsThresholdOutput" class="subtle stats-threshold-text">Enter a threshold to view exceedance probability.</span>
         </div>
+        <details class="explain">
+          <summary>What the threshold query counts</summary>
+          <p>For each city it counts the days whose value met or exceeded the threshold, so a day exactly at the threshold counts. The percentage is those days out of all the city's days in the selection, days with no offense included. The second percentage is the share of the city's total that those days hold. It is the share seen in this data, not a forecast of future days.</p>
+        </details>
       </div>
 
       <!-- Sortable Data Table -->
@@ -190,8 +215,17 @@
           <span class="field-label" id="correlationScaleLabel">Vertical scale</span>
           <div id="correlationScale" class="pill-group segmented" role="group" aria-labelledby="correlationScaleLabel"></div>
         </div>
+        <div id="correlationSettings" class="settings-slot"></div>
       </div>
       <p id="correlationNote" class="subtle chart-note"></p>
+      <p class="subtle chart-note">Click a point to mark that place here and on the Map tab. Marking a place changes no number.</p>
+      <div id="correlationSelection" hidden></div>
+      <details class="explain">
+        <summary>How to read Spearman's ρ</summary>
+        <p>Spearman's ρ (rho) ranks the places by the factor and by the crime rate, then measures how well the two rankings agree. It runs from -1 to 1: near 1, places higher on the factor tend to have higher rates; near -1, lower rates; near 0, no steady pattern. It does not say how steep the relationship is.</p>
+        <p>Read it with care. It is a pattern across places, not across people, and it does not show that the factor causes crime. No significance test is run here, and with few points (n is beside each ρ) a single place can move it a good deal. Each city has its own ρ because the places are different kinds of area: ZIP codes in San Diego and San Francisco, LAPD areas in Los Angeles.</p>
+        <p><a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+      </details>
       <div id="correlationCharts" class="correlation-grid"></div>
     </section>
 
@@ -201,6 +235,8 @@
         <button id="mapRowsToggle" class="pill" type="button" aria-pressed="false">Per-crime rows</button>
       </div>
       <div id="mapNote" class="subtle"></div>
+      <p class="subtle chart-note">Click an area to mark it here and on the Correlation tab. Marking an area changes no number.</p>
+      <div id="mapSelection" hidden></div>
       <div id="mapLegend" class="map-legend"></div>
       <div id="mapGrid" class="map-grid"></div>
       <div id="mapRows"></div>
@@ -223,9 +259,22 @@
         </div>
         <button id="trendCounts" class="pill" type="button" aria-pressed="false" title="Click to switch the daily counts between dimmed, hidden and emphasized" hidden>Counts: Dimmed</button>
         <button id="trendIndexed" class="pill" type="button" aria-pressed="false">Index to 100 at the start</button>
+        <div id="trendSettings" class="settings-slot"></div>
       </div>
       <div id="trendChart" class="chart"></div>
       <p id="trendNote" class="subtle chart-note"></p>
+      <details class="explain">
+        <summary>What Period, Rolling average and Index do</summary>
+        <dl>
+          <dt>Period</dt>
+          <dd>Day plots each day's value. Week (Monday to Sunday) and Month add the days up, and a week or month only partly inside the dates or the city's data is left out, so a short period never looks like a drop.</dd>
+          <dt>Rolling average</dt>
+          <dd>Each point is the mean of that day and the 6 or 27 days before it, which smooths out the weekly rhythm. It is offered on the Day period only. The average uses days before the selected start date where the data has them.</dd>
+          <dt>Index to 100</dt>
+          <dd>Each line is divided by its own first value and multiplied by 100, so 120 means 20% above where that line started. It compares change, not level: two lines at 100 can stand for very different numbers of offenses.</dd>
+        </dl>
+        <p>The bar under the chart zooms the picture only. It does not change the Dates filter, the other tabs or the numbers behind any line. <a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+      </details>
     </section>
 
     <div id="status" class="status" role="status">Loading data…</div>

@@ -18,7 +18,7 @@ export const UNRELIABLE_LA_GROUPS = ['Society', 'Other'];
 
 const elements = Object.fromEntries([
   'cityToggles', 'groupPills', 'categoryPills', 'rangePills', 'startDate', 'endDate',
-  'measurePills', 'filterNote', 'filterNoteShort', 'categoryToggle', 'categorySummary',
+  'measurePills', 'measureLockNote', 'filterNote', 'filterNoteShort', 'categoryToggle', 'categorySummary',
 ].map((id) => [id, document.getElementById(id)]));
 
 /**
@@ -155,6 +155,16 @@ export function resetFilters(setting = null) {
  */
 export function setFilters(values) {
   controls.set(values);
+}
+
+/**
+ * Shows the Measure switch as fixed on one value while a tab that cannot use the other is open, with
+ * `reason` beside it, and hands the switch back with no arguments. The reader's own choice is kept
+ * in `filters.measure` the whole time, so every other tab still draws with it and the switch shows
+ * it again on leaving.
+ */
+export function lockMeasure(measure = null, reason = '') {
+  controls?.lockMeasure(measure, reason);
 }
 
 /** Stores the picked categories in display order and repaints the group and category pills. */
@@ -352,6 +362,12 @@ export function setUpFilterBar(data, onChange) {
     changed();
   });
 
+  let lockedMeasure = null;
+  const paintMeasure = () => {
+    measurePills.select(lockedMeasure ?? filters.measure);
+    measurePills.setDisabled(lockedMeasure !== null);
+  };
+
   defaults = {
     cities: [...filters.cities], categories: [...filters.categories], start: filters.start, end: filters.end, measure: filters.measure,
   };
@@ -370,9 +386,15 @@ export function setUpFilterBar(data, onChange) {
       if (values.start || values.end) setDates(values.start ?? filters.start, values.end ?? filters.end);
       if (values.measure) {
         filters.measure = values.measure;
-        measurePills.select(values.measure);
+        paintMeasure();
       }
       changed();
+    },
+    lockMeasure(measure, reason) {
+      lockedMeasure = measure;
+      paintMeasure();
+      elements.measureLockNote.hidden = measure === null;
+      elements.measureLockNote.textContent = measure === null ? '' : reason;
     },
   };
   refresh();

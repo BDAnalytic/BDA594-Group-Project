@@ -64,3 +64,28 @@ export function resetButton(label, onReset) {
     },
   };
 }
+
+/**
+ * The badge and the reset for one named set of settings, such as a tab's own controls: "Reset Trends
+ * settings" with a count beside it. `count` returns how many of those settings differ from their
+ * defaults, by the same rule as modifiedBadge; `onReset` puts them back and redraws. Both stay out of
+ * the way at 0: the badge is hidden and the button disabled.
+ * Returns { element, update() }; call update() whenever one of the settings may have changed.
+ */
+export function settingsSummary(what, count, onReset) {
+  const element = document.createElement('div');
+  element.className = 'settings-summary';
+  const badge = modifiedBadge(`${what} settings`);
+  const reset = resetButton(`Reset ${what} settings`, () => {
+    onReset();
+    update();
+  });
+  element.append(badge.element, reset.element);
+  function update() {
+    const changed = count();
+    badge.update(changed);
+    reset.setAvailable(changed > 0);
+  }
+  update();
+  return { element, update };
+}

@@ -1,7 +1,9 @@
 // Statistics tab: Descriptive metrics, distribution box plots, Lorenz inequality curves,
 // interactive threshold queries, and sortable/searchable raw offense data table with CSV export.
 
+import { settingsSummary } from '../shared/controls.js';
 import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
+import { drawParts } from '../shared/feedback.js';
 import { baseLayout, currentTheme, drawChart, formatDate, formatNumber, themeColors } from '../shared/display.js';
 import { categoryMatches, filters } from './filters.js';
 
@@ -133,6 +135,10 @@ let tableSortKey = 'date';
 let tableSortDir = -1; // -1 = desc, 1 = asc
 let tableSearchQuery = '';
 let tablePage = 0;
+let settings = null;
+
+// The records table opens sorted by date, newest first.
+const DEFAULT_SORT = { key: 'date', dir: -1 };
 
 const elements = {};
 
@@ -142,7 +148,7 @@ function getElements() {
     'statsKpiGrid', 'statsBoxChart', 'statsLorenzChart',
     'statsThresholdInput', 'statsThresholdOutput', 'statsThresholdLabel',
     'statsTableSearch', 'statsExportCsv', 'statsDataTable', 'statsTableBody',
-    'statsTableCount', 'statsPageInfo', 'statsPrevPage', 'statsNextPage',
+    'statsTableCount', 'statsPageInfo', 'statsPrevPage', 'statsNextPage', 'statsSettings',
   ].map((id) => [id, document.getElementById(id)])));
   return elements;
 }
@@ -494,6 +500,13 @@ function renderTable() {
       : 'No matching records';
   }
 
+  // Each sortable header says which way its column is sorted, for screen readers as well.
+  for (const th of getElements().statsDataTable?.querySelectorAll('th[data-col]') ?? []) {
+    if (th.dataset.col === tableSortKey) th.setAttribute('aria-sort', tableSortDir === 1 ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+  }
+  settings?.update();
+
   if (statsPrevPage) statsPrevPage.disabled = tablePage === 0;
   if (statsNextPage) statsNextPage.disabled = tablePage >= maxPage;
 
@@ -557,7 +570,30 @@ export function setUpStatistics(data) {
   cachedData = data;
   const els = getElements();
 
-  els.statsThresholdInput?.addEventListener('input', updateThresholdQuery);
+  els.statsThresholdInput?.addEventListener('input', () => {
+    updateThresholdQuery();
+    settings?.update();
+  });
+
+  // The tab's own settings: the threshold, the table's search and the table's sort. The page of the
+  // table being read is a place in it, not a setting.
+  if (els.statsSettings) {
+    settings = settingsSummary('Statistics', () => [
+      els.statsThresholdInput.value.trim() !== '',
+      tableSearchQuery.trim() !== '',
+      tableSortKey !== DEFAULT_SORT.key || tableSortDir !== DEFAULT_SORT.dir,
+    ].filter(Boolean).length, () => {
+      els.statsThresholdInput.value = '';
+      els.statsTableSearch.value = '';
+      tableSearchQuery = '';
+      tableSortKey = DEFAULT_SORT.key;
+      tableSortDir = DEFAULT_SORT.dir;
+      tablePage = 0;
+      updateThresholdQuery();
+      renderTable();
+    });
+    els.statsSettings.replaceChildren(settings.element);
+  }
 
   els.statsTableSearch?.addEventListener('input', (e) => {
     tableSearchQuery = e.target.value;
@@ -599,8 +635,11 @@ export function renderStatistics(data) {
   const { rows, dailyTotalsByCity } = getFilteredData(data);
   currentFilteredRows = rows;
 
-  renderKpiCards(data, dailyTotalsByCity);
-  renderCharts(data, dailyTotalsByCity);
-  updateThresholdQuery();
-  renderTable();
+  const elements = getElements();
+  drawParts([
+    { name: 'The summary cards', at: elements.statsKpiGrid, draw: () => renderKpiCards(data, dailyTotalsByCity) },
+    { name: 'The distribution charts', at: elements.statsBoxChart, draw: () => renderCharts(data, dailyTotalsByCity) },
+    { name: 'The threshold count', at: elements.statsThresholdOutput, draw: updateThresholdQuery },
+    { name: 'The table', at: elements.statsDataTable, draw: renderTable },
+  ]);
 }

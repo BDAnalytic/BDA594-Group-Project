@@ -59,6 +59,48 @@ export function showState(container, kind = null, message = '', options = {}) {
   return block;
 }
 
+// The failure message drawParts() last put before each figure, so the next draw can take it away.
+const partMessages = new WeakMap();
+
+/**
+ * Draws the figures of one tab so that one failing does not take the others with it. `parts` is a
+ * list of { name, at, draw }: what to call the figure in a message ("The table"), the element the
+ * figure is drawn in, and the function that draws it.
+ *
+ * A figure that throws gets an error message just before it, saying the rest of the tab is
+ * unaffected; the message goes when the figure next draws. The figure's element is left as it was,
+ * and is marked `data-failed` so nothing mistakes a stale figure for a current one.
+ * When every figure fails, the first error is thrown instead, for the caller's own message.
+ */
+export function drawParts(parts) {
+  const errors = [];
+  for (const { name, at, draw } of parts) {
+    partMessages.get(at)?.remove();
+    partMessages.delete(at);
+    delete at.dataset.failed;
+    try {
+      draw();
+    } catch (error) {
+      console.error(error);
+      errors.push(error);
+      at.dataset.failed = 'true';
+      const message = stateMessage('error', `${name} could not be drawn.`, {
+        detail: 'What is shown here may be out of date. The rest of this tab is not affected, and your filters are unchanged.',
+      });
+      at.before(message);
+      partMessages.set(at, message);
+    }
+  }
+  if (errors.length === parts.length && parts.length) {
+    for (const { at } of parts) {
+      partMessages.get(at)?.remove();
+      partMessages.delete(at);
+      delete at.dataset.failed;
+    }
+    throw errors[0];
+  }
+}
+
 /**
  * Tells screen-reader users something that sighted readers can see happen, such as a figure being
  * saved. The page keeps one polite live region for these; a new message replaces the last.
