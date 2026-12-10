@@ -24,7 +24,7 @@ Run against the committed `frontend/` folder, extracted from git and served unde
 - Dead code: a scan for unreferenced files, unused style classes and unused exports found only the removed file. Style classes the scan flagged are built from data at run time and are in use.
 
 ## Found, not changed
-- `https://bdanalytic.github.io/BDA594-Group-Project/` answers. `https://christianbyars.github.io/BDA594-Group-Project/`, the address in `frontend/README.md`, returns 404. The team needs to say which is canonical.
+- `https://bdanalytic.github.io/BDA594-Group-Project/` answers. `https://christianbyars.github.io/BDA594-Group-Project/`, the address `frontend/README.md` used, returns 404. The README now gives the `bdanalytic` address in both places. The live site is published from a separate `bdanalytic` repository, not from this clone's remote.
 - No page declares an icon, so browsers get a 404 for `/favicon.ico`. This was so before the modernization.
 - The About page keeps its own copy of the contents-list styles. Merging them into `shared/section-nav.css` would change that page's breakpoint and sizes, so it is listed as technical debt.
 

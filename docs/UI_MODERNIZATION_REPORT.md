@@ -152,7 +152,7 @@ Run against commit `29f5ab2`, served from a copy laid out as GitHub Pages publis
 
 Two findings for the team:
 
-1. `https://bdanalytic.github.io/BDA594-Group-Project/` answers (200). `https://christianbyars.github.io/BDA594-Group-Project/`, the address in `frontend/README.md` and in its embed example, returns 404. The repository's remote is the `ChristianByars` one. Which is canonical is the team's call; the README was left as it is.
+1. `https://bdanalytic.github.io/BDA594-Group-Project/` answers (200). `https://christianbyars.github.io/BDA594-Group-Project/`, the address `frontend/README.md` and its embed example used, returns 404. The README now gives the `bdanalytic` address. This clone's remote is the `ChristianByars` repository, and `github.com/bdanalytic/BDA594-Group-Project` is a separate repository, so a push to the remote does not by itself update the live site.
 2. No page declares an icon, so browsers ask for `/favicon.ico` and get a 404. This was so before the modernization.
 
 ## 9. Content preservation and provenance
@@ -193,7 +193,7 @@ Before and after captures for every phase (screenshots at five widths in both th
 
 ## 12. Proposed follow-up (not part of this work)
 
-1. Settle the canonical site address and correct the README if needed.
+1. Decide how changes reach the `bdanalytic` repository that publishes the live site.
 2. A screen-reader pass (NVDA or VoiceOver) and a pass on a real phone, Safari and Firefox.
 3. Add a site icon.
 4. Merge the About contents-list styles into the shared stylesheet.

@@ -473,7 +473,7 @@ One-time setup, by a repo admin:
 
 1. Open the repo on GitHub → **Settings → Pages**.
 2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Push to `main` (or run the workflow). When it finishes, the site is at the URL shown on the Pages settings page and in the workflow run, for this repo <https://christianbyars.github.io/BDA594-Group-Project/>.
+3. Push to `main` (or run the workflow). When it finishes, the site is at the URL shown on the Pages settings page and in the workflow run. The live site is <https://bdanalytic.github.io/BDA594-Group-Project/>, published from the `bdanalytic` copy of the repo.
 
 ### Embedding in Google Sites
 
@@ -481,7 +481,7 @@ One-time setup, by a repo admin:
 2. On the **Embed code** tab, paste the following, using your Pages URL:
 
    ```html
-   <iframe src="https://christianbyars.github.io/BDA594-Group-Project/"
+   <iframe src="https://bdanalytic.github.io/BDA594-Group-Project/"
            width="100%" height="1400" style="border: 0;" title="Crime dashboard"></iframe>
    ```
 
