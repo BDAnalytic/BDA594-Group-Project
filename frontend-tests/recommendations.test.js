@@ -132,4 +132,45 @@ describe('the Recommendations page', () => {
       assert.match(source.querySelector('a').href, /^https:\/\//);
     }
   });
+
+  it('lists every section in a table of contents and a section picker, named by the section headings', () => {
+    const sections = [...document.querySelectorAll('.page-section')];
+    assert.deepEqual(sections.map((section) => section.id), ['view', 'scorecard', 'sources-raw', 'timeline', 'recommendations', 'sources']);
+    const links = [...document.querySelectorAll('#pageToc a')];
+    assert.deepEqual(links.map((link) => link.getAttribute('href')), sections.map((section) => `#${section.id}`));
+    assert.deepEqual(links.map((link) => link.textContent), sections.map((section) => section.querySelector('h2').textContent));
+    const options = [...document.querySelectorAll('#sectionPicker option')];
+    assert.deepEqual(options.map((option) => [option.value, option.textContent]), sections.map((section) => [section.id, section.querySelector('h2').textContent]));
+    assert.ok(document.getElementById('pageLayout').classList.contains('has-picker'));
+    assert.equal(document.getElementById('pageToc').getAttribute('aria-label'), 'On this page');
+    assert.equal(document.querySelector('#pageToc a[aria-current="location"]').getAttribute('href'), '#view', 'the first section is current on arrival');
+  });
+
+  it('loads the shared section navigation styles before its own', () => {
+    const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute('href')).filter((href) => !href.startsWith('https://'));
+    assert.deepEqual(sheets.slice(-2), ['shared/section-nav.css', 'recommendations/recommendations.css']);
+  });
+
+  it('keeps every recommendation as written and points two of them at the dashboard view that shows the problem', () => {
+    const items = [...document.querySelectorAll('#recommendationList li')];
+    assert.equal(items.length, text.recommendations.items.length);
+    items.forEach((item, index) => {
+      const written = text.recommendations.items[index];
+      assert.equal(item.querySelector('.recommendation-title').textContent, written.title);
+      assert.ok(item.textContent.includes(written.text), 'the text is unchanged');
+      assert.equal(Boolean(item.querySelector('.recommendation-evidence')), Boolean(written.evidence));
+    });
+    const evidence = [...document.querySelectorAll('.recommendation-evidence a')].map((link) => link.getAttribute('href'));
+    assert.deepEqual(evidence, ['dashboard.html#compare', 'dashboard.html?cities=LA#map', 'dashboard.html?crimes=Society&measure=rate#compare']);
+  });
+
+  it('keeps the events table a table for screen readers when a narrow screen stacks its rows', () => {
+    const table = document.getElementById('eventsTable');
+    assert.equal(table.getAttribute('role'), 'table');
+    assert.ok([...table.querySelectorAll('tbody tr')].every((row) => row.getAttribute('role') === 'row'));
+    assert.ok([...table.querySelectorAll('tbody td')].every((cell) => cell.getAttribute('role') === 'cell'));
+    assert.ok([...table.querySelectorAll('thead th')].every((cell) => cell.getAttribute('role') === 'columnheader'));
+    const css = readFileSync(join(FRONTEND, 'recommendations/recommendations.css'), 'utf8');
+    assert.match(css, /@media \(max-width: 640px\) \{\s+\.events-table,/);
+  });
 });

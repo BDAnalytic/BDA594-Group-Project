@@ -191,7 +191,13 @@ describe('the home page on the checked-in data', () => {
 
   it('links each card to its dashboard tab', () => {
     const links = [...document.querySelectorAll('.finding-link')].map((link) => link.getAttribute('href'));
-    assert.deepEqual(links, ['dashboard.html#compare', 'dashboard.html#statistics', 'dashboard.html#map', 'dashboard.html#map']);
+    const shared = 'crimes=Violent%2CProperty%2CVehicle&from=2025-01-01&to=2026-10-03';
+    assert.deepEqual(links, [
+      `dashboard.html?${shared}&measure=rate#compare`,
+      `dashboard.html?${shared}#statistics`,
+      `dashboard.html?${shared}#map`,
+      `dashboard.html?${shared}#correlation`,
+    ], 'each link carries the crimes and dates the findings were worked out from');
   });
 
   it('opens in dark mode, names the switch in the toggle\'s tooltip, and recolors the city lines in light mode', () => {
@@ -205,5 +211,40 @@ describe('the home page on the checked-in data', () => {
     assert.equal(text('themeToggleText'), 'Dark mode');
     assert.equal(toggle.title, 'Switch to dark mode');
     assert.notEqual(lineColor(), darkColor);
+  });
+
+  it('says what the findings cover before the findings, with the offenses, cities and days counted', async () => {
+    const scope = document.querySelector('.home-scope');
+    assert.ok(scope.compareDocumentPosition(document.querySelector('.home-findings')) & 4, 'the scope comes first');
+    assert.equal(scope.querySelector('h2').textContent, 'What these findings cover');
+    const figures = Object.fromEntries([...document.querySelectorAll('#homeScale div')].map((group) => [group.querySelector('dt').textContent, group.querySelector('dd').textContent]));
+    assert.deepEqual(Object.keys(figures), ['offenses counted', 'cities', 'days covered']);
+    assert.equal(figures.cities, '3');
+    // Worked out again here, from the files: the shared dates and the three comparable groups.
+    const read = (name) => JSON.parse(readFileSync(join(FRONTEND, 'data', name), 'utf8'));
+    const metadata = read('metadata.json');
+    const start = metadata.cities.map((city) => city.first_date).sort().at(-1);
+    const end = metadata.cities.map((city) => city.last_date).sort()[0];
+    const kept = new Set(read('crime_categories.json').filter((entry) => ['Violent', 'Property', 'Vehicle'].includes(entry.group)).map((entry) => entry.category));
+    const daily = read('daily_counts.json');
+    const rows = Array.isArray(daily) ? daily : daily.rows.map((row) => Object.fromEntries(daily.columns.map((column, index) => [column, row[index]])));
+    const total = rows.filter((row) => row.date >= start && row.date <= end && kept.has(row.category)).reduce((sum, row) => sum + row.count, 0);
+    assert.equal(figures['offenses counted'], total.toLocaleString('en-US'));
+    const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+    assert.equal(figures['days covered'], days.toLocaleString('en-US'));
+  });
+
+  it('leads with the Compare finding and keeps all four', () => {
+    const cards = [...document.querySelectorAll('.home-findings [data-card]')];
+    assert.deepEqual(cards.map((card) => card.dataset.card), ['compare', 'statistics', 'map', 'poverty']);
+    assert.ok(cards[0].classList.contains('finding-card-featured'));
+    assert.equal(document.querySelectorAll('.finding-card-featured').length, 1);
+  });
+
+  it('ends with links to the dashboard, the recommendations and the methodology', () => {
+    const links = [...document.querySelectorAll('#homeNextLinks a')].map((link) => link.getAttribute('href'));
+    assert.deepEqual(links, ['dashboard.html', 'recommendations.html', 'about.html#methodology']);
+    for (const item of document.querySelectorAll('#homeNextLinks li')) assert.ok(item.querySelector('span').textContent.trim());
+    assert.equal(document.getElementById('homeNext').getAttribute('aria-labelledby'), 'homeNextTitle');
   });
 });

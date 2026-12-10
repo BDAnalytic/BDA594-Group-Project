@@ -5,13 +5,14 @@ import { setUpBanner } from '../shared/banner.js';
 import { content } from '../shared/content.js';
 import { reportContentProblems } from '../shared/content-format.js';
 import { setUpFooter } from '../shared/footer.js';
-import { PER_RESIDENTS, fetchData, populationFor, populationsByCity } from '../shared/data.js';
+import { PER_RESIDENTS, datesBetween, fetchData, populationFor, populationsByCity } from '../shared/data.js';
 import { formatDate, formatNumber, joinNames, themeColors } from '../shared/display.js';
 import { UNRELIABLE_LA_GROUPS } from '../dashboard/filters.js';
+import { dashboardLink } from '../dashboard/link.js';
 import { describe, fillZeroDays } from '../dashboard/statistics.js';
 
 const elements = Object.fromEntries([
-  'status', 'findingsScope',
+  'status', 'findingsScope', 'homeScale', 'scopeTitle', 'homeNextTitle', 'homeNextLinks',
   'compareAnswer', 'compareCities', 'statisticsAnswer', 'statisticsCities', 'mapAnswer', 'mapCities',
   'povertyAnswer', 'povertyCities', 'censusScope',
 ].map((id) => [id, document.getElementById(id)]));
@@ -253,6 +254,54 @@ function render() {
   renderPoverty(findings.quarters);
 }
 
+/** Offenses in the range in the picked categories, all cities together: what the findings count. */
+export function offensesCounted(data, range, picked) {
+  let total = 0;
+  for (const row of data.dailyCounts) if (inRange(row.date, range) && picked.has(row.category)) total += row.count;
+  return total;
+}
+
+/** Each card's link to the dashboard tab, set to the crimes and dates the findings use. */
+export function findingLinks(range, groups) {
+  const shared = { crimes: groups, from: range.start, to: range.end };
+  return {
+    compare: dashboardLink({ ...shared, tab: 'compare', measure: 'rate' }),
+    statistics: dashboardLink({ ...shared, tab: 'statistics' }),
+    map: dashboardLink({ ...shared, tab: 'map' }),
+    poverty: dashboardLink({ ...shared, tab: 'correlation' }),
+  };
+}
+
+/** The figures under the scope sentence: a number and its label from content.js, each a dt/dd pair. */
+function renderScale(figures) {
+  const labels = content.home.scope?.figures ?? {};
+  elements.homeScale.replaceChildren(...Object.entries(figures).map(([key, value]) => {
+    const group = document.createElement('div');
+    const number = document.createElement('dd');
+    number.textContent = formatNumber(value);
+    const label = document.createElement('dt');
+    label.textContent = labels[key] ?? key;
+    group.append(label, number);
+    return group;
+  }));
+}
+
+/** The scope heading and the closing links, from content.js (`home.scope`, `home.next`). */
+function renderPageText() {
+  elements.scopeTitle.textContent = content.home.scope?.title ?? '';
+  elements.homeNextTitle.textContent = content.home.next?.title ?? '';
+  elements.homeNextLinks.replaceChildren(...(content.home.next?.links ?? []).map((entry) => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = entry.href;
+    link.textContent = entry.label;
+    const text = document.createElement('span');
+    text.textContent = entry.text;
+    item.append(link, text);
+    return item;
+  }));
+}
+
 /** Each card's kicker, question and link label, from content.js (`home.cards`). */
 function renderCardText() {
   for (const card of document.querySelectorAll('[data-card]')) {
@@ -268,6 +317,7 @@ async function init() {
   const outlinesDrawn = setUpBanner({ onThemeChange: render });
   setUpFooter();
   renderCardText();
+  renderPageText();
 
   try {
     const files = ['metadata.json', 'crime_categories.json', 'daily_counts.json', 'city_population.json', 'zip_monthly.json',
@@ -302,6 +352,14 @@ async function init() {
       })),
     };
     render();
+    // Each card opens its tab on the crimes and dates worked out here, so the reader can check it.
+    const links = findingLinks(range, picked.groups);
+    for (const card of document.querySelectorAll('[data-card]')) card.querySelector('.finding-link').href = links[card.dataset.card];
+    renderScale({
+      offenses: offensesCounted(data, range, picked.names),
+      cities: data.cities.length,
+      days: datesBetween(range.start, range.end).length,
+    });
     elements.findingsScope.textContent = `${joinNames(picked.groups)} crimes from ${formatDate(range.start)} to ${formatDate(range.end)}, `
       + `the dates all three cities cover. Society and Other crimes are left out because Los Angeles undercounts them.`;
     const censusYear = Math.max(...profiles.map((row) => row.year ?? 0));

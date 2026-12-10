@@ -439,3 +439,73 @@
     min-width: 760px;
   }
 }
+
+/* Where the dashboard shows what a recommendation answers. */
+.recommendation-evidence {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--recommendations-sources-size);
+}
+
+/* Narrow screens: the events table becomes a vertical timeline. Each event is a block on a line
+   down the left, in date order, with its date and who on top, then the full sentence and sources.
+   Nothing is left out; the chart above still scrolls sideways for the cities' stripes. */
+@media (max-width: 640px) {
+  .events-table,
+  .events-table tbody,
+  .events-table tr,
+  .events-table td {
+    display: block;
+  }
+
+  .events-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .events-table tr {
+    position: relative;
+    margin-left: 14px;
+    padding: 10px 12px 12px 18px;
+    border-left: 2px solid var(--border-strong);
+  }
+
+  .events-table tr::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: -7px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--who, var(--border-strong));
+  }
+
+  .events-table td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .events-table td:nth-child(3) {
+    min-width: 0;
+    margin: 4px 0;
+  }
+
+  .events-table .event-date,
+  .events-table .event-who {
+    display: inline-block;
+    margin-right: 10px;
+  }
+
+  .events-table .who-dot {
+    display: none;
+  }
+
+  .events-table tr:hover td {
+    background: none;
+  }
+}

@@ -231,6 +231,20 @@ export const content = {
         limitations: ['An LAPD area is a much larger unit than a ZIP, so raw counts are not comparable across panels.'],
       },
       {
+        id: 'correlation',
+        kind: 'dashboard',
+        title: 'Correlation tab',
+        short: 'Offense rate against poverty, income or home value, by ZIP and LAPD area.',
+        description: 'One scatterplot per city: offenses per 100,000 residents against poverty rate, median household income or median home value, one point per ZIP code in San Diego and San Francisco and per LAPD area in Los Angeles. Each chart has a least-squares trend line and its Spearman rank correlation.',
+        technologies: ['Plotly.js 3.1.0'],
+        inputs: [
+          'zip_monthly.json', 'division_monthly.json', 'zip_codes.geojson', 'socioeconomic.csv', 'lapd_area_socioeconomic.json',
+          SHARED_CATEGORIES_INPUT,
+        ],
+        outputs: ['Interactive scatterplots with a rank correlation per city'],
+        limitations: ['Places with under 1,000 residents or no value for the factor are left off.', 'A rank correlation across areas describes; it does not test a hypothesis or show a cause.'],
+      },
+      {
         id: 'statistics',
         kind: 'dashboard',
         title: 'Statistics tab',
@@ -281,7 +295,12 @@ export const content = {
       { from: 'export', to: 'trends' },
       { from: 'export', to: 'compare' },
       { from: 'export', to: 'map' },
+      { from: 'export', to: 'correlation' },
       { from: 'export', to: 'statistics' },
+      // export.py also reads the raw exports (source_samples.json, for the Recommendations page) and
+      // the lookups (city populations and ZIP names).
+      { from: 'source-crime', to: 'export' },
+      { from: 'source-lookups', to: 'export' },
     ],
   },
 
@@ -290,6 +309,7 @@ export const content = {
   datasets: [
     {
       id: 'lapd-nibrs-victims',
+      rawRowsOf: 'LA',
       group: 'original',
       name: 'LAPD NIBRS Victims Dataset',
       provider: 'Los Angeles Police Department, via the City of Los Angeles open data portal',
@@ -309,6 +329,7 @@ export const content = {
     },
     {
       id: 'sdpd-nibrs',
+      rawRowsOf: 'SD',
       group: 'original',
       name: 'Police NIBRS crime offenses',
       provider: 'San Diego Police Department, via the City of San Diego open data portal',
@@ -328,6 +349,7 @@ export const content = {
     },
     {
       id: 'sfpd-incidents',
+      rawRowsOf: 'SF',
       group: 'original',
       name: 'Police Department Incident Reports: 2018 to Present',
       provider: 'San Francisco Police Department, via DataSF',
@@ -519,6 +541,7 @@ export const content = {
   limitations: [
     {
       id: 'data-quality',
+      views: [{ label: "San Francisco's map, where rows without coordinates cannot be placed", href: 'dashboard.html?cities=SF#map' }, { label: 'Hour of day on the Compare tab, which has no San Diego line', href: 'dashboard.html#compare' }],
       title: 'Data quality',
       icon: 'quality',
       prose: [
@@ -532,6 +555,7 @@ export const content = {
     },
     {
       id: 'reporting-bias',
+      views: [{ label: "Society crimes on the Compare tab, with the Los Angeles undercount warning", href: 'dashboard.html?crimes=Society#compare' }],
       title: 'Reporting bias',
       icon: 'reporting',
       prose: [
@@ -546,6 +570,7 @@ export const content = {
     },
     {
       id: 'statistical-interpretation',
+      views: [{ label: "The Correlation tab", href: 'dashboard.html#correlation' }, { label: "The Statistics tab", href: 'dashboard.html#statistics' }],
       title: 'Statistical interpretation',
       icon: 'statistics',
       prose: [
@@ -559,6 +584,7 @@ export const content = {
     },
     {
       id: 'spatial-limitations',
+      views: [{ label: "The Map tab", href: 'dashboard.html#map' }],
       title: 'Spatial limitations',
       icon: 'spatial',
       prose: [

@@ -415,7 +415,7 @@
   border-left-width: 4px;
   border-radius: 10px;
   cursor: pointer;
-  transition: background-color var(--motion-select), border-color var(--motion-select), box-shadow var(--motion-select);
+  transition: background-color var(--motion-select), border-color var(--motion-select), box-shadow var(--motion-select), opacity var(--motion-select);
 }
 
 .method-step[data-kind="source"] {
@@ -881,4 +881,34 @@
   .personnel-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* With a step open, the steps that do not depend on it step back, so its downstream path reads. */
+.method-step[data-flow="other"] {
+  opacity: .45;
+}
+
+.method-step[data-flow="downstream"] {
+  border-color: var(--accent-border);
+}
+
+.method-downstream {
+  color: var(--text-secondary);
+}
+
+.method-detail-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The dashboard views a limitation bears on. */
+.limitation-views {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--about-documented-list-size);
+}
+
+.limitation-views a {
+  color: var(--accent-text);
 }

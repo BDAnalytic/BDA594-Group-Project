@@ -9,7 +9,7 @@
    cards span the width, one column per city. */
 .home-findings {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 22px;
   margin-bottom: 16px;
 }
@@ -23,10 +23,114 @@
   gap: 16px 24px;
 }
 
+/* The first finding leads: more room and a larger answer. */
+.finding-card-featured .finding-answer {
+  font-size: var(--card-title-size);
+  line-height: 1.3;
+}
+
 @media (max-width: 800px) {
   .home-findings {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* What every finding covers, said before the findings: the scope sentence and three figures. */
+.home-scope {
+  margin: 0 0 22px;
+  padding: 0 4px;
+}
+
+.home-scope h2,
+.home-next h2 {
+  margin: 0 0 6px;
+}
+
+.home-scope-text {
+  max-width: 75ch;
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+  font-size: var(--home-answer-size);
+  line-height: var(--leading-note);
+}
+
+.home-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 0;
+}
+
+.home-scale div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.home-scale dd {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: var(--home-city-value-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.home-scale dt {
+  color: var(--text-muted);
+  font-size: var(--home-city-detail-size);
+}
+
+.home-census {
+  max-width: 110ch;
+}
+
+/* Where to go from the findings. */
+.home-next {
+  margin: 28px 0 8px;
+  padding: 0 4px;
+}
+
+.home-next ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-next li {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent-stripe);
+}
+
+.home-next a {
+  font-family: var(--font-heading);
+  font-size: var(--home-link-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.home-next a::after {
+  content: ' →';
+}
+
+.home-next a:hover {
+  text-decoration: underline;
+}
+
+.home-next a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.home-next span {
+  color: var(--text-muted);
+  font-size: var(--home-city-detail-size);
 }
 
 .home-findings .finding-card {

@@ -73,3 +73,30 @@ describe('content.js', () => {
     assert.ok(problems.some((problem) => problem.startsWith('content.js: recommendations.sources')) === false, 'the rest still checks clean');
   });
 });
+
+describe('links to the dashboard with filters', () => {
+  it('accepts a page address with a query and a spot, and still refuses other addresses', async () => {
+    const { isLinkAddress } = await importFrontend('shared/content-format.js');
+    for (const address of ['dashboard.html?crimes=Society&measure=rate#compare', 'dashboard.html?cities=LA#map', 'dashboard.html?from=2025-01-01&to=2025-12-31', 'about.html#limitations']) {
+      assert.ok(isLinkAddress(address), address);
+    }
+    for (const address of ['dashboard.html?x=<script>', 'javascript:alert(1)', '../secret.html', 'dashboard.html? a=b']) {
+      assert.ok(!isLinkAddress(address), address);
+    }
+  });
+
+  it('checks the home page\'s scope and closing links, and a recommendation\'s evidence', async () => {
+    const { checkContent } = await importFrontend('shared/content-format.js');
+    const { content } = await importFrontend('shared/content.js');
+    assert.deepEqual(checkContent(content), []);
+    const broken = structuredClone(content);
+    broken.home.next.links[0].href = 'https://example.com/';
+    broken.home.scope.figures.days = ' ';
+    broken.recommendations.recommendations.items[3].evidence = 'See [this](ftp://example.com/x).';
+    const problems = checkContent(broken);
+    assert.equal(problems.length, 3, problems.join('\n'));
+    assert.match(problems.join('\n'), /home\.scope\.figures\.days is missing or blank/);
+    assert.match(problems.join('\n'), /home\.next\.links\[0\]\.href/);
+    assert.match(problems.join('\n'), /recommendations\.recommendations\.items\[3\]\.evidence links to "ftp:/);
+  });
+});

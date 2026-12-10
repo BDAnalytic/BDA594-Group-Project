@@ -46,7 +46,22 @@ export const content = {
       compare: { kicker: 'Compare', title: 'Which city has the highest crime rate?', link: 'Open Compare' },
       statistics: { kicker: 'Statistics', title: 'What does a typical day look like?', link: 'Open Statistics' },
       map: { kicker: 'Map + Census', title: 'Where are offenses concentrated?', link: 'Open the Map' },
-      poverty: { kicker: 'Map + Census', title: 'How do offense rates differ with poverty?', link: 'Open the Map' },
+      poverty: { kicker: 'Map + Census', title: 'How do offense rates differ with poverty?', link: 'Open Correlation' },
+    },
+    // The line above the cards that says what every finding covers; its sentence and the three
+    // figures are worked out from the data. Each label follows its figure: "3 cities".
+    scope: {
+      title: 'What these findings cover',
+      figures: { offenses: 'offenses counted', cities: 'cities', days: 'days covered' },
+    },
+    // The links under the findings, in order. `href` is a page of this site.
+    next: {
+      title: 'Go further',
+      links: [
+        { label: 'Explore the dashboard', text: 'Pick your own cities, crimes and dates.', href: 'dashboard.html' },
+        { label: 'Lessons & Recommendations', text: 'What building this taught us about crime data.', href: 'recommendations.html' },
+        { label: 'How the data was built', text: 'Sources, methods and limits.', href: 'about.html#methodology' },
+      ],
     },
   },
 
@@ -193,14 +208,16 @@ export const content = {
       ],
     },
 
+    // An item's optional `evidence` is one sentence pointing at the dashboard view that shows the
+    // problem. Leave it out where the dashboard has no such view.
     recommendations: {
       title: 'Our recommendations',
       items: [
         { title: 'Code every offense to NIBRS.', text: "Shared codes are what make cities comparable. San Diego and Los Angeles now publish them; San Francisco's own categories had to be matched to ours by hand." },
         { title: 'One offense per row, one value per cell.', text: "Los Angeles's packed offense cells and San Diego's joined statutes both needed regular expressions to take apart. A separate column for each field removes that step for every researcher who uses the data." },
         { title: 'Count offenses, not victims.', text: 'Publish one row per offense and give the number of victims as a column, so a burglary with two victims counts once.' },
-        { title: 'Publish when and where.', text: "Give the time of day in its own column and coordinates at the block or intersection level. San Diego's missing times and Los Angeles's missing locations each removed a whole dimension from our comparisons." },
-        { title: 'Publish every offense type, or say what is left out.', text: "Los Angeles's file includes only offenses with a victim, so most drug and public-order offenses are missing, and San Francisco's file holds very few sex offenses. A gap like either one should be stated in the dataset itself." },
+        { title: 'Publish when and where.', text: "Give the time of day in its own column and coordinates at the block or intersection level. San Diego's missing times and Los Angeles's missing locations each removed a whole dimension from our comparisons.", evidence: "In the dashboard: [Hour of day on the Compare tab](dashboard.html#compare) has no San Diego line, and [the Los Angeles map](dashboard.html?cities=LA#map) can only shade LAPD's 21 areas." },
+        { title: 'Publish every offense type, or say what is left out.', text: "Los Angeles's file includes only offenses with a victim, so most drug and public-order offenses are missing, and San Francisco's file holds very few sex offenses. A gap like either one should be stated in the dataset itself.", evidence: 'In the dashboard: [Society crimes per 100,000 residents](dashboard.html?crimes=Society&measure=rate#compare), where the Los Angeles numbers carry an undercount warning.' },
         { title: 'Keep formats stable, and document every change.', text: 'Use one date format, keep column names from one export to the next, and publish a note when the records system changes, as Los Angeles did in March 2024.' },
         { title: "Follow San Francisco's publishing model into the NIBRS era.", text: "As of the latest public records, San Francisco is still not fully NIBRS-compliant, but its data was the most carefully published of the three: clean fields, a time and a place on nearly every row, and a layout unchanged since 2018. Every city's data would improve by adopting those standards, and with NIBRS codes added, that is the baseline we would recommend to any department making the move." },
       ],

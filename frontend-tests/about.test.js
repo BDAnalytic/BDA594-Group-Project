@@ -12,7 +12,23 @@ const SECTION_IDS = ['introduction', 'motivation', 'methodology', 'data-sources'
 const aboutCss = readFileSync(join(FRONTEND, 'about/about.css'), 'utf8');
 const aboutSource = readFileSync(join(FRONTEND, 'about/about.js'), 'utf8');
 const readData = (name) => readFileSync(join(FRONTEND, 'data', name), 'utf8');
-const DATA_FILES = Object.fromEntries(['metadata.json', 'county_outlines.geojson'].map((name) => [name, readData(name)]));
+/** A step and every step that depends on it, worked out here from the links, apart from about.js. */
+function flowOf(id, links) {
+  const flow = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const link of links) {
+      if (flow.has(link.from) && !flow.has(link.to)) {
+        flow.add(link.to);
+        grew = true;
+      }
+    }
+  }
+  return flow;
+}
+
+const DATA_FILES = Object.fromEntries(['metadata.json', 'county_outlines.geojson', 'source_samples.json'].map((name) => [name, readData(name)]));
 const METADATA = JSON.parse(DATA_FILES['metadata.json']);
 const COMPATIBILITY_REPORT = readData('compatibility_report.md');
 
@@ -1225,9 +1241,9 @@ describe('the introduction and statistics', () => {
     assert.equal(statValue(document, 'coverage'), expectedCoverage());
   });
 
-  it('fetches only metadata.json and the banner\'s county_outlines.geojson', async () => {
+  it('fetches only metadata.json, the raw row counts in source_samples.json and the banner\'s county_outlines.geojson', async () => {
     const { requests } = await setUp();
-    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json']);
+    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json', 'source_samples.json']);
     assert.doesNotMatch(aboutSource, /daily_counts|hourly_counts|zip_monthly|division_monthly|socioeconomic\.csv/);
   });
 
@@ -1306,7 +1322,7 @@ describe('the introduction and statistics', () => {
       page.getElementById('affiliationLinks').remove();
     });
     assert.deepEqual(warnings, []);
-    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json']);
+    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json', 'source_samples.json']);
     assert.notEqual(document.getElementById('introTitle').textContent, '');
     assert.equal(statValue(document, 'coverage'), expectedCoverage());
     assert.equal(document.querySelectorAll('#limitationsList .limitation').length, 5);
@@ -1414,7 +1430,7 @@ describe('the introduction and statistics', () => {
     });
     assert.ok(warnings.some((warning) => /sections\[1\] is missing id/.test(warning)), warnings.join('\n'));
     assert.equal(document.getElementById('motivationText'), null, 'the rejected section is removed');
-    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json']);
+    assert.deepEqual(requests.sort(), ['county_outlines.geojson', 'metadata.json', 'source_samples.json']);
     assert.equal(statValue(document, 'coverage'), expectedCoverage());
     assert.ok(document.querySelectorAll('#methodologyText p').length >= 1);
     assert.equal(document.querySelectorAll('#limitationsList .limitation').length, 5);
@@ -1546,6 +1562,24 @@ describe('limitations and affiliation', () => {
     about.renderPage(valid);
     const links = [...document.querySelectorAll('#affiliationLinks a')].map((link) => [link.textContent, link.getAttribute('href')]);
     assert.deepEqual(links, [['Course website', 'https://example.org/course'], ['Project video', 'https://example.org/video']]);
+  });
+
+  it('links a limitation to the dashboard views it bears on, and drops a link that is not a dashboard address', async () => {
+    const { document, about } = await setUp();
+    const { content } = await importFrontend('about/about-content.js');
+    for (const limitation of content.limitations) {
+      const links = [...document.querySelectorAll(`#limitation-${limitation.id} .limitation-views a`)];
+      assert.deepEqual(links.map((link) => [link.textContent, link.getAttribute('href')]), (limitation.views ?? []).map((view) => [view.label, view.href]));
+      for (const link of links) assert.match(link.getAttribute('href'), /^dashboard\.html(\?[^#]*)?#(compare|statistics|correlation|map|trends)$/);
+    }
+    assert.equal(document.querySelector('#limitation-research-ethics .limitation-views'), null, 'none where no view shows it');
+    assert.ok(document.querySelectorAll('.limitation-views a').length >= 5);
+
+    const broken = structuredClone(content);
+    broken.limitations[0].views = [{ label: 'Elsewhere', href: 'https://example.com/' }, { label: 'The Map tab', href: 'dashboard.html#map' }];
+    const { content: valid, problems } = about.validateContent(broken);
+    assert.deepEqual(valid.limitations[0].views, [{ label: 'The Map tab', href: 'dashboard.html#map' }]);
+    assert.deepEqual(problems.map(({ kind, where }) => [kind, where]), [['missing-field', 'limitations[0].views[0]']]);
   });
 });
 
@@ -1786,8 +1820,17 @@ describe('the methodology diagram', () => {
       assert.deepEqual(terms.Inputs, step.inputs);
       assert.deepEqual(terms.Outputs, step.outputs);
       const active = [...document.querySelectorAll('.method-connectors path.is-active')].map((path) => `${path.dataset.from}>${path.dataset.to}`);
-      const expected = content.methodology.links.filter((link) => link.from === id || link.to === id).map((link) => `${link.from}>${link.to}`);
-      assert.deepEqual(active, expected, 'its connectors are highlighted');
+      const flow = flowOf(id, content.methodology.links);
+      const expected = content.methodology.links.filter((link) => flow.has(link.from) && flow.has(link.to)).map((link) => `${link.from}>${link.to}`);
+      assert.deepEqual(active, expected, 'the connectors from it and between the steps that depend on it are highlighted');
+      for (const button of document.querySelectorAll('.method-step')) {
+        const wanted = button.dataset.step === id ? 'selected' : flow.has(button.dataset.step) ? 'downstream' : 'other';
+        assert.equal(button.dataset.flow, wanted, `${button.dataset.step} is marked ${wanted}`);
+      }
+      const downstream = content.methodology.steps.filter((step) => step.id !== id && flow.has(step.id)).map((step) => step.title);
+      assert.equal(panel.querySelector('.method-downstream').textContent, downstream.length
+        ? `Highlighted in the diagram, everything that depends on this step: ${downstream.join(', ')}.`
+        : 'Nothing else in the diagram depends on this step.');
     };
 
     document.getElementById('step-standardize').click();
@@ -2127,7 +2170,8 @@ describe('the methodology diagram', () => {
     const { window, document } = await setUp();
     const { content } = await importFrontend('about/about-content.js');
     document.getElementById('step-clean').click();
-    const expected = content.methodology.links.filter((link) => link.from === 'clean' || link.to === 'clean').map((link) => `${link.from}>${link.to}`);
+    const flow = flowOf('clean', content.methodology.links);
+    const expected = content.methodology.links.filter((link) => flow.has(link.from) && flow.has(link.to)).map((link) => `${link.from}>${link.to}`);
     const highlighted = () => [...document.querySelectorAll('.method-connectors path.is-active')].map((path) => `${path.dataset.from}>${path.dataset.to}`);
     assert.deepEqual(highlighted(), expected);
 
@@ -2274,6 +2318,38 @@ describe('the methodology diagram', () => {
     assert.equal(startY(), taller.bottom, 'font loading redraws too');
     assert.deepEqual(resizes, [], 'no window resize was needed');
   });
+
+  it('includes the Correlation tab, fed by the export, and the export\'s own reads of the raw files and lookups', async () => {
+    const { document } = await setUp();
+    const { content } = await importFrontend('about/about-content.js');
+    const step = document.getElementById('step-correlation');
+    assert.equal(step.dataset.kind, 'dashboard');
+    assert.equal(step.closest('.method-row'), document.getElementById('step-map').closest('.method-row'), 'on the row of dashboard tabs');
+    const links = content.methodology.links.map((link) => `${link.from}>${link.to}`);
+    for (const link of ['export>correlation', 'source-crime>export', 'source-lookups>export']) assert.ok(links.includes(link), link);
+    const drawn = [...document.querySelectorAll('.method-connectors path')].map((path) => `${path.dataset.from}>${path.dataset.to}`);
+    assert.deepEqual(drawn.sort(), [...links].sort(), 'every link is drawn');
+  });
+
+  it('follows the links to everything downstream of a step, and nothing upstream', async () => {
+    const { about } = await setUp();
+    const links = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'x', to: 'c' }, { from: 'c', to: 'd' }];
+    assert.deepEqual([...about.downstreamOf('a', links)].sort(), ['b', 'c', 'd']);
+    assert.deepEqual([...about.downstreamOf('x', links)].sort(), ['c', 'd']);
+    assert.deepEqual([...about.downstreamOf('d', links)], []);
+  });
+
+  it('clears the highlight from the details panel and returns to the step', async () => {
+    const { document } = await setUp();
+    document.getElementById('step-export').click();
+    assert.equal(document.getElementById('step-clean').dataset.flow, 'other');
+    document.querySelector('#methodologyDetails .method-clear').click();
+    assert.equal(document.querySelectorAll('.method-step[data-flow]').length, 0);
+    assert.equal(document.querySelectorAll('.method-connectors path.is-active').length, 0);
+    assert.equal(document.getElementById('step-export').getAttribute('aria-pressed'), 'false');
+    assert.equal(document.activeElement.id, 'step-export');
+    assert.equal(document.getElementById('methodologyDetails').children.length, 0);
+  });
 });
 
 describe('the dataset cards', () => {
@@ -2342,7 +2418,9 @@ describe('the dataset cards', () => {
     about.renderPage(valid);
     const first = document.getElementById(`dataset-${content.datasets[0].id}`);
     const terms = [...first.querySelectorAll('dt')].map((term) => term.textContent);
-    for (const dropped of ['Size', 'Format', 'Records']) assert.ok(!terms.includes(dropped), dropped);
+    for (const dropped of ['Format', 'Records']) assert.ok(!terms.includes(dropped), dropped);
+    const size = [...first.querySelectorAll('dt')].find((term) => term.textContent === 'Size');
+    assert.equal(size.nextElementSibling.textContent, 'Not recorded', 'a blank size on a source says it was not recorded');
     assert.ok(terms.includes('Provider') && terms.includes('Source'), 'the valid fields stay');
     assert.equal(first.querySelector('.dataset-records'), null);
     for (const index of [1, 2]) assert.equal(document.querySelector(`#dataset-${content.datasets[index].id} .dataset-records`), null);
@@ -2364,6 +2442,37 @@ describe('the dataset cards', () => {
       if (!dataset.url || UNVERIFIED_DATASETS.includes(dataset.id)) continue;
       assert.ok(readmeUrls.includes(dataset.url), `${dataset.id}: ${dataset.url} is in the root README sources table`);
     }
+  });
+
+  it('gives each city dataset its raw row count from source_samples.json, apart from its comparable offenses', async () => {
+    const { document } = await setUp();
+    const { quality } = JSON.parse(DATA_FILES['source_samples.json']);
+    for (const [id, code] of [['lapd-nibrs-victims', 'LA'], ['sdpd-nibrs', 'SD'], ['sfpd-incidents', 'SF']]) {
+      const terms = Object.fromEntries([...document.querySelectorAll(`#dataset-${id} dt`)].map((term) => [term.textContent, term.nextElementSibling.textContent]));
+      assert.equal(terms['Raw rows'], `${quality[code].rows.toLocaleString('en-US')} rows in the raw export as downloaded, before cleaning, from frontend/data/source_samples.json`);
+      assert.match(terms.Records, /comparable offenses since 2025-01-01/);
+    }
+    assert.equal(document.querySelectorAll('#dataset-census-zcta dt').length > 0 && [...document.querySelectorAll('#dataset-census-zcta dt')].some((term) => term.textContent === 'Raw rows'), false);
+  });
+
+  it('leaves the raw row count out when source_samples.json cannot be read', async () => {
+    const { document, warnings } = await setUp('', () => {}, { failing: ['source_samples.json'] });
+    assert.equal([...document.querySelectorAll('#datasetGroups dt')].some((term) => term.textContent === 'Raw rows'), false);
+    assert.equal(warnings.length, 1);
+    assert.equal(document.querySelectorAll('.dataset-card').length > 0, true);
+  });
+
+  it('says "Not recorded" for a source\'s missing size, update frequency or license, and leaves the project\'s own datasets alone', async () => {
+    const { document } = await setUp();
+    const termsOf = (id) => Object.fromEntries([...document.querySelectorAll(`#dataset-${id} dt`)].map((term) => [term.textContent, term.nextElementSibling.textContent]));
+    const source = termsOf('sfpd-districts-current');
+    assert.equal(source.Size, 'Not recorded');
+    assert.equal(source['Update frequency'], 'Not recorded');
+    assert.equal(source['License or attribution'], 'Not recorded');
+    assert.equal(termsOf('census-population')['Update frequency'], 'Yearly vintage', 'a recorded value is shown as written');
+    const { content } = await importFrontend('about/about-content.js');
+    const built = content.datasets.find((dataset) => dataset.group === 'project' && !dataset.updateFrequency);
+    if (built) assert.equal('Update frequency' in termsOf(built.id), false);
   });
 });
 

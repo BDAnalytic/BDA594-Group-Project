@@ -1,0 +1,111 @@
+/* Section navigation for a long page (section-nav.js): a table of contents beside the sections on
+   wide screens, and a section picker that sticks to the top on narrow ones. The Recommendations
+   page uses these classes. The About page has the same layout under its own class names in
+   about.css. */
+
+.page-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.page-toc {
+  position: sticky;
+  top: calc(var(--site-nav-height) + 24px);
+  max-height: calc(100vh - var(--site-nav-height) - 48px);
+  overflow-y: auto;
+}
+
+.page-toc ol {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-toc a {
+  display: block;
+  padding: 7px 12px;
+  border-left: 2px solid var(--border);
+  color: var(--text-soft);
+  font-family: var(--font-heading);
+  font-size: var(--section-nav-link-size);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.page-toc a:hover {
+  color: var(--accent-on-tint);
+  border-left-color: var(--accent-border);
+}
+
+.page-toc a[aria-current="location"] {
+  color: var(--accent-text);
+  border-left-color: var(--accent-stripe);
+  font-weight: 700;
+}
+
+.page-toc a:focus-visible,
+.page-picker select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The picker stands in for the table of contents on narrow screens. */
+.page-picker {
+  display: none;
+  position: sticky;
+  top: var(--site-nav-height);
+  z-index: 2;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 10px 0;
+  background: var(--page-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.page-picker select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  /* At 16 px or more, iOS does not zoom the page into a focused field. */
+  font-size: 16px;
+}
+
+/* A jump by link lands the section below the fixed row of page links. */
+.page-section {
+  scroll-margin-top: calc(var(--site-nav-height) + 16px);
+}
+
+@media (max-width: 900px) {
+  .page-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  /* Without JavaScript the table of contents stays, as plain links above the sections. */
+  .page-toc {
+    position: static;
+    max-height: none;
+    margin-bottom: 24px;
+  }
+
+  .page-layout.has-picker .page-toc {
+    display: none;
+  }
+
+  .page-layout.has-picker .page-picker {
+    display: flex;
+  }
+
+  /* section-nav.js sets the property from the picker's measured height. */
+  .page-section {
+    scroll-margin-top: calc(var(--site-nav-height) + var(--picker-clearance, 96px));
+  }
+}

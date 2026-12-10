@@ -7,7 +7,8 @@ import { formatNumber } from './display.js';
 const LINK = /\[([^\]]+)\]\(([^)\s]+)\)/g;
 // A link or bold run, in the order they appear in the text.
 const MARKUP = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
-const PAGE_ADDRESS = /^[a-z0-9-]+\.html(#[\w-]+)?$/;
+// A page of this site, with an optional query (a dashboard link's filters) and an optional spot.
+const PAGE_ADDRESS = /^[a-z0-9-]+\.html(\?[\w=&,+%.-]*)?(#[\w-]+)?$/;
 const SPOT_ADDRESS = /^#[\w-]+$/;
 const PLACEHOLDER = /\{(\w+)\}/g;
 
@@ -119,6 +120,15 @@ export function checkContent(source) {
     for (const key of ['kicker', 'title', 'link']) text(`home.cards.${card}.${key}`, source?.home?.cards?.[card]?.[key]);
   }
 
+  text('home.scope.title', source?.home?.scope?.title);
+  for (const key of ['offenses', 'cities', 'days']) text(`home.scope.figures.${key}`, source?.home?.scope?.figures?.[key]);
+  text('home.next.title', source?.home?.next?.title);
+  list('home.next.links', source?.home?.next?.links, (path, link) => {
+    text(`${path}.label`, link?.label);
+    text(`${path}.text`, link?.text);
+    if (!PAGE_ADDRESS.test(link?.href ?? '')) report(`${path}.href`, `is "${link?.href}", not a page of this site such as about.html`);
+  });
+
   const page = source?.recommendations;
   text('recommendations.pageTitle', page?.pageTitle);
   for (const key of ['kicker', 'title', 'signature', 'note']) text(`recommendations.view.${key}`, page?.view?.[key]);
@@ -178,6 +188,7 @@ export function checkContent(source) {
   list('recommendations.recommendations.items', page?.recommendations?.items, (path, item) => {
     text(`${path}.title`, item?.title);
     text(`${path}.text`, item?.text);
+    if (item?.evidence !== undefined) text(`${path}.evidence`, item.evidence);
   });
 
   text('recommendations.sources.title', page?.sources?.title);

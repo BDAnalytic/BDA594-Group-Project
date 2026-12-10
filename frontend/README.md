@@ -332,10 +332,14 @@ Every page ends with the same footer, filled in by `footer.js` from `content.js`
 
 | Card | Finding | Links to |
 |---|---|---|
-| Compare | Offenses per 100,000 residents in each city, highest first | `dashboard.html#compare` |
-| Statistics | Each city's median offenses a day, with its busiest day | `dashboard.html#statistics` |
-| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 1,000 residents, and the crime group whose share differs most | `dashboard.html#map` |
-| Map + Census | Offenses per 1,000 residents in each city's highest-poverty quarter of areas against its lowest, pooled over each quarter's residents. Areas under 1,000 residents are left out | `dashboard.html#map` |
+| Compare | Offenses per 100,000 residents in each city, highest first | Compare, per 100,000 residents |
+| Statistics | Each city's median offenses a day, with its busiest day | Statistics |
+| Map + Census | Each city's busiest area (LAPD area for Los Angeles, ZIP code elsewhere), its share of the city's offenses, and how it compares with its city: population density, poverty rate, median household income, offenses per 1,000 residents, and the crime group whose share differs most | Map |
+| Map + Census | Offenses per 1,000 residents in each city's highest-poverty quarter of areas against its lowest, pooled over each quarter's residents. Areas under 1,000 residents are left out | Correlation |
+
+The page reads top to bottom as: what the findings cover (the scope sentence and three figures worked out from the data: offenses counted, cities, days covered), the four findings with Compare leading, the census note, and three closing links (the dashboard, the recommendations, the methodology). The headings and link text of the scope and closing links are in `content.js` (`home.scope`, `home.next`).
+
+Each card's link opens its dashboard tab set to the crimes and dates the findings use (`findingLinks` in `home.js`, written with `dashboardLink`), so the reader can check a finding against the charts; the dashboard says above its tabs what the link set. The offenses counted on this page equal the dashboard's header total after following a link.
 
 Every finding uses Violent, Property and Vehicle crimes over the dates all three cities cover. Society and Other crimes are left out because Los Angeles undercounts them. The headlines of the census cards are worked out too, so they change if the data stops agreeing with them.
 
@@ -351,7 +355,11 @@ The page loads only the seven data files it needs, plus the banner's outlines, a
 - **Scorecard:** seven questions about each city's file, from NIBRS codes to date formats, marked yes, mostly or no. The percentages (time of day, coordinates, packed cells) count every row of the raw export. The ratings and their wording are in `content.js` (`recommendations.scorecard`).
 - **Real rows:** one Los Angeles case (two victim rows), one San Diego row and one San Francisco row, shown exactly as published in a table styled like the Statistics records table. Highlighted cells carry a number matching a note below the table: red for something the pipeline had to work around, green for something worth copying. The notes are in `content.js` (`recommendations.rawRows`). Each table fits its card and scrolls sideways, keeping its first column in view, with a fade on the right edge while more columns are hidden; on phones the text is smaller.
 - **Timeline:** one line from 2016, when the FBI set its NIBRS deadline, to today with a badge per event above or below it: a short title and date, colored by who it concerns (each city, the FBI or the dashboard). Hovering over, tapping or clicking a badge opens the full sentence and its numbered sources; Escape or a click elsewhere closes it. Under the line, a stripe per city is dashed while it used its own format and solid once it used NIBRS, with the FBI's January 1, 2021 deadline and the dashboard's comparison window from January 1, 2025. Badges are placed so they alternate sides and never overlap, and the chart keeps its width on phones, scrolling sideways. A table under it lists every event with its date, who it concerns and its sources.
-- **Recommendations:** seven numbered recommendations, each tied to a finding above.
+- **Recommendations:** seven numbered recommendations, each tied to a finding above. An item may carry an `evidence` sentence in `content.js` linking to the dashboard view that shows the problem, such as the Compare tab's Hour of day chart with no San Diego line; leave it out where the dashboard has no such view.
+
+The page has the same section navigation as the About page, from `shared/section-nav.js` and `shared/section-nav.css`: a table of contents on the left that marks the section being read, and at 900px wide or less a "Jump to section" picker that sticks under the page links. Its entries are the sections' own headings, so they follow `content.js`. Every section has an address, such as `recommendations.html#timeline`.
+
+At 640px wide or less the events table under the timeline becomes a vertical timeline: one block per event down a line, with its date, who, full sentence and sources. The chart above it still scrolls sideways. A link in `content.js` may now carry a dashboard link's filters, such as `dashboard.html?crimes=Society&measure=rate#compare`.
 
 ## About page
 
@@ -359,7 +367,13 @@ The page loads only the seven data files it needs, plus the banner's outlines, a
 
 In the methodology diagram, choosing a step fills one details panel below the diagram. Choosing it with the keyboard (Enter or Space) moves focus to the panel, and the panel's "Back to …" button returns focus to the step. Tapping or clicking a step scrolls the panel into view when it is off screen, as it is for early steps on a phone.
 
-The page reads only two data files: `data/metadata.json` for the coverage dates in the statistics, and the banner's `data/county_outlines.geojson`. If `metadata.json` is missing or unusable, the Coverage figure stays and reads "Not available". If the outlines are missing, the banner shows none. Either way the browser console gets a warning and the rest of the page still renders.
+With a step chosen, the diagram shows what depends on it: that step, every step downstream of it and the connectors between them stay at full strength, and the other steps fade. The details panel says the same in words and has a Clear selection button; choosing the step again also clears it. The steps and links are in `about-content.js` and follow the pipeline's code: `export.py` reads the raw exports (for `source_samples.json`) and the lookups (city populations, ZIP names) as well as the database, and the Correlation tab is a step fed by the export.
+
+A limitation may list `views`: links to the dashboard views it bears on, shown under "Where it shows in the dashboard". Each must be a `dashboard.html` address.
+
+On a dataset card, the three city datasets show "Raw rows", the row count of the raw export from `data/source_samples.json` (set `rawRowsOf` to the city code), beside "Records", the comparable offenses. For a source the project did not build, a missing size, update frequency or license reads "Not recorded".
+
+The page reads three data files: `data/metadata.json` for the coverage dates in the statistics, `data/source_samples.json` for the raw row counts, and the banner's `data/county_outlines.geojson`. If `metadata.json` is missing or unusable, the Coverage figure stays and reads "Not available". If the outlines are missing, the banner shows none. Either way the browser console gets a warning and the rest of the page still renders.
 
 ### Editing the content
 

@@ -8,6 +8,7 @@ import { fillPlaceholders, isLinkAddress, reportContentProblems, richText } from
 import { themeColors } from '../shared/display.js';
 import { addFigureDownloads } from '../shared/figure-export.js';
 import { setUpFooter } from '../shared/footer.js';
+import { setUpSectionNav } from '../shared/section-nav.js';
 
 const CITIES = [['LA', 'Los Angeles'], ['SD', 'San Diego'], ['SF', 'San Francisco']];
 const RATING_MARKS = { yes: '✓', partly: '~', no: '✗' };
@@ -86,16 +87,21 @@ function renderEventsTable() {
   document.getElementById('eventsHead').replaceChildren(...['date', 'who', 'event', 'sources'].map((key) => {
     const cell = element('th', null, headings[key]);
     cell.scope = 'col';
+    cell.setAttribute('role', 'columnheader');
     return cell;
   }));
   const rows = (text.timeline.events ?? []).map((event) => {
     const row = element('tr', `who-${event.city}`);
+    row.setAttribute('role', 'row');
     if (theme.cities[event.city]) row.style.setProperty('--who', theme.cities[event.city]);
     const who = element('td', 'event-who');
     who.append(element('span', 'who-dot'), text.timeline.who?.[event.city] ?? event.city);
     const sources = element('td');
     sources.append(...citations(event.sources));
     row.append(element('td', 'event-date', event.date), who, rich('td', event.text), sources);
+    // On a narrow screen the stylesheet stacks each row's cells, which drops the table's built-in
+    // roles in some browsers; stating them keeps the table a table for screen readers.
+    for (const cell of row.children) cell.setAttribute('role', 'cell');
     return row;
   });
   document.getElementById('eventsRows').replaceChildren(...rows);
@@ -106,6 +112,8 @@ function renderRecommendations() {
   const items = (text.recommendations.items ?? []).map((item) => {
     const entry = element('li');
     entry.append(element('strong', 'recommendation-title', item.title), ...richText(item.text));
+    // Where the dashboard shows the problem the recommendation answers. Only some have one.
+    if (item.evidence) entry.append(rich('span', item.evidence, 'recommendation-evidence'));
     return entry;
   });
   document.getElementById('recommendationList').replaceChildren(...items);
@@ -379,6 +387,35 @@ function watchPopups() {
   });
 }
 
+/**
+ * The table of contents and the section picker, one entry per section, named by the section's own
+ * heading from content.js. A section without a heading is left out.
+ */
+function setUpNavigation() {
+  const sections = [...document.querySelectorAll('.page-section')].filter((section) => section.querySelector('h2')?.textContent.trim());
+  const picker = document.getElementById('sectionPicker');
+  document.getElementById('pageTocList').replaceChildren(...sections.map((section) => {
+    const item = element('li');
+    const link = element('a', null, section.querySelector('h2').textContent);
+    link.href = `#${section.id}`;
+    item.append(link);
+    return item;
+  }));
+  picker.replaceChildren(...sections.map((section) => {
+    const option = element('option', null, section.querySelector('h2').textContent);
+    option.value = section.id;
+    return option;
+  }));
+  setUpSectionNav({
+    layout: document.getElementById('pageLayout'),
+    toc: document.getElementById('pageToc'),
+    picker,
+    sections,
+    sectionIds: sections.map((section) => section.id),
+    pickerBoxSelector: '.page-picker',
+  });
+}
+
 async function init() {
   reportContentProblems();
   const outlinesDrawn = setUpBanner({
@@ -389,6 +426,7 @@ async function init() {
   });
   setUpFooter();
   renderText();
+  setUpNavigation();
   renderEventsTable();
   renderRecommendations();
   renderTimeline();

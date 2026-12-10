@@ -16,8 +16,14 @@
   <main class="dashboard-container home-page">
     <header id="siteBanner" data-page="home"></header>
 
+    <section class="home-scope" aria-labelledby="scopeTitle">
+      <h2 id="scopeTitle" class="finding-kicker"></h2>
+      <p id="findingsScope" class="home-scope-text"></p>
+      <dl id="homeScale" class="home-scale"></dl>
+    </section>
+
     <div class="home-findings">
-      <section class="section-card finding-card" aria-labelledby="compareTitle" data-card="compare">
+      <section class="section-card finding-card finding-card-featured" aria-labelledby="compareTitle" data-card="compare">
         <div class="finding-kicker"></div>
         <h2 id="compareTitle"></h2>
         <p id="compareAnswer" class="finding-answer"></p>
@@ -46,12 +52,17 @@
         <h2 id="povertyTitle"></h2>
         <p id="povertyAnswer" class="finding-answer"></p>
         <ul id="povertyCities" class="finding-cities"></ul>
-        <a class="finding-link" href="dashboard.html#map"></a>
+        <a class="finding-link" href="dashboard.html#correlation"></a>
       </section>
     </div>
 
-    <p id="findingsScope" class="subtle"></p>
-    <p id="censusScope" class="subtle"></p>
+    <p id="censusScope" class="subtle home-census"></p>
+
+    <nav id="homeNext" class="home-next" aria-labelledby="homeNextTitle">
+      <h2 id="homeNextTitle" class="finding-kicker"></h2>
+      <ul id="homeNextLinks"></ul>
+    </nav>
+
     <div id="status" class="status" role="status">Loading data…</div>
     <footer id="siteFooter"></footer>
   </main>

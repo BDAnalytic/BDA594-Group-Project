@@ -73,6 +73,7 @@
   --status-size: var(--size-label);
   --badge-size: 12px;                        /* the count of changed settings */
   --reset-size: var(--size-small);           /* reset buttons */
+  --section-nav-link-size: var(--size-label);  /* a long page's table of contents (section-nav.css) */
   --site-nav-size: var(--size-small);        /* the page links that stay at the top while scrolling */
   --meta-size: var(--page-text-size);        /* summary lines, such as the dashboard's selection */
   --table-size: var(--size-small);

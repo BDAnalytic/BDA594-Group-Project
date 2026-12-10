@@ -261,6 +261,8 @@ function checkIcon(where, icon, problems) {
  * A limitation keeps only its valid prose and documented items, and is left out when either runs
  * out. An unsupported icon is dropped and the limitation keeps its text.
  */
+const DASHBOARD_VIEW = /^dashboard\.html(\?[\w=&,+%.-]*)?(#[\w-]+)?$/;
+
 function checkLimitation(limitation, where, problems) {
   if (!hasFields(where, limitation, REQUIRED_FIELDS.limitations, problems)) return null;
   const icon = checkIcon(`${where}.icon`, limitation.icon, problems);
@@ -268,7 +270,13 @@ function checkLimitation(limitation, where, problems) {
   const documented = checkList(`${where}.documented`, limitation.documented, problems, (item, itemWhere) => (
     hasFields(itemWhere, item, REQUIRED_FIELDS.documented, problems) ? item : null
   ), { required: true });
-  if (prose.length && documented.length) return { ...limitation, icon, prose, documented };
+  // Optional links to the dashboard views the limitation bears on; a malformed one is left out.
+  const views = (Array.isArray(limitation.views) ? limitation.views : []).filter((view, index) => {
+    const valid = isObject(view) && typeof view.label === 'string' && view.label.trim() && DASHBOARD_VIEW.test(view.href ?? '');
+    if (!valid) problems.push(problem('missing-field', `${where}.views[${index}]`, 'needs a label and a dashboard.html address'));
+    return valid;
+  });
+  if (prose.length && documented.length) return { ...limitation, icon, prose, documented, views };
   problems.push(problem('missing-field', where, 'has no valid prose or documented items left'));
   return null;
 }
@@ -556,6 +564,16 @@ function renderLimitations(limitations) {
       return entry;
     }));
     block.append(heading, prose, element('h4', 'Documented in this project'), documented);
+    // The dashboard views this limitation bears on, so the reader can see it in the figures.
+    if (limitation.views?.length) {
+      const views = element('ul', null, { class: 'limitation-views' });
+      views.append(...limitation.views.map((view) => {
+        const entry = element('li');
+        entry.append(element('a', view.label, { href: view.href }));
+        return entry;
+      }));
+      block.append(element('h4', 'Where it shows in the dashboard'), views);
+    }
     return block;
   }));
 }
@@ -610,6 +628,20 @@ function stepDepths(steps, links) {
   return depths;
 }
 
+/** The ids of every step that depends on `id`, directly or through other steps, by following the links. */
+export function downstreamOf(id, links) {
+  const found = new Set();
+  const visit = (from) => {
+    for (const link of links) {
+      if (link.from !== from || found.has(link.to)) continue;
+      found.add(link.to);
+      visit(link.to);
+    }
+  };
+  visit(id);
+  return found;
+}
+
 /** A step as a button that opens the details panel; its title and short description always show. */
 function stepButton(step) {
   const button = element('button', null, {
@@ -626,7 +658,7 @@ const STEP_DETAIL_LISTS = [['technologies', 'Technologies'], ['inputs', 'Inputs'
  * The details panel's content for a step: title, full description, its non-empty lists, and a
  * button that returns focus to the step, calling `onBack`.
  */
-function stepDetails(step, onBack) {
+function stepDetails(step, onBack, { downstream = [], onClear = null } = {}) {
   const lists = element('dl', null, { class: 'method-detail-lists' });
   for (const [field, label] of STEP_DETAIL_LISTS) {
     if (!step[field].length) continue;
@@ -636,9 +668,20 @@ function stepDetails(step, onBack) {
     definition.append(items);
     lists.append(element('dt', label), definition);
   }
+  // The same thing the diagram shows by dimming, in words.
+  const feeds = element('p', downstream.length
+    ? `Highlighted in the diagram, everything that depends on this step: ${downstream.join(', ')}.`
+    : 'Nothing else in the diagram depends on this step.', { class: 'method-downstream' });
   const back = element('button', `Back to ${step.title}`, { type: 'button', class: 'secondary method-back' });
   back.addEventListener('click', onBack);
-  return [element('h3', step.title), element('p', step.description), lists, back];
+  const buttons = element('div', null, { class: 'method-detail-buttons' });
+  buttons.append(back);
+  if (onClear) {
+    const clear = element('button', 'Clear selection', { type: 'button', class: 'secondary method-clear' });
+    clear.addEventListener('click', onClear);
+    buttons.append(clear);
+  }
+  return [element('h3', step.title), element('p', step.description), feeds, lists, buttons];
 }
 
 /**
@@ -1105,9 +1148,16 @@ function renderMethodology(methodology) {
   panel.replaceChildren();
 
   let openId = null;
+  // With a step open, the diagram shows what depends on it: the step, every step downstream of it
+  // and the connectors between them stay at full strength, and the rest step back.
   const highlight = () => {
+    const flow = openId === null ? null : new Set([openId, ...downstreamOf(openId, links)]);
+    for (const [stepId, button] of buttons) {
+      if (!flow) button.removeAttribute('data-flow');
+      else button.setAttribute('data-flow', stepId === openId ? 'selected' : flow.has(stepId) ? 'downstream' : 'other');
+    }
     for (const path of connectors.querySelectorAll('path')) {
-      const active = openId !== null && (path.dataset.from === openId || path.dataset.to === openId);
+      const active = flow !== null && flow.has(path.dataset.from) && flow.has(path.dataset.to);
       path.classList.toggle('is-active', active);
       path.setAttribute('marker-end', active ? 'url(#method-arrow-active)' : 'url(#method-arrow)');
     }
@@ -1120,7 +1170,14 @@ function renderMethodology(methodology) {
     }
     highlight();
     const backToStep = () => buttons.get(id).focus();
-    panel.replaceChildren(...(openId ? stepDetails(steps.find((step) => step.id === openId), backToStep) : []));
+    const clear = () => {
+      toggleStep(id, false);
+      buttons.get(id).focus();
+    };
+    const titleOf = (stepId) => steps.find((step) => step.id === stepId).title;
+    panel.replaceChildren(...(openId
+      ? stepDetails(steps.find((step) => step.id === openId), backToStep, { downstream: steps.filter((step) => downstreamOf(openId, links).has(step.id)).map((step) => titleOf(step.id)), onClear: clear })
+      : []));
     // The panel keeps one height and scrolls, so a newly opened step starts at its heading.
     panel.scrollTop = 0;
     if (openId) revealDetails(panel, viaKeyboard);
@@ -1152,16 +1209,26 @@ function renderMethodology(methodology) {
 const DATASET_GROUPS = [['original', 'Original sources'], ['reference', 'Reference sources'], ['project', 'Project-built datasets']];
 const DATASET_FIELDS = [
   ['description', 'Description'], ['provider', 'Provider'], ['sourceStatus', 'Source status'], ['url', 'Source'],
-  ['geographicCoverage', 'Geographic coverage'], ['timeCoverage', 'Time coverage'], ['records', 'Records'],
+  ['geographicCoverage', 'Geographic coverage'], ['timeCoverage', 'Time coverage'], ['rawRows', 'Raw rows'], ['records', 'Records'],
   ['size', 'Size'], ['format', 'Format'], ['updateFrequency', 'Update frequency'], ['variables', 'Variables'],
   ['usage', 'How the project uses it'], ['processing', 'Processing'], ['limitations', 'Known limitations'],
   ['license', 'License or attribution'],
 ];
 
+const NOT_RECORDED_FIELDS = ['size', 'updateFrequency', 'license'];
+
 /** A dataset field as a definition value: a link, a formatted count, a list or plain text; null when empty. */
-function datasetValue(dataset, field) {
+function datasetValue(dataset, field, rawRows = null) {
+  if (field === 'rawRows') {
+    const rows = rawRows?.[dataset.rawRowsOf]?.rows;
+    return Number.isFinite(rows) ? element('span', `${formatCount(rows)} rows in the raw export as downloaded, before cleaning, from frontend/data/source_samples.json`) : null;
+  }
   const value = dataset[field];
-  if (value == null || value === '' || (Array.isArray(value) && !value.length)) return null;
+  if (value == null || value === '' || (Array.isArray(value) && !value.length)) {
+    // A source the project did not build says so when one of these was never written down, so a
+    // blank is not read as "none".
+    return NOT_RECORDED_FIELDS.includes(field) && dataset.group !== 'project' ? element('span', 'Not recorded') : null;
+  }
   if (field === 'url') return element('a', value, { href: value, rel: 'noopener' });
   if (field === 'records') return element('span', [formatCount(value), dataset.recordsLabel].filter(Boolean).join(' '));
   if (Array.isArray(value)) {
@@ -1173,7 +1240,7 @@ function datasetValue(dataset, field) {
 }
 
 /** A dataset as a closed, native disclosure: the summary line, then every field that has a value. */
-function datasetCard(dataset) {
+function datasetCard(dataset, rawRows = null) {
   const card = element('details', null, { class: 'dataset-card', id: `dataset-${dataset.id}` });
   const summary = element('summary');
   summary.append(element('span', dataset.name, { class: 'dataset-name' }), element('span', dataset.provider, { class: 'dataset-provider' }));
@@ -1185,7 +1252,7 @@ function datasetCard(dataset) {
 
   const fields = element('dl', null, { class: 'dataset-fields' });
   for (const [field, label] of DATASET_FIELDS) {
-    const value = datasetValue(dataset, field);
+    const value = datasetValue(dataset, field, rawRows);
     if (!value) continue;
     const definition = element('dd');
     definition.append(value);
@@ -1198,7 +1265,7 @@ function datasetCard(dataset) {
 }
 
 /** Dataset cards in their groups, in a fixed group order; any other group goes last. */
-function renderDatasets(datasets) {
+function renderDatasets(datasets, rawRows = null) {
   const container = byId('datasetGroups');
   if (!container) return;
   const known = DATASET_GROUPS.map(([key]) => key);
@@ -1207,7 +1274,7 @@ function renderDatasets(datasets) {
   ]);
   container.replaceChildren(...groups.filter(([, members]) => members.length).map(([label, members]) => {
     const group = element('div', null, { class: 'dataset-group' });
-    group.append(element('h3', label), ...members.map(datasetCard));
+    group.append(element('h3', label), ...members.map((dataset) => datasetCard(dataset, rawRows)));
     return group;
   }));
 }
@@ -1297,6 +1364,14 @@ async function init() {
   document.fonts?.ready?.then(() => redrawConnectors());
   const assets = [
     fetchData('metadata.json', isMetadata).then((metadata) => renderStatistics(valid.stats, valid.datasets.length, metadata)),
+    // The raw row counts on the three city datasets; a card is redrawn open if it was open.
+    fetchData('source_samples.json', (samples) => isObject(samples?.quality)).then((samples) => {
+      if (!samples) return;
+      const { quality } = samples;
+      const open = new Set([...document.querySelectorAll('.dataset-card[open]')].map((card) => card.id));
+      renderDatasets(valid.datasets, quality);
+      for (const id of open) document.getElementById(id)?.setAttribute('open', '');
+    }),
     outlinesDrawn,
   ];
   for (const result of await Promise.allSettled(assets)) {
