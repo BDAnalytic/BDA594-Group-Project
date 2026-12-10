@@ -35,41 +35,63 @@
   }
 }
 
-/* What every finding covers, said before the findings: the scope sentence and three figures. */
+/* What every finding covers, said before the findings: a band the width of the cards below, with
+   the scope sentence on the left and the three figures on the right. */
 .home-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title scale" "text scale";
+  align-items: center;
+  gap: 4px 48px;
   margin: 0 0 22px;
-  padding: 0 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-stripe);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
-.home-scope h2,
+.home-scope h2 {
+  grid-area: title;
+  align-self: end;
+  margin: 0;
+}
+
 .home-next h2 {
   margin: 0 0 6px;
 }
 
 .home-scope-text {
-  max-width: 75ch;
-  margin: 0 0 14px;
+  grid-area: text;
+  align-self: start;
+  margin: 0;
   color: var(--text-secondary);
   font-size: var(--home-answer-size);
   line-height: var(--leading-note);
 }
 
 .home-scale {
+  grid-area: scale;
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px 40px;
   margin: 0;
 }
 
 .home-scale div {
   display: flex;
   flex-direction: column-reverse;
+  padding: 2px 28px;
+  border-left: 1px solid var(--border);
+}
+
+.home-scale div:last-child {
+  padding-right: 6px;
 }
 
 .home-scale dd {
   margin: 0;
   font-family: var(--font-data);
-  font-size: var(--home-city-value-size);
+  font-size: var(--card-title-size);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -78,6 +100,32 @@
 .home-scale dt {
   color: var(--text-muted);
   font-size: var(--home-city-detail-size);
+  white-space: nowrap;
+}
+
+/* Narrower: the figures go under the sentence, spread across the band. */
+@media (max-width: 1000px) {
+  .home-scope {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "text" "scale";
+    gap: 6px;
+  }
+
+  .home-scale {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .home-scale div {
+    flex: 1 1 0;
+    padding: 0 12px;
+  }
+
+  .home-scale div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .home-census {
