@@ -18,18 +18,20 @@ function freshBanner({ reduce = false, hover = true } = {}) {
   const frames = [];
   globalThis.requestAnimationFrame = (callback) => frames.push(callback);
   globalThis.cancelAnimationFrame = () => frames.splice(0);
-  globalThis.DOMPoint = class { constructor(x, y) { Object.assign(this, { x, y }); } matrixTransform() { return this; } };
   const banner = document.createElement('header');
   banner.getBoundingClientRect = () => BOX;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.id = 'countyOutlines';
-  svg.getScreenCTM = () => ({ inverse: () => ({}) });
-  svg.getBoundingClientRect = () => BOX;
+  const ranges = new Map();
   for (const [from, to] of [[100, 300], [300, 500]]) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.isPointInFill = (point) => point.x >= from && point.x < to;
+    ranges.set(path, [from, to]);
     svg.append(path);
   }
+  // The browser's hit test, top first: the banner's text over the counties, then the banner.
+  const text = document.createElement('p');
+  document.elementsFromPoint = (x) => [text, ...[...ranges].filter(([, [from, to]]) => x >= from && x < to)
+    .map(([path]) => path), banner, document.body];
   const emblems = document.createElement('div');
   emblems.className = 'banner-emblems';
   for (const left of [550, 650]) {
@@ -82,18 +84,32 @@ describe('the banner\'s parallax and county highlight', () => {
 
   it('finds a layer\'s box as laid out, inside the banner', () => {
     const { banner } = freshBanner();
-    const svg = banner.querySelector('svg');
     const img = banner.querySelector('img');
     assert.deepEqual(layoutBox(img, banner, BOX), { left: 650, top: 100, width: 100, height: 100 });
-    assert.deepEqual(layoutBox(svg, banner, BOX), BOX, 'the map, from its box on screen');
+  });
+
+  it('keeps checking the county under a still pointer while the layers settle, then stops', (t) => {
+    let now = 1000;
+    t.mock.method(performance, 'now', () => now);
+    const { frames, move, runFrame } = freshBanner();
+    move(200, 100);
+    runFrame();
+    assert.equal(frames.length, 1, 'still moving: another check next frame');
+    now += 449;
+    runFrame();
+    assert.equal(frames.length, 1);
+    now += 1;
+    runFrame();
+    assert.equal(frames.length, 0, 'one transition time after the last move: settled');
   });
 
   it('finds the county under a point, or none', () => {
     const { banner } = freshBanner();
     const svg = banner.querySelector('svg');
-    assert.equal(countyAt(svg, 350, 100), svg.children[1]);
+    assert.equal(countyAt(svg, 350, 100), svg.children[1], 'under the banner\'s text too');
     assert.equal(countyAt(svg, 50, 100), null);
-    assert.equal(countyAt({ getScreenCTM: () => null, querySelectorAll: () => [] }, 350, 100), null, 'no map drawn yet');
+    const elsewhere = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    assert.equal(countyAt(elsewhere, 350, 100), null, 'only this map\'s counties');
   });
 
   it('moves the map across the whole banner and each emblem by the pointer near it, in one frame', () => {

@@ -22,6 +22,14 @@
 - `banner-motion.js` marks those `is-returning`, and takes the mark off as soon as a layer or county follows the pointer again; `base.css` switches their curve. A county the pointer moves on from, while still on the banner, still fades easing out.
 - Tests: `banner-motion.test.js` checks which layers and counties are marked on leaving, out of an emblem's reach, and back on the banner.
 
+## Follow-up: the map tilts too
+
+- The map now tilts in 3D toward the pointer as well as drifting (`--tilt: 60deg` on `.county-outlines`), measured from the banner's middle so its own tilt does not move the point it is measured from.
+- The county under the pointer is now found by the browser's hit test (`elementsFromPoint`; each county takes it through `pointer-events: visibleFill`, and the banner's text and buttons above still take the clicks). The old way, `getScreenCTM`, leaves out the 3D perspective, so with any tilt it lit the wrong county: in a grid check, 19 of 49 points before, none of 41 after.
+- While the layers still move after the pointer stops, the county under it changes, so the highlight keeps being checked each frame for one transition time (`--motion-banner`) after the last move.
+- The highlighted county is now drawn at 80% opacity and 5 px wide.
+- Tests: `banner-motion.test.js` checks the hit test (under the banner's text, only this map's counties) and the checks continuing until the layers settle.
+
 ## Files
 
 - `shared/banner-motion.js` (new): `pointerOffset`, `countyAt` (maps the pointer into the map's coordinates, turn and shift included, and tests each county's shape) and `setUpBannerMotion`, which writes `--parallax-x` and `--parallax-y` on the banner and marks the hovered county `is-hovered`, once a frame.

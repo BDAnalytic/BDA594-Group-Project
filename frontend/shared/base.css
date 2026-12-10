@@ -366,10 +366,11 @@ button.reset-button:focus-visible,
 /* California's counties sit behind the banner's text, turned so the coast runs along the bottom edge.
    The map is fitted, bottom-aligned, to a box this much taller than the banner, so the height is the
    zoom: at 100% the whole state shows, and taller boxes zoom in and crop inland counties at the top. */
-/* The map lies furthest back: it drifts against the pointer, flat. */
+/* The map lies furthest back: it drifts against the pointer and tilts in 3D to face it. */
 .county-outlines {
   --shift-x: -16px;
   --shift-y: -10px;
+  --tilt: 60deg;
   position: absolute;
   left: 0;
   bottom: 0;
@@ -382,8 +383,12 @@ button.reset-button:focus-visible,
 }
 
 /* Each county is faint; the one under the pointer (banner-motion.js) is bolder, brighter and thicker,
-   easing out with the parallax, and fades back easing in when the pointer leaves the banner. */
+   easing out with the parallax, and fades back easing in when the pointer leaves the banner. Each
+   county's shape takes the browser's hit test, though it has no fill: banner-motion.js finds the one
+   under the pointer that way, tilt included. The map sits under the banner's text and buttons, so
+   they still take the clicks. */
 .county-outlines path {
+  pointer-events: visibleFill;
   vector-effect: non-scaling-stroke;
   stroke-opacity: .24;
   transition: stroke-opacity var(--motion-banner) var(--ease-out), stroke-width var(--motion-banner) var(--ease-out),
@@ -392,8 +397,8 @@ button.reset-button:focus-visible,
 
 .county-outlines path.is-hovered {
   stroke: var(--county-hover);
-  stroke-opacity: .9;
-  stroke-width: 2.5;
+  stroke-opacity: .8;
+  stroke-width: 5;
 }
 
 .site-banner .header-actions {

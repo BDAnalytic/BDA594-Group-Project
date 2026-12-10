@@ -47,10 +47,8 @@ export function emblemOffset(box, clientX, clientY, reach = EMBLEM_REACH) {
 /**
  * An element's box on screen as laid out, before its own shift or turn, from its place inside the
  * banner: offsetLeft and offsetTop ignore transforms, so the motion does not feed back into itself.
- * An SVG element has no offsets, so the map's comes from its box on screen; it only shifts, a few pixels.
  */
 export function layoutBox(element, banner, bannerBox) {
-  if (element.offsetWidth === undefined) return element.getBoundingClientRect();
   let left = bannerBox.left + banner.clientLeft;
   let top = bannerBox.top + banner.clientTop;
   for (let node = element; node && node !== banner; node = node.offsetParent) {
@@ -61,19 +59,19 @@ export function layoutBox(element, banner, bannerBox) {
 }
 
 /**
- * The county outline under a point on screen, or null. The point is mapped into the map's own
- * coordinates, its turn and the parallax shift included, and tested against each county's shape.
+ * The county outline under a point on screen, or null. It asks the browser for everything at the point,
+ * text and buttons above the map included, so the map's 3D tilt and shift count exactly as drawn
+ * (getScreenCTM leaves out the perspective). base.css lets each county's shape take the test.
  */
 export function countyAt(svg, clientX, clientY) {
-  const matrix = svg.getScreenCTM?.();
-  if (!matrix || typeof DOMPoint !== 'function') return null;
-  const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
-  return [...svg.querySelectorAll('path')].find((path) => path.isPointInFill?.(point)) ?? null;
+  const found = svg.ownerDocument.elementsFromPoint?.(clientX, clientY) ?? [];
+  return found.find((element) => element.parentNode === svg && element.localName === 'path') ?? null;
 }
 
 /**
  * Sets the banner's motion up. It writes the pointer's offset to --parallax-x and --parallax-y on the
- * county map (from the map's middle, across the banner) and on each emblem (emblemOffset), which
+ * county map (from the banner's middle, which the map's own tilt does not move) and on each emblem
+ * (emblemOffset), which
  * base.css turns into each one's movement, and marks the county under the pointer `is-hovered`.
  * Leaving the banner puts everything back, easing in.
  */
@@ -81,9 +79,13 @@ export function setUpBannerMotion(banner) {
   const hovering = window.matchMedia?.('(hover: hover) and (pointer: fine)');
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const outlines = banner.querySelector('#countyOutlines');
+  // While the layers are still moving, the county under a still pointer can change, so the highlight
+  // keeps being checked each frame for one transition time after the pointer last moved.
+  const settleMs = parseFloat(window.getComputedStyle?.(banner)?.getPropertyValue?.('--motion-banner')) || 450;
   let pointer = null;
   let frame = null;
   let hovered = null;
+  let movedAt = 0;
 
   // A county the pointer moves on from fades as the next one brightens; one left behind as the pointer
   // leaves the banner fades back easing in, like the layers.
@@ -114,8 +116,7 @@ export function setUpBannerMotion(banner) {
     if (!reduceMotion?.matches) {
       const box = banner.getBoundingClientRect();
       if (outlines) {
-        const map = layoutBox(outlines, banner, box);
-        const offset = pointerOffset(box, pointer.x, pointer.y, { x: map.left + map.width / 2, y: map.top + map.height / 2 });
+        const offset = pointerOffset(box, pointer.x, pointer.y);
         shift(outlines, offset.x, offset.y);
       }
       for (const emblem of emblems()) {
@@ -124,11 +125,13 @@ export function setUpBannerMotion(banner) {
       }
     }
     highlight(countyAt(outlines, pointer.x, pointer.y));
+    if (!reduceMotion?.matches && performance.now() - movedAt < settleMs) frame = requestAnimationFrame(update);
   }
 
   banner.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch' || hovering?.matches === false) return;
     pointer = { x: event.clientX, y: event.clientY };
+    movedAt = performance.now();
     frame ??= requestAnimationFrame(update);
   });
   banner.addEventListener('pointerleave', () => {
