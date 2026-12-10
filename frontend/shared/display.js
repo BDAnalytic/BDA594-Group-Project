@@ -24,6 +24,7 @@ export const THEMES = {
     text: '#374151',
     grid: '#e5e7eb',
     outline: '#4b5563',
+    reference: '#9ca3af',
     tiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
   },
   dark: {
@@ -37,6 +38,7 @@ export const THEMES = {
     text: '#e5e7eb',
     grid: '#374151',
     outline: '#d1d5db',
+    reference: '#4b5563',
     tiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
   },
 };
@@ -70,6 +72,7 @@ export const COLOR_TOKENS = {
     '--chart-text': 'text',
     '--chart-grid': 'grid',
     '--chart-outline': 'outline',
+    '--chart-reference': 'reference',
   },
   fixed: {
     '--sequential-1': SEQUENTIAL_RAMP[0],

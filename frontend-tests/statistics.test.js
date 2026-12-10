@@ -290,3 +290,76 @@ describe('hover cards', () => {
     assert.deepEqual([card.subtitle, card.value, card.sections[0].rows[0].value], ['Gini 0.61', '12.5%', '60.0%']);
   });
 });
+
+describe('the distribution charts\' size and style', () => {
+  const CHART_DATA = {
+    cities: {
+      LA: { city: 'LA', name: 'Los Angeles', first_date: '2025-01-01', last_date: '2025-01-04' },
+      SD: { city: 'SD', name: 'San Diego', first_date: '2025-01-01', last_date: '2025-01-04' },
+    },
+    categories: [{ category: 'Homicide', group: 'Violent' }],
+    groupOf: { Homicide: 'Violent' },
+    dailyCounts: [1, 2, 3, 4].map((day) => ({ city: 'LA', date: `2025-01-0${day}`, category: 'Homicide', count: day })),
+    populations: { LA: { 2025: 100000 }, SD: { 2025: 100000 } },
+    metadata: { cities: [] },
+  };
+
+  /** Draws the charts with the Lorenz chart `width` px wide; `stacked` puts the box plot above it. */
+  async function draw({ width = 578, stacked = false, style = '' } = {}) {
+    const { document } = loadPage();
+    const drawn = {};
+    globalThis.Plotly = { react(element, traces, layout) { drawn[element.id] = { traces, layout }; } };
+    const { filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
+    Object.assign(filters, { cities: ['LA', 'SD'], categories: ['Homicide'], start: '2025-01-01', end: '2025-01-04', measure: 'count' });
+    const lorenz = document.getElementById('statsLorenzChart');
+    Object.defineProperty(lorenz, 'clientWidth', { get: () => width });
+    Object.defineProperty(lorenz, 'offsetTop', { get: () => (stacked ? 700 : 0) });
+    lorenz.setAttribute('style', style);
+    const page = await importFrontend('dashboard/statistics.js');
+    const display = await importFrontend('shared/display.js');
+    page.setUpStatistics(CHART_DATA);
+    page.renderStatistics(CHART_DATA);
+    return { page, display, box: drawn.statsBoxChart, curve: drawn.statsLorenzChart };
+  }
+
+  it('makes the Lorenz plot as tall as it is wide, within the height tokens', async () => {
+    const { page } = await draw();
+    const bounds = { minHeight: 360, maxHeight: 680 };
+    // 578 px wide: a 490 px plot inside the side margins, plus two lines of key above and the axis title below.
+    assert.equal(page.squareChartHeight(578, bounds), 490 + 86 + 68);
+    assert.equal(page.squareChartHeight(2000, bounds), 680);
+    assert.equal(page.squareChartHeight(200, bounds), 360);
+    assert.equal(page.squareChartHeight(0, bounds), 360);
+    // One key line per entry where only one fits across.
+    assert.equal(page.chartMargin(300).t, 64 + 2 * 22);
+  });
+
+  it('draws both charts at that height with one margin, so their plots line up, and keeps the Lorenz plot square', async () => {
+    const { box, curve } = await draw();
+    assert.equal(box.layout.height, 644);
+    assert.equal(curve.layout.height, 644);
+    assert.deepEqual(box.layout.margin, curve.layout.margin);
+    assert.deepEqual([curve.layout.yaxis.scaleanchor, curve.layout.yaxis.scaleratio], ['x', 1]);
+  });
+
+  it('drops the shared room from the box plot when the charts are stacked, keeping its plot the same size', async () => {
+    const { box, curve } = await draw({ stacked: true });
+    assert.equal(box.layout.margin.t, 24);
+    assert.equal(box.layout.margin.b, 45);
+    const plot = (layout) => layout.height - layout.margin.t - layout.margin.b;
+    assert.equal(plot(box.layout), plot(curve.layout));
+  });
+
+  it('styles the marks from the tokens, and the line of equal days in the theme\'s reference color', async () => {
+    const { box, curve, display } = await draw();
+    assert.deepEqual([box.traces[0].marker.size, box.traces[0].marker.opacity, box.traces[0].line.width], [5, 0.8, 1.5]);
+    assert.equal(curve.traces[0].line.width, 2);
+    const equal = curve.traces.at(-1);
+    assert.deepEqual([equal.line.color, equal.line.width], [display.themeColors().reference, 1.5]);
+
+    const restyled = await draw({ style: '--dashboard-stats-box-point-size: 9px; --dashboard-stats-lorenz-line-width: 3px; --dashboard-stats-chart-max-height: 500px' });
+    assert.equal(restyled.box.traces[0].marker.size, 9);
+    assert.equal(restyled.curve.traces[0].line.width, 3);
+    assert.equal(restyled.curve.layout.height, 500);
+  });
+});

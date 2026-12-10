@@ -199,11 +199,12 @@
   --diverging-low: oklch(70.4% 0.064 189.3);
   --diverging-high: oklch(72.5% 0.092 58.5);
   --diverging-ink: oklch(15% 0 0);
-  /* Chart text, gridlines, outlines and the hover box */
+  /* Chart text, gridlines, outlines, the hover box, and reference lines such as the Lorenz curve's line of equal days */
   --chart-surface: var(--surface);
   --chart-text: var(--text-secondary);
   --chart-grid: var(--border);
   --chart-outline: var(--text-soft);
+  --chart-reference: oklch(71.4% 0.019 261.3);
 
   /* Spacing between and inside blocks */
   --space-xs: 8px;
@@ -327,6 +328,7 @@
   --diverging-high: oklch(55.53% 0.1455 49);
   --diverging-ink: oklch(100% 0 0);
   --chart-text: var(--text);
+  --chart-reference: oklch(44.6% 0.026 256.8);
 
   --shadow-banner: 0 2px 8px oklch(0% 0 0 / .28);
 }
@@ -374,6 +376,15 @@
   --dashboard-threshold-input-size: var(--size-small);
   --dashboard-records-city-code-size: var(--size-caption);
   --dashboard-records-group-size: var(--size-caption);
+  /* The Daily offense distribution and Cumulative concentration charts, side by side at one height.
+     statistics.js sets that height so the Lorenz plot is square, within these bounds. */
+  --dashboard-stats-chart-min-height: 360px;
+  --dashboard-stats-chart-max-height: 680px;
+  --dashboard-stats-box-point-size: 5px;        /* each outlier day */
+  --dashboard-stats-box-point-opacity: 0.8;
+  --dashboard-stats-box-line-width: 1.5px;      /* each box's outline and whiskers */
+  --dashboard-stats-lorenz-line-width: 2px;     /* each city's curve */
+  --dashboard-stats-equal-line-width: 1.5px;    /* the dashed line of equal days, in --chart-reference */
 }
 
 /* Lessons & Recommendations (recommendations.html) */

@@ -4,7 +4,7 @@
 import { settingsSummary } from '../shared/controls.js';
 import { PER_RESIDENTS, datesBetween, populationFor } from '../shared/data.js';
 import { drawParts } from '../shared/feedback.js';
-import { baseLayout, currentTheme, drawChart, formatDate, formatNumber, legendAbove, themeColors } from '../shared/display.js';
+import { baseLayout, drawChart, formatDate, formatNumber, legendAbove, themeColors } from '../shared/display.js';
 import { categoryMatches, filters } from './filters.js';
 
 const PAGE_SIZE = 25;
@@ -335,12 +335,73 @@ export function lorenzCard(city, x, y, gini) {
   };
 }
 
+// The settings in tokens.css that size and style the two charts, with the values used where the
+// stylesheet isn't loaded. Each is a number: px for sizes, a fraction for the opacity.
+const CHART_TOKENS = {
+  minHeight: ['--dashboard-stats-chart-min-height', 360],
+  maxHeight: ['--dashboard-stats-chart-max-height', 680],
+  pointSize: ['--dashboard-stats-box-point-size', 5],
+  pointOpacity: ['--dashboard-stats-box-point-opacity', 0.8],
+  boxLine: ['--dashboard-stats-box-line-width', 1.5],
+  lorenzLine: ['--dashboard-stats-lorenz-line-width', 2],
+  equalLine: ['--dashboard-stats-equal-line-width', 1.5],
+};
+// The charts' margins, in px, shared so the two plots line up. The bottom holds the Lorenz x axis
+// title; the top holds one line of the Lorenz key, and gains LEGEND_LINE_PX for each line more. The
+// Lorenz tick labels reach AXIS_ROOM_RIGHT past the right margin, as drawn.
+const CHART_MARGIN = { t: 64, r: 20, b: 68, l: 64 };
+const AXIS_ROOM_RIGHT = 4;
+// The box plot's top and bottom margins when the charts are stacked, with no key or x axis title to match.
+const BOX_MARGIN_STACKED = { t: 24, b: 45 };
+// The room one entry of the Lorenz key takes, such as "San Francisco (Gini 0.27)", and a line of them.
+const LEGEND_ENTRY_PX = 230;
+const LEGEND_LINE_PX = 22;
+
+/** The margins for charts `width` px wide (0 before layout): the top makes room for every line of the key. */
+export function chartMargin(width) {
+  const entries = filters.cities.length + 1;
+  const lines = width ? Math.ceil(entries / Math.max(1, Math.floor(width / LEGEND_ENTRY_PX))) : 1;
+  return { ...CHART_MARGIN, t: CHART_MARGIN.t + LEGEND_LINE_PX * (lines - 1) };
+}
+
+/** The chart settings from tokens.css, read off `element`, as numbers. */
+function chartTokens(element) {
+  const style = window.getComputedStyle?.(element);
+  return Object.fromEntries(Object.entries(CHART_TOKENS).map(([key, [name, fallback]]) => {
+    const value = parseFloat(style?.getPropertyValue?.(name));
+    return [key, Number.isFinite(value) ? value : fallback];
+  }));
+}
+
+/**
+ * The height, in px, that makes a plot `width` px wide square: as tall inside the margins as it is
+ * wide, within the tokens' bounds. The bottom of the bounds where the chart has no width yet.
+ */
+export function squareChartHeight(width, { minHeight, maxHeight }) {
+  if (!width) return minHeight;
+  const margin = chartMargin(width);
+  const plot = width - margin.l - margin.r - AXIS_ROOM_RIGHT;
+  const height = plot + margin.t + margin.b;
+  return Math.round(Math.min(maxHeight, Math.max(minHeight, height)));
+}
+
+// What the charts were last drawn from and at, so a change in their width can draw them again.
+let lastCharts = null;
+
+/** Draws the charts again when the Lorenz chart's width calls for another height, as after a resize. */
+function refitCharts() {
+  const { statsLorenzChart } = getElements();
+  if (!lastCharts || !statsLorenzChart?.clientWidth) return;
+  if (squareChartHeight(statsLorenzChart.clientWidth, chartTokens(statsLorenzChart)) === lastCharts.height) return;
+  renderCharts(lastCharts.data, lastCharts.dailyTotalsByCity);
+}
+
 function renderCharts(data, dailyTotalsByCity) {
   const { statsBoxChart, statsLorenzChart } = getElements();
   if (!statsBoxChart || !statsLorenzChart) return;
 
   const theme = themeColors();
-  const isDark = currentTheme() === 'dark';
+  const tokens = chartTokens(statsLorenzChart);
   const unitLabel = filters.measure === 'rate' ? 'Offenses per 100,000 residents' : 'Daily offenses';
 
   // Each city's days, dates alongside, for the hover cards.
@@ -366,22 +427,29 @@ function renderCharts(data, dailyTotalsByCity) {
       type: 'box',
       y: values,
       name: cityName,
-      marker: { color, size: 5, opacity: 0.8 },
+      marker: { color, size: tokens.pointSize, opacity: tokens.pointOpacity },
       boxpoints: 'outliers',
       jitter: 0,
       pointpos: 0,
-      line: { width: 1.5 },
+      line: { width: tokens.boxLine },
     };
   });
 
   // The box plot and the Lorenz curve sit side by side, so they share a height and a top margin, and
-  // their plots line up under the Lorenz legend.
-  const chartHeight = 360;
-  const margin = { t: 64, r: 20, b: 45, l: 50 };
+  // their plots line up under the Lorenz legend. The height makes the Lorenz plot square, so its line
+  // of equal days runs at 45 degrees and the gap to each curve reads true.
+  const chartHeight = squareChartHeight(statsLorenzChart.clientWidth, tokens);
+  const margin = chartMargin(statsLorenzChart.clientWidth);
+  // Stacked, as on a narrow screen, the box plot has nothing to line up with: it drops the room kept
+  // for the Lorenz key and x axis title, and keeps its plot the same size.
+  const sideBySide = statsBoxChart.offsetTop === statsLorenzChart.offsetTop;
+  const boxMargin = sideBySide ? margin : { ...margin, t: BOX_MARGIN_STACKED.t, b: BOX_MARGIN_STACKED.b };
+  const boxHeight = chartHeight - (margin.t - boxMargin.t) - (margin.b - boxMargin.b);
+  lastCharts = { data, dailyTotalsByCity, height: chartHeight };
   const boxLayout = {
     ...baseLayout(),
-    height: chartHeight,
-    margin,
+    height: boxHeight,
+    margin: boxMargin,
     yaxis: {
       title: { text: unitLabel },
       gridcolor: theme.grid,
@@ -410,7 +478,7 @@ function renderCharts(data, dailyTotalsByCity) {
       x,
       y,
       name: `${cityName} (Gini ${gini.toFixed(2)})`,
-      line: { color, width: 2 },
+      line: { color, width: tokens.lorenzLine },
     };
   });
 
@@ -421,7 +489,7 @@ function renderCharts(data, dailyTotalsByCity) {
     x: [0, 100],
     y: [0, 100],
     name: 'Equal line (Gini 0)',
-    line: { color: isDark ? '#4b5563' : '#9ca3af', width: 1.5, dash: 'dash' },
+    line: { color: theme.reference, width: tokens.equalLine, dash: 'dash' },
     hoverinfo: 'skip',
   });
 
@@ -433,11 +501,17 @@ function renderCharts(data, dailyTotalsByCity) {
       title: { text: '% of days (ranked lowest to highest crime)' },
       range: [0, 100],
       gridcolor: theme.grid,
+      constrain: 'domain',
     },
     yaxis: {
       title: { text: '% of cumulative offenses' },
       range: [0, 100],
       gridcolor: theme.grid,
+      // One unit up is one unit across, so the plot stays square where the height reaches its bound
+      // or the chart is resized: the plot narrows and stays centered instead.
+      scaleanchor: 'x',
+      scaleratio: 1,
+      constrain: 'domain',
     },
     // Above the plot, LABEL_GAP off it, like every legend.
     legend: legendAbove(chartHeight - margin.t - margin.b),
@@ -627,6 +701,16 @@ function exportFilteredCsv() {
 export function setUpStatistics(data) {
   cachedData = data;
   const els = getElements();
+
+  // The charts' height follows their width, so a resize that changes the width draws them again, once
+  // a frame at most. A hidden tab has no width and is left alone until it shows.
+  if (els.statsLorenzChart && typeof ResizeObserver === 'function') {
+    let frame = 0;
+    new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(refitCharts);
+    }).observe(els.statsLorenzChart);
+  }
 
   els.statsThresholdInput?.addEventListener('input', () => {
     updateThresholdQuery();
