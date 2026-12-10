@@ -214,7 +214,7 @@ describe('the count of changed filters and the resets', () => {
 
 describe('the LA warning', () => {
   it('shows in full in the bar and in short for the docked line, and goes when LA or the groups do', () => {
-    assert.match(byId('filterNote').textContent, /^LA only includes offenses with a victim, so its Society and Other numbers/);
+    assert.match(byId('filterNote').textContent, /^LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so its Society and Other numbers/);
     assert.equal(byId('filterNoteShort').textContent, 'LA\'s Society and Other numbers undercount.');
     assert.equal(byId('filterNoteShort').hidden, false);
     clickPill(document, 'groupPills', 'Violent');

@@ -7,7 +7,7 @@ import pandas as pd
 
 from crime_pipeline import enrich, lookups
 from crime_pipeline.common import (
-    BOOL_COLUMNS, COLUMNS, LA_VICTIM_COLUMNS, LA_VICTIMS_FILE, OUTPUT_FILES, READ_AS_TEXT, VALID_NIBRS,
+    BOOL_COLUMNS, COLUMNS, OUTPUT_FILES, READ_AS_TEXT, VALID_NIBRS,
 )
 
 # Rough bounding boxes (lat_min, lat_max, lon_min, lon_max) around each city.
@@ -113,16 +113,16 @@ def run(paths):
     check = Checker()
     read = lambda name: pd.read_csv(paths.standardized(name), **READ_AS_TEXT)
 
-    la, la_victims = read(OUTPUT_FILES["LA"]), read(LA_VICTIMS_FILE)
+    la = read(OUTPUT_FILES["LA"])
     sd_df, sf_df = read(OUTPUT_FILES["SD"]), read(OUTPUT_FILES["SF"])
 
-    la_raw = pd.read_csv(paths.la_raw, usecols=["CaseNo", "UniqueVictimNo", "Victim Shot"], **READ_AS_TEXT)
+    la_old = pd.read_csv(paths.la_old, usecols=["DR_NO"], **READ_AS_TEXT)
+    la_nibrs = pd.read_csv(paths.la_nibrs, usecols=["CaseNo", "UniqueNIBRNo", "Victim Shot"], **READ_AS_TEXT)
     sd_raw_rows = sum(len(pd.read_csv(fp, usecols=["nibrs_uniq"], dtype=str)) for fp in paths.sd_yearly)
     sf_raw = pd.read_csv(paths.sf_raw, usecols=["Row ID"], **READ_AS_TEXT)
 
     print("\nCleaned files")
-    for name, standardized_df in [(OUTPUT_FILES["LA"], la), (LA_VICTIMS_FILE, la_victims),
-                                  (OUTPUT_FILES["SD"], sd_df), (OUTPUT_FILES["SF"], sf_df)]:
+    for name, standardized_df in [(OUTPUT_FILES["LA"], la), (OUTPUT_FILES["SD"], sd_df), (OUTPUT_FILES["SF"], sf_df)]:
         cleaned_rows = len(pd.read_csv(paths.cleaned(name), usecols=[0], dtype=str))
         check(f"cleaned/{name} has the same rows as standardized/{name}",
               cleaned_rows == len(standardized_df), f"{cleaned_rows:,} vs {len(standardized_df):,}")
@@ -132,26 +132,33 @@ def run(paths):
     check_city(check, "San Francisco", sf_df, expected_rows=len(sf_raw))
 
     print("\nLos Angeles specifics")
-    check("Every raw case appears", set(la_raw["CaseNo"]) == set(la["case_id"]),
-          f"{len(set(la_raw['CaseNo']) ^ set(la['case_id'])):,} differ")
-    check("Victims file has one row per raw victim",
-          len(la_victims) == len(la_raw) and la_victims["victim_id"].is_unique
-          and list(la_victims.columns) == LA_VICTIM_COLUMNS)
-    victim_count = pd.to_numeric(la["victim_count"])
-    check("victim_count is at least 1 and at most total_victim_count",
-          (victim_count >= 1).all() and (victim_count <= pd.to_numeric(la["total_victim_count"]).fillna(1e9)).all())
-    shot_raw = set(la_raw.loc[la_raw["Victim Shot"].eq("Yes"), "CaseNo"])
+    old_cases = set(la_old["DR_NO"])
+    nibrs_kept = la_nibrs[~la_nibrs["CaseNo"].isin(old_cases)]
+    expected_cases = old_cases | set(nibrs_kept["CaseNo"])
+    check("Every raw case appears", expected_cases == set(la["case_id"]),
+          f"{len(expected_cases ^ set(la['case_id'])):,} differ")
+    from_nibrs = la["source_row_id"].isin(set(nibrs_kept["UniqueNIBRNo"]))
+    check("Every NIBRS offense appears once (cases also in the old file are kept from it)",
+          len(nibrs_kept) == from_nibrs.sum()
+          and set(nibrs_kept["UniqueNIBRNo"]) == set(la.loc[from_nibrs, "source_row_id"]),
+          f"{len(nibrs_kept):,} raw vs {from_nibrs.sum():,} rows")
+    check("No case mixes rows from both files", not from_nibrs.groupby(la["case_id"]).nunique().gt(1).any())
+    check("Old-file rows have an old LAPD code and no NIBRS code",
+          la.loc[~from_nibrs, "nibrs_code"].isna().all() and la.loc[~from_nibrs, "source_offense_code"].notna().all())
+    shot_raw = set(nibrs_kept.loc[nibrs_kept["Victim Shot"].eq("Yes"), "CaseNo"])
     shot_out = set(la.loc[la["any_victim_shot"].eq("True"), "case_id"])
     check("any_victim_shot matches raw cases with a shot victim", shot_raw == shot_out,
           f"{len(shot_raw ^ shot_out):,} cases differ")
     statute_rows = la["statute"].notna()
     check("Statute rows have a NIBRS code, legal code and class",
           la.loc[statute_rows, ["nibrs_code", "legal_code", "offense_class"]].notna().all().all())
-    unparsed = la["source_offense_code"].isna()
-    check("Unparsed LA offense entries", unparsed.mean() < 0.001,
-          f"{unparsed.sum():,} rows ({unparsed.mean():.3%}) -> 'All Other'", level="WARN")
-    local_rows = la["statute"].isna() & la["source_offense_code"].notna()
-    unmapped_local = local_rows & enrich.la_local_category(la).isna()
+    unparsed = from_nibrs & la["statute"].isna() & la["nibrs_code"].notna()
+    check("NIBRS rows with a parsed statute", unparsed.mean() < 0.01,
+          f"{unparsed.sum():,} rows ({unparsed.mean():.3%}) keep only their NIBRS code", level="WARN")
+    uncoded = la["nibrs_code"].isna() & la["source_offense_code"].isna()
+    check("Every LA row has a NIBRS or old LAPD code", not uncoded.any(), count(uncoded), level="WARN",
+          examples=la.loc[uncoded, "source_offense_text"].value_counts())
+    unmapped_local = la["nibrs_code"].isna() & la["source_offense_code"].notna() & enrich.la_local_category(la).isna()
     check("Every old LAPD code is in lookups/la_local_codes.csv", not unmapped_local.any(),
           f"{unmapped_local.sum():,} rows -> 'All Other'", level="WARN",
           examples=la.loc[unmapped_local, ["source_offense_code", "source_offense_description"]].value_counts())
@@ -159,6 +166,10 @@ def run(paths):
     check("Every LA row has area number, bureau and center point", la[area_cols].notna().all().all(),
           ", ".join(f"{c}: {n:,}" for c, n in la[area_cols].isna().sum().items() if n))
     check("LA coordinates are flagged approximate", la["location_is_approximate"].eq("True").all())
+    by_file = pd.crosstab(la["occurred_date"].str[:7], from_nibrs.map({False: "old file", True: "NIBRS"}).rename("file"))
+    by_file["total"] = by_file.sum(axis=1)
+    print("       Offenses per month across LAPD's 2024 switch:")
+    print("\n".join("         " + line for line in by_file.loc["2023-12":"2025-01"].to_string().splitlines()))
 
     print("\nSan Diego specifics")
     check("Every SD row has a NIBRS code", sd_df["nibrs_code"].notna().all(), count(sd_df["nibrs_code"].isna()))

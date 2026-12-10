@@ -13,7 +13,8 @@ import { createPills } from './pills.js';
  */
 export const filters = { cities: [], categories: [], start: '', end: '', measure: 'count' };
 
-// LA's data only includes offenses with a victim, so these groups undercount for LA.
+// LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so these
+// groups undercount for LA.
 export const UNRELIABLE_LA_GROUPS = ['Society', 'Other'];
 
 const elements = Object.fromEntries([
@@ -214,7 +215,7 @@ function updateNote(data) {
   const groups = filters.cities.includes('LA') ? unreliableGroupsPicked(data) : [];
   elements.filterNote.hidden = !groups.length;
   elements.filterNote.textContent = groups.length
-    ? `LA only includes offenses with a victim, so its ${joinNames(groups)} numbers are unreliable and undercount.`
+    ? `LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so its ${joinNames(groups)} numbers are unreliable and undercount.`
     : '';
   elements.filterNoteShort.hidden = !groups.length;
   elements.filterNoteShort.textContent = groups.length ? `LA's ${joinNames(groups)} numbers undercount.` : '';

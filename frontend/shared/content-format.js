@@ -18,7 +18,7 @@ const NOTE_KINDS = ['problem', 'strength'];
 const LANE_FORMATS = ['own', 'nibrs'];
 // Scorecard placeholders: counts shown as whole numbers, and percentages.
 const COUNTS = ['rows', 'cases'];
-const PERCENTAGES = ['with_time', 'with_coordinates', 'packed_offense_cells', 'packed_code_sections'];
+const PERCENTAGES = ['with_time', 'with_coordinates', 'packed_offense_fields', 'packed_code_sections'];
 const HOME_CARDS = ['compare', 'statistics', 'map', 'poverty'];
 const EVENT_WHO = [...CITY_CODES, 'FBI', 'dashboard'];
 

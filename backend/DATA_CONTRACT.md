@@ -24,7 +24,7 @@ const monthly = db.prepare(`
   WHERE is_crime = 1 AND possible_duplicate = 0 AND occurred_date >= ?
   GROUP BY city, month, crime_group
   ORDER BY month, city
-`).all("2025-01-01");
+`).all("2020-01-01");
 ```
 
 Kysely and Drizzle both support SQLite through `better-sqlite3` if you want typed queries.
@@ -43,12 +43,11 @@ Kysely and Drizzle both support SQLite through `better-sqlite3` if you want type
 
 | Need | Use |
 |---|---|
-| Charts: counts over time, by city, category or division | **`daily_counts`** (fast, about 880k rows) |
+| Charts: counts over time, by city, category or division | **`daily_counts`** (fast, about 1.3M rows) |
 | City-to-city comparisons | **`comparable_offenses`** view, or `daily_counts` filtered the same way |
 | Category names, groups, display order, descriptions | **`crime_categories`** |
 | Row-level detail: maps, tables, drill-downs | `offenses` |
 | LA area names, numbers, bureaus, map center points | `lapd_areas` |
-| LA victim age / victim shot | `la_victims` |
 | NIBRS code → description, category, flags | `nibrs_offenses` |
 | When and from what files the database was built | `metadata` |
 
@@ -73,17 +72,17 @@ How each city is mapped: LA and SD by NIBRS code; LA's older LAPD codes by code;
 
 Apply all three filters unless a chart is specifically about the excluded rows.
 
-1. **`is_crime = 1`:** excludes non-crime reports, mostly from SF (192k rows), plus 211 LA rows.
-2. **`possible_duplicate = 0`:** SF sometimes files a later report that repeats an earlier one (42k rows).
-3. **`occurred_date >= shared_window_start`:** LA's data only reaches full volume in January 2025. Earlier LA months are incomplete, so they understate LA crime. Read the date from `metadata` (currently `2025-01-01`).
+1. **`is_crime = 1`:** excludes non-crime reports: 196k SF rows and 58k LA rows, most of them LAPD code 998 (property or evidence) listed as an extra code on a report.
+2. **`possible_duplicate = 0`:** SF sometimes files a later report that repeats an earlier one (43k rows).
+3. **`occurred_date >= shared_window_start`:** the first date all three cities' files cover. Earlier rows are old crimes reported late. Read the date from `metadata` (currently `2020-01-01`).
 
 The `comparable_offenses` view applies all three.
 
 ## Tables
 
-### `offenses`: one row per offense, all cities (2.06M rows)
+### `offenses`: one row per offense, all cities (3.26M rows)
 
-What one row means differs slightly by city. LA: one offense in a case, with its victims combined. SD: one NIBRS offense. SF: one offense code on one report. A case or incident can therefore have several rows. Count `DISTINCT case_id` for incidents.
+What one row means differs slightly by city. LA: one crime code on a report (2020–2024 file) or one NIBRS offense (NIBRS file). SD: one NIBRS offense. SF: one offense code on one report. A case or incident can therefore have several rows. Count `DISTINCT case_id` for incidents.
 
 The LA / SD / SF columns show how often each column is filled.
 
@@ -99,32 +98,32 @@ The LA / SD / SF columns show how often each column is filled.
 | `approved_at` | text | When the report was approved | | ✓ | |
 | `crime_category` | text | Shared category, e.g. `Robbery` (see above) | ✓ | ✓ | ✓ |
 | `crime_group` | text | Shared group, e.g. `Violent` | ✓ | ✓ | ✓ |
-| `nibrs_code` | text | FBI NIBRS offense code, e.g. `13B` | 99.8% | ✓ | — |
-| `nibrs_description` | text | e.g. `Simple Assault` | 99.8% | ✓ | — |
-| `nibrs_category` | text | FBI category, e.g. `ASSAULT OFFENSES` | 99.8% | ✓ | — |
-| `nibrs_group` | text | `A` (major) / `B` (minor) | 99.8% | ✓ | — |
-| `crime_against` | text | `Person` / `Property` / `Society` (empty for Group B) | 95% | 79% | — |
-| `is_violent`, `is_property` | int | FBI violent / property crime flags | 99.8% | ✓ | — |
-| `source_offense_code` | text | The city's own code | ✓ | ✓ | ✓ |
+| `nibrs_code` | text | FBI NIBRS offense code, e.g. `13B` | 33% (NIBRS file) | ✓ | — |
+| `nibrs_description` | text | e.g. `Simple Assault` | 33% | ✓ | — |
+| `nibrs_category` | text | FBI category, e.g. `ASSAULT OFFENSES` | 33% | ✓ | — |
+| `nibrs_group` | text | `A` (major) / `B` (minor) | 33% | ✓ | — |
+| `crime_against` | text | `Person` / `Property` / `Society` (empty for Group B) | 30% | 79% | — |
+| `is_violent`, `is_property` | int | FBI violent / property crime flags | 33% | ✓ | — |
+| `source_offense_code` | text | The city's own code. LA: the statute, else the LAPD crime code. | ✓ | ✓ | ✓ |
 | `source_offense_description` | text | The city's own description | ✓ | ✓ | ✓ |
 | `source_offense_category` | text | The city's own category | — | ✓ | ✓ |
 | `source_offense_subcategory` | text | | — | — | ✓ |
 | `source_offense_text` | text | Original unparsed offense text | ✓ | ✓ | — |
-| `statute`, `legal_code`, `offense_class` | text | e.g. `459`, `PC`, `F` (felony / `M` misdemeanor / `I` infraction). `ZZ` = warrant. | 99.8% | 94% / 94% / 79% | — |
+| `statute`, `legal_code`, `offense_class` | text | e.g. `459`, `PC`, `F` (felony / `M` misdemeanor / `I` infraction). `ZZ` = warrant. | 33% (NIBRS file) | 94% / 94% / 79% | — |
 | `is_crime` | int | 0 when `crime_group = 'Non-Crime'` | ✓ | ✓ | ✓ |
 | `possible_duplicate` | int | 1 if the row repeats an earlier SF report | ✓ (0) | ✓ (0) | ✓ |
-| `case_status` | text | e.g. `Open`, `Cleared by Arrest` | ✓ | — | ✓ |
+| `case_status` | text | e.g. `Open`, `Cleared by Arrest`. LA's two files use different wording. | ✓ | — | ✓ |
 | `police_division` | text | LAPD area (21) / SDPD division (9) / SFPD district (10) | ✓ | ✓ | 94% |
 | `police_division_number` | int | LAPD area number (1–21) / SDPD division number | ✓ | ✓ | — |
 | `police_bureau` | text | LAPD bureau: `Central` / `South` / `Valley` / `West` | ✓ | | |
 | `service_area`, `beat` | text | SDPD sub-areas | | ✓ | |
 | `neighborhood` | text | Neighborhood name | — | ✓ | 95% |
 | `zip` | text | 5-digit ZIP. SD: from the address. SF: Census ZIP area (ZCTA) containing the coordinates. | — | 99% | 94% |
-| `latitude`, `longitude` | real | Coordinates. **LA: the area's center point, not the crime's location.** | ✓ (approx.) | 98% | 95% |
+| `latitude`, `longitude` | real | Coordinates. **LA: the area's center point, not the crime's published location.** | ✓ (approx.) | 98% | 95% |
 | `location_is_approximate` | int | 1 if coordinates are an area center point, not an address | ✓ (1) | ✓ (0) | ✓ (0) |
-| `victim_count` | int | Victims of this offense | ✓ | | |
-| `total_victim_count` | int | Victims in the whole case | ✓ | | |
-| `any_victim_shot` | int | 1 if any victim of this offense was shot | ✓ | | |
+| `victim_count` | int | Victims of this offense. No current source fills it. | — | | |
+| `total_victim_count` | int | Victims in the whole case | 33% (NIBRS file) | | |
+| `any_victim_shot` | int | 1 if any victim of this offense was shot | 33% (NIBRS file) | | |
 
 Key: ✓ = filled for all or nearly all rows, a percentage = partly filled, — = the city doesn't have it, blank = not applicable.
 
@@ -153,10 +152,6 @@ One row per `city × occurred_date × police_division × crime_group × crime_ca
 
 `area_number` (1–21), `area_name` (matches `offenses.police_division`), `area_full_name` (e.g. `North Hollywood` for `N Hollywood`), `bureau`, `center_latitude`, `center_longitude`. Center points are the average location of each area's 2020–2024 crimes, from LAPD's "Crime Data from 2020 to Present" dataset. Bureaus were checked against lapdonline.org.
 
-### `la_victims`: one row per LA victim
-
-`case_id`, `victim_id`, `victim_age` (0–120 or NULL), `victim_shot` (0/1), `victim_offense_list`. Join on `offenses.city = 'Los Angeles' AND offenses.case_id = la_victims.case_id`.
-
 ### `nibrs_offenses`: NIBRS code reference (64 codes)
 
 `nibrs_code`, `nibrs_description`, `nibrs_category`, `nibrs_group`, `crime_against`, `is_violent`, `is_property`, `crime_category`. `is_violent` and `is_property` follow the FBI's definitions. Violent: murder, rape, robbery, aggravated assault. Property: burglary, larceny, motor vehicle theft, arson.
@@ -167,14 +162,16 @@ Key/value pairs: `built_at`, `pipeline_version`, `shared_window_start`, the sour
 
 ## Known limitations
 
-- **LA only includes offenses with a victim.** The LAPD source is a *victims* dataset, so crimes with no direct victim are largely missing: LA has about 500 drug offenses in 2025 versus 7,700 in SD. **Compare cities on the Violent, Property and Vehicle groups; treat Society and Other comparisons involving LA as unreliable.**
-- **LA locations are area-level only.** The source has no address, coordinates or ZIP; `latitude`/`longitude` are area center points.
+- **LA's 2020–2024 records leave out most offenses without a victim.** LAPD's older Crime Data file has 4 to 6 drug offenses a year in 2020–2023; its NIBRS file has 6,893 in 2025 (SD: 7,680). Even from 2025, Society and Other make up 17% of LA's crimes against 39% of SD's. **Compare cities on the Violent, Property and Vehicle groups; treat Society and Other comparisons involving LA as unreliable.**
+- **LA joins two systems in 2024.** LAPD moved reports to NIBRS gradually from March to December 2024, so each LAPD file holds part of 2024 (`check` prints the monthly split; the combined totals stay near 19–21k a month). The older file counts each crime code on a report as an offense and maps it by `lookups/la_local_codes.csv`; the NIBRS file counts NIBRS offenses. LAPD called NIBRS a new baseline, so compare LA categories across 2024 with care. A case in both files (about 1,000) is kept from the older file only.
+- **LA locations are area-level only.** Both LAPD files publish block addresses and coordinates, but the pipeline places LA crimes by area: `latitude`/`longitude` are area center points and `zip` is empty.
 - **SF district and ZIP come from coordinates**, so the 5% of SF rows without coordinates have neither. About 0.2% of located rows (mostly the Presidio, which is federal land) fall outside every SFPD district. SFPD redrew its districts on 2026-10-01; each crime uses the map in effect on its `occurred_date` (`metadata.sf_districts_redrawn`).
 - **SD has no time of day.** Hour-of-day charts can only cover LA and SF.
 - **SF isn't NIBRS-coded.** Compare SF to LA and SD with `crime_category` / `crime_group`, not the `nibrs_*` columns.
-- **SF reports very few sex offenses** (77 in 2025, versus 2,535 in LA and 840 in SD). That probably reflects what SF publishes, not less crime. Avoid drawing conclusions from SF's sex offense numbers.
+- **SF reports very few sex offenses** (80 in 2025, versus 2,564 in LA and 845 in SD). That probably reflects what SF publishes, not less crime. Avoid drawing conclusions from SF's sex offense numbers.
 - **Different reporting practices.** Cities record and classify offenses differently. Per-capita rates (via `county_fips` and census population) are fairer than raw counts.
-- **158 LA rows have occurrence dates before 2000**, the earliest in 1800. These are old crimes reported late, and the shared window excludes them.
+- **LA's older file dates most identity thefts to the 1st of a month** (in 2022, 3,832 of them), so LA's Fraud & Financial counts spike on the 1st until LAPD's 2024 switch. Daily peaks and day-of-month patterns for LA before 2025 reflect that dating, not crime.
+- **175 LA rows have occurrence dates before 2000**, the earliest in 1800. These are old crimes reported late, and the shared window excludes them.
 
 ## Example queries
 
@@ -234,7 +231,7 @@ Every count covers comparable offenses only: the three [default filters](#defaul
 | `lapd_area_socioeconomic.json` | LAPD area (21) | `area_number`, `area_name` (matches `division`), `year` (latest census year used), `population`, `below_poverty`, `poverty_rate` (percent), `median_household_income`, `median_home_value`. **Estimates**, not census counts: see below. Missing values are `null`. |
 | `area_profiles.json` | area inside a city | `city`, `area` (a ZIP code for SD and SF, an `area_name` for LA), `name` (the ZIP's `properties.name`, or the LAPD area name), the fields of `lapd_area_socioeconomic.json` from `year` on, and `square_miles` (from the polygon, rounded to 0.01). SD and SF rows are the ZIPs in `zip_codes.geojson` tagged with the city whose postal name (`PO_NAME`) is the city's: San Diego, La Jolla or San Ysidro for SD, San Francisco for SF. SF ZIPs filled from the ZCTA file have no postal name and count. LA rows are the 21 LAPD areas with their estimates. The home page compares areas with their city from these rows. |
 | `county_outlines.geojson` | California county (58) | A FeatureCollection whose features have only `properties.name` (such as `San Diego County`), from `boundaries/ca/ca_counties.geojson`. Shapes are simplified to about 1 km and rounded to 3 decimals (about 100 m), so the file stays near 50 KB. The home page draws them as its banner backdrop. |
-| `source_samples.json` | (one object) | `samples`: for `LA`, `SD` and `SF`, the raw export's `file` name, its `columns` and `rows`, copied exactly as published with blank cells as `""`. The rows are fixed in `source_samples.py`: LA case 25001957 (its two victim rows), SD row 3293808_23C and SF row 160046906224, all property crimes. `quality`: per city, `rows` and the percentages `with_time` and `with_coordinates` over every raw row; LA adds `cases` and `packed_offense_cells`, SD adds `packed_code_sections`. Read from `backend/data/raw/`, so `export` needs the raw exports. |
+| `source_samples.json` | (one object) | `samples`: for `LA`, `SD` and `SF`, the raw export's `file` name, its `columns` and `rows`, copied exactly as published with blank cells as `""`. The rows are fixed in `source_samples.py`: LA case 25001957 (its two offense rows, from the NIBRS file), SD row 3293808_23C and SF row 160046906224, all property crimes. `quality`: per city, `rows` and the percentages `with_time` and `with_coordinates` over every raw row; LA adds `cases` and `packed_offense_fields` (offense cells packing a statute, legal code, class, description and NIBRS code), SD adds `packed_code_sections`. Read from `backend/data/raw/`, so `export` needs the raw exports. |
 | `compatibility_report.md` | (report) | Per city: ZIPs and divisions in the data versus the files above, and offenses with no usable geography. Also compares the summed LAPD area population estimates with the Census city population. |
 
 Months are complete except the last one in each city; check `last_date` in `metadata.json`.

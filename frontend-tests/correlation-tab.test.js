@@ -272,7 +272,7 @@ describe('the Correlation tab', () => {
     clickPill(document, 'groupPills', 'Society');
     const warning = document.getElementById('filterNote');
     assert.equal(warning.hidden, false);
-    assert.match(warning.textContent, /LA only includes offenses with a victim, so its Society numbers are unreliable and undercount\./);
+    assert.match(warning.textContent, /LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so its Society numbers are unreliable and undercount\./);
     assert.doesNotMatch(notes(), /victim|undercount/);
     assert.doesNotMatch(notes(), /kept by crime group/);
   });
@@ -387,12 +387,12 @@ describe('Reset zoom', () => {
   it('gets its listener back after a chart was emptied and drawn again', () => {
     clickPill(document, 'correlationScale', 'Log');
     const chart = charts()[2];
-    setDate('startDate', '2026-09-01');
-    setDate('endDate', '2026-09-30');
+    setDate('startDate', '2026-07-01');
+    setDate('endDate', '2026-07-31');
     zoom(chart, { x: [5, 15] });
     assert.equal(visible(resetButton(2)), true);
     clickPill(document, 'categoryPills', 'Homicide');
-    // San Francisco had no Homicide in September 2026, and a log axis can't show a rate of 0.
+    // San Francisco had no Homicide in July 2026, and a log axis can't show a rate of 0.
     assert.match(chart.textContent, /No data to plot/);
     assert.equal(chart.on, undefined);
     assert.equal(visible(resetButton(2)), false);

@@ -43,7 +43,8 @@ describe('the Recommendations page', () => {
     for (const row of rows) assert.equal(row.querySelectorAll('td.rating').length, 3, row.textContent);
     const cellsOf = (label) => [...rows.find((row) => row.querySelector('th').textContent === label).querySelectorAll('td')];
     const [la, sd, sf] = cellsOf('Coordinates');
-    assert.ok(la.classList.contains('rating-no'));
+    assert.ok(la.classList.contains('rating-yes'), 'both LAPD files publish coordinates');
+    assert.match(la.textContent, new RegExp(`${bundle.quality.LA.with_coordinates}%`));
     assert.match(sd.textContent, new RegExp(`${bundle.quality.SD.with_coordinates}%`));
     assert.match(sf.textContent, new RegExp(`${bundle.quality.SF.with_coordinates}%`));
     assert.ok(cellsOf('Offenses coded to NIBRS')[2].classList.contains('rating-no'), 'San Francisco does not publish NIBRS codes');
@@ -62,7 +63,7 @@ describe('the Recommendations page', () => {
       assert.deepEqual([...markers].sort((a, b) => a - b), Array.from({ length: noteCount }, (_, i) => i + 1), `${code}: one number per note`);
     }
     const laCells = cards[0].querySelectorAll('td.cell-problem');
-    assert.ok([...laCells].some((cell) => /Burglary.*Vandalism/.test(cell.textContent)), 'the packed offense cell is highlighted');
+    assert.ok([...laCells].some((cell) => /459 - PC - F - Burglary/.test(cell.textContent)), 'the packed offense cell is highlighted');
   });
 
   it('draws one line from 2016 with a stripe per city, dashed until it used NIBRS, the FBI deadline and the comparison window', () => {
@@ -77,7 +78,7 @@ describe('the Recommendations page', () => {
     assert.ok(parseFloat(solidStart(sd)) < parseFloat(solidStart(la)), 'San Diego switched before Los Angeles');
     const deadline = parseFloat(track.querySelector('.event-deadline').style.left);
     assert.ok(Math.abs(deadline - 500 / 11) < 0.1, `2021 sits 5 of the 11 years along 2016 to 2027 (${deadline})`);
-    assert.ok(Math.abs(parseFloat(track.querySelector('.event-window').style.left) - 900 / 11) < 0.1, 'the comparison window starts in 2025');
+    assert.ok(Math.abs(parseFloat(track.querySelector('.event-window').style.left) - 400 / 11) < 0.1, 'the comparison window starts in 2020');
   });
 
   it('gives every event a badge with its short label and date, alternating sides without overlapping', () => {
@@ -165,7 +166,7 @@ describe('the Recommendations page', () => {
       assert.equal(Boolean(item.querySelector('.recommendation-evidence')), Boolean(written.evidence));
     });
     const evidence = [...document.querySelectorAll('.recommendation-evidence a')].map((link) => link.getAttribute('href'));
-    assert.deepEqual(evidence, ['dashboard.html#compare', 'dashboard.html?cities=LA#map', 'dashboard.html?crimes=Society&measure=rate#compare']);
+    assert.deepEqual(evidence, ['dashboard.html#compare', 'dashboard.html?crimes=Society&measure=rate#compare']);
   });
 
   it('keeps the events table a table for screen readers when a narrow screen stacks its rows', () => {

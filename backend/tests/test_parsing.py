@@ -6,18 +6,44 @@ from crime_pipeline.cities import la, sd
 from crime_pipeline.common import COLUMNS, clean_text, finish, whole_number
 
 
-def split_la(text):
-    return pd.Series([text], dtype="string").str.split(la.OFFENSE_SEPARATOR, regex=True)[0]
+def old_reports(**columns):
+    """Rows of LAPD's old Crime Data file; columns not given are blank."""
+    names = ["DR_NO", "Date Rptd", "DATE OCC", "TIME OCC", "AREA NAME", "Status Desc", "Crm Cd", "Crm Cd Desc",
+             "Crm Cd 1", "Crm Cd 2", "Crm Cd 3", "Crm Cd 4"]
+    rows = len(next(iter(columns.values())))
+    return pd.DataFrame({name: columns.get(name, [None] * rows) for name in names})
 
 
-def test_la_splits_multiple_statute_entries():
-    entries = split_la("459 - PC - F - Burglary - Residential - 220, 594(B)(1) - PC - F - Vandalism ($400 Or More) - Felony - 290")
-    assert entries == ["459 - PC - F - Burglary - Residential - 220",
-                       "594(B)(1) - PC - F - Vandalism ($400 Or More) - Felony - 290"]
+def test_la_old_report_gives_one_offense_per_crime_code():
+    raw = old_reports(DR_NO=["201", "202"], **{"DATE OCC": ["2020 Nov 07 12:00:00 AM"] * 2, "TIME OCC": ["0845", "5"],
+                      "Crm Cd": ["330", "624"], "Crm Cd Desc": ["BURGLARY FROM VEHICLE", "BATTERY - SIMPLE ASSAULT"],
+                      "Crm Cd 1": ["330", None], "Crm Cd 2": ["740", None], "Crm Cd 3": ["330", None]})
+    out = la.clean_old(raw)
+    assert out["offense_id"].tolist() == ["201_1", "201_2", "202_1"], "repeated codes count once; a blank Crm Cd 1 uses Crm Cd"
+    assert out["local_offense_code"].tolist() == ["330", "740", "624"]
+    assert out["offense_description"].tolist()[0] == "BURGLARY FROM VEHICLE"
+    assert out["offense_description"].tolist()[1].startswith("VANDALISM - FELONY"), "other codes are named from the lookup"
+    assert out["date_occ"].tolist() == ["2020-11-07"] * 3
+    assert out["time_occ"].tolist() == ["08:45", "08:45", "00:05"]
+    assert out["nibrs_code"].isna().all() and out["la_source"].eq(la.OLD_SOURCE).all()
 
 
-def test_la_keeps_commas_inside_descriptions():
-    assert split_la("113  - MANSLAUGHTER, NEGLIGENT") == ["113  - MANSLAUGHTER, NEGLIGENT"]
+def test_la_nibrs_rows_fill_a_blank_code_and_read_old_lapd_codes():
+    raw = pd.DataFrame({
+        "CaseNo": ["1", "1", "2"], "UniqueNIBRNo": ["1_220_0", "1_290_1", "2__0"],
+        "Date OCC": ["2025 Jan 04 08:05:00 AM"] * 3, "Date Rptd": ["2025 Jan 04 12:25:34 PM"] * 3,
+        "Time OCC": ["0805"] * 3, "AREA NAME": ["Wilshire            "] * 3, "Status Desc": ["Open"] * 3,
+        "TotalVictimCount": ["2", "2", "1"], "Victim Shot": ["No", "Yes", "No"],
+        "NIBR Code": ["220", None, None],
+        "NIBR Description": ["459 - PC - F - Burglary - Non-Residential - 220",
+                             "594(B)(1) - PC - F - Vandalism ($400 Or More) - Felony - 290", "110  - CRIMINAL HOMICIDE"],
+    })
+    out = la.clean_nibrs(raw)
+    assert out["nibrs_code"].tolist()[:2] == ["220", "290"], "a blank NIBR Code comes from the description"
+    assert pd.isna(out.loc[2, "nibrs_code"]) and out.loc[2, "local_offense_code"] == "110"
+    assert out["offense_description"].tolist() == ["Burglary - Non-Residential", "Vandalism ($400 Or More) - Felony",
+                                                   "CRIMINAL HOMICIDE"]
+    assert out["area_name"].eq("Wilshire").all() and out["any_victim_shot"].tolist() == [False, True, False]
 
 
 def test_la_statute_entry_fields():

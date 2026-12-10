@@ -1089,7 +1089,7 @@ describe('the content validator', () => {
 
   it('gives the city dataset cards the same counts as the statistics', async () => {
     const { content } = await importFrontend('about/about-content.js');
-    const cityRecords = content.datasets.filter((dataset) => dataset.group === 'original').map((dataset) => dataset.records);
+    const cityRecords = content.datasets.filter((dataset) => dataset.rawRowsOf).map((dataset) => dataset.records);
     assert.deepEqual(cityRecords, content.stats.cities.map((city) => city.offenses));
     const sanDiego = content.datasets.find((dataset) => dataset.id === 'sdpd-nibrs');
     assert.match(sanDiego.usage, /except the Compare tab's hour-of-day chart/);
@@ -1211,7 +1211,7 @@ describe('the introduction and statistics', () => {
   it('describes the spatial limits by each city\'s published location detail and the maps\' units', async () => {
     const { content } = await importFrontend('about/about-content.js');
     const [prose] = content.limitations.find((limitation) => limitation.id === 'spatial-limitations').prose;
-    assert.match(prose, /The Los Angeles victims dataset used for comparisons gives only the LAPD area/, 'names which LA source is area-only');
+    assert.match(prose, /Los Angeles publishes block addresses with coordinates, but this project places its crimes by LAPD area only/, 'says why LA is area-only');
     assert.doesNotMatch(prose, /Los Angeles publishes only/, 'LA\'s older dataset does have coordinates');
     assert.match(prose, /San Diego publishes block-level addresses with coordinates/);
     assert.match(prose, /current maps therefore shade Los Angeles by its 21 LAPD areas and San Diego and San Francisco by ZIP code/);
@@ -2387,12 +2387,12 @@ describe('the dataset cards', () => {
     const coverage = database.querySelector('.dataset-coverage').textContent;
     assert.match(coverage, /source exports used for each build/);
     assert.doesNotMatch(coverage, /full published range|2025-01-01/);
-    assert.match(database.querySelector('.dataset-body').textContent, /from 2025-01-01 onward/);
+    assert.match(database.querySelector('.dataset-body').textContent, /from 2020-01-01 onward/);
     const districts = document.getElementById('dataset-sfpd-districts-2015-2026');
     assert.ok(![...districts.querySelectorAll('dt')].some((term) => term.textContent === 'Records'));
     assert.equal(districts.querySelector('.dataset-records'), null);
-    const lapd = document.getElementById('dataset-lapd-nibrs-victims');
-    const lapdContent = content.datasets.find((dataset) => dataset.id === 'lapd-nibrs-victims');
+    const lapd = document.getElementById('dataset-lapd-nibrs-offenses');
+    const lapdContent = content.datasets.find((dataset) => dataset.id === 'lapd-nibrs-offenses');
     assert.equal(lapd.querySelector('.dataset-records').textContent, `${lapdContent.records.toLocaleString('en-US')} ${lapdContent.recordsLabel}`);
     assert.equal(lapd.querySelector('.dataset-fields a').getAttribute('href'), lapdContent.url);
   });
@@ -2437,7 +2437,7 @@ describe('the dataset cards', () => {
       assert.match(text, /unverified/i, id);
     }
     const readmeUrls = readmeSourceUrls();
-    assert.ok(readmeUrls.includes('https://data.lacity.org/d/gqf2-vm2j'), 'the README has the exact LAPD dataset link');
+    assert.ok(readmeUrls.includes('https://data.lacity.org/d/y8y3-fqfu'), 'the README has the exact LAPD dataset link');
     for (const dataset of content.datasets) {
       if (!dataset.url || UNVERIFIED_DATASETS.includes(dataset.id)) continue;
       assert.ok(readmeUrls.includes(dataset.url), `${dataset.id}: ${dataset.url} is in the root README sources table`);
@@ -2447,10 +2447,10 @@ describe('the dataset cards', () => {
   it('gives each city dataset its raw row count from source_samples.json, apart from its comparable offenses', async () => {
     const { document } = await setUp();
     const { quality } = JSON.parse(DATA_FILES['source_samples.json']);
-    for (const [id, code] of [['lapd-nibrs-victims', 'LA'], ['sdpd-nibrs', 'SD'], ['sfpd-incidents', 'SF']]) {
+    for (const [id, code] of [['lapd-nibrs-offenses', 'LA'], ['sdpd-nibrs', 'SD'], ['sfpd-incidents', 'SF']]) {
       const terms = Object.fromEntries([...document.querySelectorAll(`#dataset-${id} dt`)].map((term) => [term.textContent, term.nextElementSibling.textContent]));
       assert.equal(terms['Raw rows'], `${quality[code].rows.toLocaleString('en-US')} rows in the raw export as downloaded, before cleaning, from frontend/data/source_samples.json`);
-      assert.match(terms.Records, /comparable offenses since 2025-01-01/);
+      assert.match(terms.Records, /comparable offenses since 2020-01-01/);
     }
     assert.equal(document.querySelectorAll('#dataset-census-zcta dt').length > 0 && [...document.querySelectorAll('#dataset-census-zcta dt')].some((term) => term.textContent === 'Raw rows'), false);
   });
@@ -2548,7 +2548,7 @@ describe('the README files', () => {
     for (const needle of ['## About page', 'about-content.js', '` -AI`', '### What the team still needs to supply', 'ca_zip_codes.geojson', 'ca_socioeconomic_2018_present.csv']) {
       assert.ok(FRONTEND_README.includes(needle), needle);
     }
-    assert.ok(ROOT_README.includes('[gqf2-vm2j](https://data.lacity.org/d/gqf2-vm2j)'));
+    assert.ok(ROOT_README.includes('[y8y3-fqfu](https://data.lacity.org/d/y8y3-fqfu)'));
     const rows = ROOT_README.split('\n').filter((line) => /ca_zip_codes\.geojson|ca_socioeconomic_2018_present\.csv/.test(line) && line.startsWith('|'));
     assert.equal(rows.length, 2);
     for (const row of rows) {

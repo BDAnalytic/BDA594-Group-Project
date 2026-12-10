@@ -625,7 +625,7 @@ describe('Compare hover cards', () => {
     const la = card('compareCategories', 0, drugs);
     assert.deepEqual([la.title, la.subtitle, la.value, la.unit], ['Los Angeles', 'Drugs', '14', 'offenses']);
     assert.equal(la.color, drawn.compareCategories[0].marker.color[drugs]);
-    assert.equal(la.note, 'Unreliable: LA counts only offenses with a victim');
+    assert.equal(la.note, "Unreliable: LA's records before its 2024 NIBRS switch leave out most offenses without a victim");
     assert.equal(card('compareCategories', 1, drugs).note, null);
     assert.equal(card('compareCategories', 0, categories.indexOf('Robbery')).note, null);
   });

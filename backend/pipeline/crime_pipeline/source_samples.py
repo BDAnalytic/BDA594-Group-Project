@@ -2,16 +2,17 @@
 
 `export` writes them to frontend/data/source_samples.json. The rows are copied exactly as published, so
 the page can show what each source looks like before the pipeline touches it. They are property crimes
-with no victim details, chosen by ID below; a refresh keeps them, since the exports only add rows.
+chosen by ID below; a refresh keeps them, since the exports only add rows. Los Angeles is sampled from
+LAPD's NIBRS Offenses export, the file its data comes from since the 2024 switch.
 """
 
 import pandas as pd
 
-from crime_pipeline.cities.la import OFFENSE_SEPARATOR
+from crime_pipeline.cities.la import STATUTE_PATTERN
 from crime_pipeline.common import READ_AS_TEXT
 
-# Los Angeles: a non-residential burglary with two victims, so the case has two rows, and the first
-# row's offense cell lists a vandalism alongside the burglary.
+# Los Angeles: a non-residential burglary and a vandalism in one case, one row each, every offense cell
+# packing statute, legal code, class, description and NIBRS code.
 LA_SAMPLE_CASE = "25001957"
 # San Diego: a shoplifting report with two statutes in one cell and no geocoded location.
 SD_SAMPLE_ID = "3293808_23C"
@@ -41,12 +42,13 @@ def source_samples(paths):
     """{samples: {LA, SD, SF}, quality: {LA, SD, SF}} from the raw exports in paths.raw_dir.
 
     quality counts every row of each raw export: `rows`, and the percentages `with_time` (a time of
-    day is published) and `with_coordinates`. LA adds `cases` (one row per victim, so rows exceed
-    cases) and `packed_offense_cells` (rows whose offense cell lists two or more offenses); SD adds
+    day is published) and `with_coordinates`. LA adds `cases` (one row per offense, so rows exceed
+    cases) and `packed_offense_fields` (rows whose offense cell packs a statute, legal code, class,
+    description and NIBRS code); SD adds
     `packed_code_sections` (rows whose code_section joins two or more statutes with "||").
     Raises FileNotFoundError when a raw export is missing and ValueError when a sample row is.
     """
-    la = pd.read_csv(paths.la_raw, **READ_AS_TEXT)
+    la = pd.read_csv(paths.la_nibrs, **READ_AS_TEXT)
     if not paths.sd_yearly:
         raise FileNotFoundError(f"No SD exports found in {paths.raw_dir / 'sd'}")
     sd_years = {path.name: pd.read_csv(path, **READ_AS_TEXT) for path in paths.sd_yearly}
@@ -55,14 +57,14 @@ def source_samples(paths):
     sf_file = paths.sf_raw
     sf = pd.read_csv(sf_file, **READ_AS_TEXT)
 
-    la_offense_counts = la["VictimOfsList"].fillna("").str.split(OFFENSE_SEPARATOR, regex=True).str.len()
     sd_statute_counts = sd["code_section"].fillna("").str.count(r"\|\|")
     quality = {
         "LA": {
             "rows": len(la), "cases": int(la["CaseNo"].nunique()),
             "with_time": percent(la["Time OCC"].fillna("").str.strip() != ""),
-            "with_coordinates": 0.0,
-            "packed_offense_cells": percent(la_offense_counts >= 2),
+            "with_coordinates": percent(has_coordinates(la["LAT"], la["LON"])),
+            "packed_offense_fields": percent(la["NIBR Description"].fillna("").str.strip()
+                                             .str.replace(r"\s+", " ", regex=True).str.fullmatch(STATUTE_PATTERN)),
         },
         "SD": {
             "rows": len(sd),
@@ -77,7 +79,7 @@ def source_samples(paths):
         },
     }
     samples = {
-        "LA": sample(la, la[la["CaseNo"] == LA_SAMPLE_CASE], paths.la_raw.name),
+        "LA": sample(la, la[la["CaseNo"] == LA_SAMPLE_CASE], paths.la_nibrs.name),
         "SD": sample(sd, sd[sd["nibrs_uniq"] == SD_SAMPLE_ID], sd_file),
         "SF": sample(sf, sf[sf["Row ID"] == SF_SAMPLE_ROW], sf_file.name),
     }

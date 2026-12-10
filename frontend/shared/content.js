@@ -77,7 +77,7 @@ export const content = {
       title: 'Our view',
       paragraphs: [
         'Crime data has abundant limitations. Reports can be inaccurate, the time of an offense is often a best guess, one incident can be counted once for every victim, and every city uses its own codes, categories and subcategories. Before any comparison on this dashboard was fair, those differences had to be found and fixed by hand.',
-        'Los Angeles was the hardest. Its file lists every offense against a victim in a single cell, and each offense packs five fields: statute, legal code, felony or misdemeanor class, description and NIBRS code. It also adds a row for each victim, so counting rows counts the same burglary twice. Taking those cells apart took regular expressions written for two code formats. San Francisco was the easiest: one value per cell, a time of day and a location on nearly every row, and a column layout unchanged since 2018.',
+        'Los Angeles was the hardest. Its records come from two systems in two files: LAPD\'s own crime codes through 2024, and NIBRS from March 2024. The files overlap for most of 2024, count offenses differently, and had to be joined report by report. In the NIBRS file each offense still packs five fields into one cell: statute, legal code, felony or misdemeanor class, description and NIBRS code. Taking those cells apart took regular expressions written for two code formats. San Francisco was the easiest: one value per cell, a time of day and a location on nearly every row, and a column layout unchanged since 2018.',
         'Our recommendation follows: **adopt NIBRS codes, and publish them similar to the way San Francisco publishes their data.**',
       ],
       signature: 'Bad Data Analytics · Fall 2026',
@@ -87,7 +87,8 @@ export const content = {
     // Each row asks one question of every city's file. A city's answer is [rating, text], where the
     // rating is 'yes', 'partly' or 'no'. In the text, {rows} and {cases} are counts from the raw
     // export, and any other {name} is a percentage from it: {with_time}, {with_coordinates}, and
-    // {packed_offense_cells} (LA) or {packed_code_sections} (SD). See data/source_samples.json.
+    // {packed_offense_fields} (LA) or {packed_code_sections} (SD). See data/source_samples.json.
+    // LA's counts and percentages are from its NIBRS file, the one sampled below.
     scorecard: {
       title: 'The three sources side by side',
       intro: "What each city's published file offers. Percentages count every row of the raw export as downloaded.",
@@ -95,19 +96,19 @@ export const content = {
       rows: [
         {
           label: 'Offenses coded to NIBRS',
-          LA: ['yes', 'Yes, since March 7, 2024'],
+          LA: ['partly', 'Since March 7, 2024; earlier records use LAPD\'s own crime codes'],
           SD: ['yes', 'Yes'],
           SF: ['no', "No: SFPD's own codes and categories"],
         },
         {
           label: 'One row per offense',
-          LA: ['no', 'No: one row per victim, {rows} rows for {cases} cases'],
+          LA: ['partly', 'In its NIBRS file, {rows} rows for {cases} cases; its 2020 to 2024 file has one row per report, with up to four crime codes'],
           SD: ['yes', 'Yes'],
           SF: ['yes', 'Yes'],
         },
         {
           label: 'One value per cell',
-          LA: ['no', 'No: {packed_offense_cells} of offense cells list two or more offenses, five fields each'],
+          LA: ['no', 'No: {packed_offense_fields} of offense cells pack five fields each'],
           SD: ['partly', 'Mostly: {packed_code_sections} of code sections join two or more statutes'],
           SF: ['yes', 'Yes'],
         },
@@ -119,19 +120,19 @@ export const content = {
         },
         {
           label: 'Coordinates',
-          LA: ['no', 'No: police area only'],
+          LA: ['yes', 'Yes, on {with_coordinates} of rows'],
           SD: ['yes', 'Yes, on {with_coordinates} of rows'],
           SF: ['yes', 'Yes, on {with_coordinates} of rows'],
         },
         {
           label: 'Every offense type published',
-          LA: ['no', 'No: only offenses with a victim'],
+          LA: ['partly', 'Since March 2024; its 2020 to 2024 file leaves out most offenses without a victim'],
           SD: ['yes', 'Yes'],
           SF: ['partly', 'Mostly: very few sex offenses'],
         },
         {
           label: 'One date format',
-          LA: ['no', 'No: its exports have used two'],
+          LA: ['yes', 'Yes, in both files used here'],
           SD: ['yes', 'Yes'],
           SF: ['yes', 'Yes'],
         },
@@ -146,9 +147,10 @@ export const content = {
       intro: 'Real rows, copied exactly as each city publishes them. Scroll a row sideways to see every column; the numbered cells match the notes below each one. Red cells highlight issues the pipeline needed to work around. Green cells highlight strengths that all cities should adopt.',
       notes: {
         LA: [
-          { kind: 'problem', columns: ['UniqueVictimNo'], note: 'Two rows for one case, one per victim, so counting rows counts this burglary twice.' },
-          { kind: 'problem', columns: ['VictimOfsList'], note: 'Two offenses in one cell, each packing a statute, legal code, class, description and NIBRS code.' },
-          { kind: 'problem', columns: ['Date OCC', 'Time OCC'], note: 'Every date carries a midnight time; the real time is a separate number, so 805 means 8:05 a.m.' },
+          { kind: 'strength', columns: ['UniqueNIBRNo'], note: 'One row per offense, each with its own ID, so this burglary and vandalism count once each.' },
+          { kind: 'problem', columns: ['AREA NAME'], note: 'Area names are padded with spaces to a fixed width.' },
+          { kind: 'problem', columns: ['NIBR Description'], note: 'Each offense cell packs a statute, legal code, class, description and NIBRS code.' },
+          { kind: 'strength', columns: ['LOCATION', 'LAT', 'LON'], note: 'A block address with coordinates.' },
         ],
         SD: [
           { kind: 'problem', columns: ['occured_on'], note: 'A date with no time of day, as on every San Diego row.' },
@@ -181,12 +183,12 @@ export const content = {
         SF: [['2016-01-01', '2027-01-01', 'own']],
       },
       deadline: '2021-01-01',
-      comparisonStart: '2025-01-01',
+      comparisonStart: '2020-01-01',
       legend: {
         nibrs: 'Solid: NIBRS',
         own: "Dashed: the city's own format",
         deadline: 'FBI deadline, January 1, 2021',
-        comparisons: 'Dashboard comparisons, from January 1, 2025',
+        comparisons: 'Dashboard comparisons, from January 1, 2020',
       },
       // Who each event is about: its badge color and the table's Who column.
       who: { LA: 'Los Angeles', SD: 'San Diego', SF: 'San Francisco', FBI: 'FBI', dashboard: 'This dashboard' },
@@ -200,12 +202,12 @@ export const content = {
         { date: 'February 2016', on: '2016-02-09', city: 'FBI', label: 'FBI sets the 2021 deadline', text: 'The FBI approves January 1, 2021 as the date NIBRS replaces its older summary reporting.', sources: [1] },
         { date: 'May 2018', on: '2018-05-15', city: 'SF', label: 'SF opens a new records system', text: 'San Francisco starts publishing incident reports from its new records system; its 2003 to 2018 reports came from a system being retired.', sources: [6, 7] },
         { date: 'January 2020', on: '2020-01-01', city: 'SD', label: "SD's NIBRS data begins", text: "San Diego's NIBRS-coded open data begins: its earliest published file starts on January 1, 2020.", sources: [3] },
+        { date: 'January 1, 2020', on: '2020-01-02', city: 'dashboard', label: 'Dashboard comparisons begin', text: "This dashboard's comparisons begin: the first date all three cities' files cover. Los Angeles needs two files to reach back this far, joined where LAPD moved to NIBRS in 2024.", sources: [] },
         { date: 'January 1, 2021', on: '2021-01-01', city: 'FBI', label: 'FBI deadline', text: 'The FBI retires summary reporting, and NIBRS becomes the only national format.', sources: [1, 2] },
         { date: '2021', on: '2021-07-01', city: 'SD', label: 'SD reports to NIBRS', text: "San Diego police begin reporting to NIBRS, according to the city's open data portal. The city's 2025 annual report gives 2023 instead.", sources: [3, 4] },
         { date: '2022', on: '2022-07-01', city: 'SD', label: 'SD region certified', text: "San Diego County agencies are certified under CIBRS, California's NIBRS program.", sources: [5] },
         { date: 'March 7, 2024', on: '2024-03-07', city: 'LA', label: 'LAPD moves to NIBRS', text: "Los Angeles police move to a NIBRS records system and call it a new baseline for crime counts, so earlier counts don't compare directly. The NIBRS datasets follow in October 2024.", sources: [8, 9] },
         { date: 'March 2024', on: '2024-03-29', city: 'SF', label: "SF's system falls short", text: "A San Francisco budget presentation says the police department's in-house system doesn't meet FBI or California reporting standards.", sources: [10] },
-        { date: 'January 1, 2025', on: '2025-01-01', city: 'dashboard', label: 'Dashboard comparisons begin', text: "This dashboard's comparisons begin: the first date all three cities' files cover in full.", sources: [] },
         { date: 'December 2025', on: '2025-12-15', city: 'SF', label: 'SF still not compliant', text: "A San Francisco Civil Service Commission item says the police department still needs a new records system to comply with NIBRS, and that its crime data hasn't been comparable with other agencies since 2021.", sources: [11] },
         { date: '2026', on: '2026-12-01', city: 'SF', label: "SF's move unconfirmed", text: 'We found no public record that San Francisco has completed the move.', sources: [] },
       ],
@@ -219,8 +221,8 @@ export const content = {
         { title: 'Code every offense to NIBRS.', text: "Shared codes are what make cities comparable. San Diego and Los Angeles now publish them; San Francisco's own categories had to be matched to ours by hand." },
         { title: 'One offense per row, one value per cell.', text: "Los Angeles's packed offense cells and San Diego's joined statutes both needed regular expressions to take apart. A separate column for each field removes that step for every researcher who uses the data." },
         { title: 'Count offenses, not victims.', text: 'Publish one row per offense and give the number of victims as a column, so a burglary with two victims counts once.' },
-        { title: 'Publish when and where.', text: "Give the time of day in its own column and coordinates at the block or intersection level. San Diego's missing times and Los Angeles's missing locations each removed a whole dimension from our comparisons.", evidence: "In the dashboard: [Hour of day on the Compare tab](dashboard.html#compare) has no San Diego line, and [the Los Angeles map](dashboard.html?cities=LA#map) can only shade LAPD's 21 areas." },
-        { title: 'Publish every offense type, or say what is left out.', text: "Los Angeles's file includes only offenses with a victim, so most drug and public-order offenses are missing, and San Francisco's file holds very few sex offenses. A gap like either one should be stated in the dataset itself.", evidence: 'In the dashboard: [Society crimes per 100,000 residents](dashboard.html?crimes=Society&measure=rate#compare), where the Los Angeles numbers carry an undercount warning.' },
+        { title: 'Publish when and where.', text: "Give the time of day in its own column and coordinates at the block or intersection level. San Diego's missing times removed a whole dimension from our comparisons.", evidence: "In the dashboard: [Hour of day on the Compare tab](dashboard.html#compare) has no San Diego line." },
+        { title: 'Publish every offense type, or say what is left out.', text: "Los Angeles's 2020 to 2024 file leaves out most offenses without a victim, so most drug and public-order offenses before its 2024 switch are missing, and San Francisco's file holds very few sex offenses. A gap like either one should be stated in the dataset itself.", evidence: 'In the dashboard: [Society crimes per 100,000 residents](dashboard.html?crimes=Society&measure=rate#compare), where the Los Angeles numbers carry an undercount warning.' },
         { title: 'Keep formats stable, and document every change.', text: 'Use one date format, keep column names from one export to the next, and publish a note when the records system changes, as Los Angeles did in March 2024.' },
         { title: "Follow San Francisco's publishing model into the NIBRS era.", text: "As of the latest public records, San Francisco is still not fully NIBRS-compliant, but its data was the most carefully published of the three: clean fields, a time and a place on nearly every row, and a layout unchanged since 2018. Every city's data would improve by adopting those standards, and with NIBRS codes added, that is the baseline we would recommend to any department making the move." },
       ],

@@ -31,11 +31,9 @@ COLUMNS = [
     # Geography
     "police_division", "police_division_number", "police_bureau", "service_area", "beat",
     "neighborhood", "zip", "latitude", "longitude", "location_is_approximate",
-    # Victims (LA only)
+    # Victims (LA NIBRS rows only)
     "victim_count", "total_victim_count", "any_victim_shot",
 ]
-
-LA_VICTIM_COLUMNS = ["city", "case_id", "victim_id", "victim_age", "victim_shot", "victim_offense_list"]
 
 BOOL_COLUMNS = ["is_violent", "is_property", "is_crime", "possible_duplicate",
                 "location_is_approximate", "any_victim_shot"]
@@ -52,7 +50,6 @@ OUTPUT_FILES = {
     "SD": "sd_offenses.csv",
     "SF": "sf_offenses.csv",
 }
-LA_VICTIMS_FILE = "la_victims.csv"
 
 # Valid NIBRS offense codes (Group A and Group B).
 VALID_NIBRS = {

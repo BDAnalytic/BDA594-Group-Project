@@ -23,7 +23,7 @@ const HOUR_LABELS = HOURS.map((hour) => `${hour % 12 || 12} ${hour < 12 ? 'am' :
 const HOUR_TICKS = [0, 3, 6, 9, 12, 15, 18, 21];
 // Segments below this share are too thin for a readable label; hover still shows them.
 const MIX_LABEL_MIN_PERCENT = 5;
-const UNRELIABLE_NOTE = 'Unreliable: LA counts only offenses with a victim';
+const UNRELIABLE_NOTE = "Unreliable: LA's records before its 2024 NIBRS switch leave out most offenses without a victim";
 const RATE_NOTE = 'Rates use each city\'s Census population for the year; 2026 uses the 2025 estimate.';
 
 const elements = Object.fromEntries([
@@ -140,7 +140,7 @@ function renderCategories(data, theme) {
 
   const notes = [crimesShown(data), 'Categories are in the shared display order, grouped Violent, Property, Vehicle, Society, Other.'];
   if (filters.cities.includes('LA') && categories.some((category) => isUnreliable('LA', category.group))) {
-    notes.push('Dimmed LA bars are Society and Other categories. LA only records offenses with a victim, so they undercount.');
+    notes.push("Dimmed LA bars are Society and Other categories. LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so they undercount.");
   }
   if (filters.measure === 'rate') notes.push(RATE_NOTE);
   elements.compareCategoriesNote.textContent = [...notes, ...earlyEnds(data)].join(' ');
@@ -252,7 +252,7 @@ function renderMix(data, theme) {
     ? segments.filter((segment, i) => isUnreliable('LA', segment.group) && shareOf('LA', i) > 0).map((segment) => segment.group)
     : [];
   if (dimmedGroups.length) {
-    notes.push(`LA's ${joinNames([...new Set(dimmedGroups)])} segments are dimmed: LA only records offenses with a victim, so they undercount.`);
+    notes.push(`LA's ${joinNames([...new Set(dimmedGroups)])} segments are dimmed: LA's records before its 2024 NIBRS switch leave out most offenses without a victim, so they undercount.`);
   }
   elements.compareMixNote.textContent = notes.join(' ');
 }

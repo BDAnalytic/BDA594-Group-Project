@@ -186,12 +186,12 @@ describe('the home page on the checked-in data', () => {
   });
 
   it('states which crimes and dates the findings cover', () => {
-    assert.match(text('findingsScope'), /^Violent, Property and Vehicle crimes from Jan 1, 2025 to \w{3} \d{1,2}, \d{4}, the dates all three cities cover\./);
+    assert.match(text('findingsScope'), /^Violent, Property and Vehicle crimes from Jan 1, 2020 to \w{3} \d{1,2}, \d{4}, the dates all three cities cover\./);
   });
 
   it('links each card to its dashboard tab', () => {
     const links = [...document.querySelectorAll('.finding-link')].map((link) => link.getAttribute('href'));
-    const shared = 'crimes=Violent%2CProperty%2CVehicle&from=2025-01-01&to=2026-10-03';
+    const shared = 'crimes=Violent%2CProperty%2CVehicle&from=2020-01-01&to=2026-11-28';
     assert.deepEqual(links, [
       `dashboard.html?${shared}&measure=rate#compare`,
       `dashboard.html?${shared}#statistics`,
