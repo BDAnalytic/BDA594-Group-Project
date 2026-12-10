@@ -326,7 +326,9 @@ button.reset-button:focus-visible,
    emblem gets it across the emblem itself, only while the pointer is on it or near it, fading out as
    the pointer moves away. Each layer says how far it shifts (--shift-x, --shift-y; negative moves
    against the pointer) and swivels to face the pointer in 3D (--tilt), at full offset. Every change
-   eases out over one shared time, so the layers and the county highlight stay in step. */
+   takes one shared time, so the layers and the county highlight stay in step: following the pointer
+   eases out, and going back to rest (`is-returning`: the pointer left the banner or an emblem's
+   reach) eases in. */
 .banner-emblems img,
 .county-outlines {
   --shift-x: 0px;
@@ -336,6 +338,12 @@ button.reset-button:focus-visible,
     translate3d(calc(var(--parallax-x, 0) * var(--shift-x)), calc(var(--parallax-y, 0) * var(--shift-y)), 0)
     rotateX(calc(var(--parallax-y, 0) * var(--tilt))) rotateY(calc(var(--parallax-x, 0) * var(--tilt) * -1));
   transition: transform var(--motion-banner) var(--ease-out);
+}
+
+.banner-emblems img.is-returning,
+.county-outlines.is-returning,
+.county-outlines path.is-returning {
+  transition-timing-function: var(--ease-in);
 }
 
 /* Every emblem moves alike: it shifts toward the pointer and swivels to face it. */
@@ -374,7 +382,7 @@ button.reset-button:focus-visible,
 }
 
 /* Each county is faint; the one under the pointer (banner-motion.js) is bolder, brighter and thicker,
-   easing out with the parallax. */
+   easing out with the parallax, and fades back easing in when the pointer leaves the banner. */
 .county-outlines path {
   vector-effect: non-scaling-stroke;
   stroke-opacity: .24;

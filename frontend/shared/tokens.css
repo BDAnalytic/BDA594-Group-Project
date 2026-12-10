@@ -211,11 +211,12 @@
   --motion-select: 150ms;  /* a pill or step being pressed */
   --motion-panel: 200ms;   /* a panel or bar opening, closing or arriving */
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
-  /* The banner's parallax and county highlight (banner-motion.js): one time and curve for every layer,
-     so they stay in step, easing out: quick to start and slow to settle. How each layer moves is set
-     beside it in base.css. */
+  /* The banner's parallax and county highlight (banner-motion.js): one time for every layer, so they
+     stay in step. Following the pointer eases out, quick to start and slow to settle; going back to
+     rest eases in, slow to start and quick to land. How each layer moves is set beside it in base.css. */
   --motion-banner: 450ms;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.32, 0, .67, 0);
 
   /* The page links that stay at the top once the banner has scrolled away. Everything else that
      sticks to the top, and every anchor jump, starts below this height. */

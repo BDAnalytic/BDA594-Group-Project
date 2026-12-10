@@ -127,6 +127,24 @@ describe('the banner\'s parallax and county highlight', () => {
     banner.dispatchEvent(new window.Event('pointerleave'));
     assert.deepEqual(shifts(), [['0.000', '0.000'], ['0.000', '0.000'], ['0.000', '0.000']]);
     assert.deepEqual(hovered(), [false, false]);
+    const returning = [...banner.querySelectorAll('svg, img, path')].map((element) => element.classList.contains('is-returning'));
+    assert.deepEqual(returning, [true, true, false, true, true], 'every layer and the county left lit ease in');
+  });
+
+  it('eases in only what goes back to rest, and eases out again what follows the pointer', () => {
+    const { banner, move, runFrame } = freshBanner();
+    const returning = () => [...banner.querySelectorAll('svg, img')].map((element) => element.classList.contains('is-returning'));
+    move(720, 150);
+    runFrame();
+    assert.deepEqual(returning(), [false, false, false], 'the pointer on the first emblem and near the second');
+    move(200, 100);
+    runFrame();
+    assert.deepEqual(returning(), [false, true, true], 'out of the emblems\' reach: they go back, the map follows');
+    banner.dispatchEvent(new window.Event('pointerleave'));
+    move(200, 100);
+    runFrame();
+    assert.deepEqual(returning(), [false, true, true], 'back on the banner, far from the emblems');
+    assert.equal(banner.querySelector('path.is-returning'), null, 'the county lit again eases out');
   });
 
   it('keeps the layers still with reduced motion, but still marks the county', () => {

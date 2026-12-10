@@ -16,6 +16,12 @@
 - The values sit beside the layers in `base.css` (`--shift-x`, `--shift-y`, `--tilt`); `--banner-depth-emblem` and `--banner-depth-outlines` are gone from `tokens.css`. The shared 450 ms ease-out is unchanged.
 - Tests: `banner-motion.test.js` checks the curve and the fade by distance, finding a layer's box, and the map and emblems moving separately in one frame.
 
+## Follow-up: easing in on the way back
+
+- Anything following the pointer still eases out. Anything going back to rest now eases in (`--ease-in`, `cubic-bezier(.32, 0, .67, 0)`: slow to start, quick to land) over the same 450 ms. That covers every layer and the lit county when the pointer leaves the banner, and an emblem when the pointer moves out of its reach.
+- `banner-motion.js` marks those `is-returning`, and takes the mark off as soon as a layer or county follows the pointer again; `base.css` switches their curve. A county the pointer moves on from, while still on the banner, still fades easing out.
+- Tests: `banner-motion.test.js` checks which layers and counties are marked on leaving, out of an emblem's reach, and back on the banner.
+
 ## Files
 
 - `shared/banner-motion.js` (new): `pointerOffset`, `countyAt` (maps the pointer into the map's coordinates, turn and shift included, and tests each county's shape) and `setUpBannerMotion`, which writes `--parallax-x` and `--parallax-y` on the banner and marks the hovered county `is-hovered`, once a frame.

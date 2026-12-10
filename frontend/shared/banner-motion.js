@@ -1,7 +1,9 @@
 // The banner's motion. While the pointer is anywhere on the banner, the county map drifts against it
 // (a parallax) and the county under it stands out. Each of the cities' emblems moves only when the
 // pointer is on it or near it, shifting and swivelling toward it (base.css), most sensitively near
-// the emblem's centre, and settles back as the pointer moves away. All follow the pointer in the same animation frame and ease
+// the emblem's centre, and settles back as the pointer moves away. A change toward the pointer eases
+// out (quick to start, slow to settle); a return to rest, when the pointer leaves the banner or moves
+// out of an emblem's reach, eases in (slow to start, quick to land), marked `is-returning`. All follow the pointer in the same animation frame and ease
 // out over the same time, so they stay in step.
 // Only a mouse or other hovering pointer drives it; with reduced motion asked for, the layers stay
 // still and only the county highlight shows.
@@ -73,7 +75,7 @@ export function countyAt(svg, clientX, clientY) {
  * Sets the banner's motion up. It writes the pointer's offset to --parallax-x and --parallax-y on the
  * county map (from the map's middle, across the banner) and on each emblem (emblemOffset), which
  * base.css turns into each one's movement, and marks the county under the pointer `is-hovered`.
- * Leaving the banner puts everything back.
+ * Leaving the banner puts everything back, easing in.
  */
 export function setUpBannerMotion(banner) {
   const hovering = window.matchMedia?.('(hover: hover) and (pointer: fine)');
@@ -83,9 +85,13 @@ export function setUpBannerMotion(banner) {
   let frame = null;
   let hovered = null;
 
-  function highlight(county) {
+  // A county the pointer moves on from fades as the next one brightens; one left behind as the pointer
+  // leaves the banner fades back easing in, like the layers.
+  function highlight(county, returning = false) {
     if (county === hovered) return;
+    hovered?.classList.toggle('is-returning', returning);
     hovered?.classList.remove('is-hovered');
+    county?.classList.remove('is-returning');
     county?.classList.add('is-hovered');
     hovered = county;
   }
@@ -94,7 +100,9 @@ export function setUpBannerMotion(banner) {
   const emblems = () => [...banner.querySelectorAll('.banner-emblems img')];
   const layers = () => [outlines, ...emblems()].filter(Boolean);
 
-  function shift(layer, x, y) {
+  // A layer going back to rest eases in; one following the pointer eases out.
+  function shift(layer, x, y, returning = false) {
+    layer.classList.toggle('is-returning', returning);
     layer.style.setProperty('--parallax-x', x.toFixed(3));
     layer.style.setProperty('--parallax-y', y.toFixed(3));
   }
@@ -112,7 +120,7 @@ export function setUpBannerMotion(banner) {
       }
       for (const emblem of emblems()) {
         const offset = emblemOffset(layoutBox(emblem, banner, box), pointer.x, pointer.y);
-        shift(emblem, offset.x, offset.y);
+        shift(emblem, offset.x, offset.y, offset.x === 0 && offset.y === 0);
       }
     }
     highlight(countyAt(outlines, pointer.x, pointer.y));
@@ -127,8 +135,8 @@ export function setUpBannerMotion(banner) {
     pointer = null;
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
-    for (const layer of layers()) shift(layer, 0, 0);
-    highlight(null);
+    for (const layer of layers()) shift(layer, 0, 0, true);
+    highlight(null, true);
   });
   return { update: () => update() };
 }
