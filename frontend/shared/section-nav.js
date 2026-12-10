@@ -340,6 +340,37 @@ export function setUpSectionNav({
     return sections;
   }
 
+  // How long after arriving a page may still be settling: fonts, fetched figures, drawn diagrams.
+  const LANDING_MS = 4000;
+
+  /**
+   * Holds an arrival by address on its section while the page settles. The browser jumps to the
+   * fragment as soon as the section exists, but web fonts, fetched numbers and drawn diagrams above
+   * it then change its position, most of all on a phone, and can leave its heading under the sticky
+   * picker. Each time the page's height changes in the first few seconds, the section is scrolled
+   * to again. It stops for good the moment the reader scrolls, so it never fights them.
+   */
+  function keepLanding(section) {
+    if (!section || typeof section.scrollIntoView !== 'function' || !('ResizeObserver' in window)) return;
+    let done = false;
+    const observer = new window.ResizeObserver(() => {
+      if (done) return;
+      updatePickerClearance();
+      section.scrollIntoView({ behavior: 'instant' });
+      markCurrent(section.id);
+    });
+    const stop = () => {
+      done = true;
+      observer.disconnect();
+    };
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+      window.addEventListener(type, (event) => { if (takesOverScrolling(event)) stop(); }, { passive: true, once: false });
+    }
+    window.addEventListener('hashchange', stop);
+    window.setTimeout(stop, LANDING_MS);
+    observer.observe(document.body);
+  }
+
   /**
    * Wires the table of contents and picker to the given section ids, the first section of each id.
    * Narrow screens show the table of contents until the picker can navigate, then swap in the picker.
@@ -373,6 +404,7 @@ export function setUpSectionNav({
     if (sectionIds.includes(hashId())) {
       startJump(hashId());
       markCurrent(hashId());
+      keepLanding(sections.find((section) => section.id === hashId()));
     } else {
       markFromViewport();
     }

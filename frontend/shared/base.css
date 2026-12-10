@@ -28,6 +28,9 @@ button, .banner-cta {
 }
 /* A field to type in is found by its edge, so the edge reaches 3:1 against the surface. */
 input[type="date"] { color: var(--text); border-color: var(--control-border); }
+/* Every field and picker shows the same focus ring as the buttons. A date field is focused part by
+   part, so the ring follows focus anywhere inside it. */
+input:focus-visible, select:focus-visible, input[type="date"]:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .status { margin-top: 18px; font-size: var(--status-size); }
 .dashboard-container { min-width: 0; max-width: 1500px; width: 100%; margin: 0 auto; padding: var(--space-lg); }
 .header-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-md); border: 1px solid var(--accent-tint); border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 22px; background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 70%); box-shadow: var(--shadow-banner); }

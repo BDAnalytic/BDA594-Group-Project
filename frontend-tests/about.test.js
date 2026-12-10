@@ -2582,7 +2582,7 @@ describe('about.css', () => {
 
   it('swaps the table of contents for the picker on narrow screens only once the picker works', () => {
     const narrow = RULES.filter((rule) => rule.media === '@media (max-width: 800px)');
-    assert.equal(narrow.find((rule) => rule.selector === '.about-layout').declarations['grid-template-columns'], '1fr');
+    assert.equal(narrow.find((rule) => rule.selector === '.about-layout').declarations['grid-template-columns'], 'minmax(0, 1fr)');
     assert.equal(RULES.find((rule) => rule.media === null && rule.selector === '.about-picker').declarations.display, 'none');
     assert.ok(RULES.every((rule) => rule.selector !== '.about-toc' || rule.declarations.display !== 'none'), 'links stay visible without about.js');
     assert.equal(narrow.find((rule) => rule.selector === '.about-layout.has-picker .about-toc').declarations.display, 'none');

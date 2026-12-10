@@ -40,10 +40,10 @@
         <section id="scorecard" class="section-card page-section">
           <h2 id="scorecardTitle" data-figure="scorecardTable"></h2>
           <p id="scorecardIntro" class="subtle"></p>
-          <div class="stats-table-wrap">
-            <table id="scorecardTable" class="stats-table scorecard">
-              <thead><tr id="scorecardHead"></tr></thead>
-              <tbody id="scorecardRows"></tbody>
+          <div class="stats-table-wrap" tabindex="0" role="region" aria-label="Scorecard, scrollable">
+            <table id="scorecardTable" class="stats-table scorecard" role="table">
+              <thead role="rowgroup"><tr id="scorecardHead" role="row"></tr></thead>
+              <tbody id="scorecardRows" role="rowgroup"></tbody>
             </table>
           </div>
         </section>
@@ -59,14 +59,14 @@
           <p id="timelineIntro" class="subtle"></p>
           <p id="timelineHint" class="subtle timeline-hint"></p>
           <div class="scroll-hint">
-            <div class="timeline-scroll">
+            <div class="timeline-scroll" tabindex="0" role="region" aria-label="NIBRS timeline, scrollable">
               <div id="eventTimeline" class="event-timeline"></div>
             </div>
           </div>
           <div id="timelineLegend" class="nibrs-legend"></div>
           <div class="figure-bar" data-figure="eventsTable" data-figure-name="NIBRS events table"></div>
           <div class="scroll-hint">
-            <div class="stats-table-wrap">
+            <div class="stats-table-wrap" tabindex="0" role="region" aria-label="NIBRS events table, scrollable">
               <table id="eventsTable" class="stats-table events-table" role="table">
                 <thead role="rowgroup"><tr id="eventsHead" role="row"></tr></thead>
                 <tbody id="eventsRows" role="rowgroup"></tbody>

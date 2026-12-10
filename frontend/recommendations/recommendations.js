@@ -136,17 +136,24 @@ function renderScorecard(quality) {
   const head = [text.scorecard.question, ...CITIES.map(([, name]) => name)].map((label) => {
     const cell = element('th', null, label);
     cell.scope = 'col';
+    cell.setAttribute('role', 'columnheader');
     return cell;
   });
   document.getElementById('scorecardHead').replaceChildren(...head);
   const rows = (text.scorecard.rows ?? []).map((question) => {
     const row = element('tr');
+    row.setAttribute('role', 'row');
     const label = element('th', null, question.label);
     label.scope = 'row';
+    label.setAttribute('role', 'rowheader');
     row.append(label);
-    for (const [code] of CITIES) {
+    for (const [code, name] of CITIES) {
       const [rating, answer] = question[code] ?? [];
       const cell = element('td', `rating rating-${rating}`);
+      // On a narrow screen each question is a block and the stylesheet puts the city's name before
+      // its answer; the roles keep the table a table for screen readers there.
+      cell.dataset.city = name;
+      cell.setAttribute('role', 'cell');
       cell.append(element('span', 'rating-mark', RATING_MARKS[rating] ?? ''), ` ${fillPlaceholders(answer ?? '', quality[code])}`);
       row.append(cell);
     }
@@ -202,6 +209,10 @@ function sourceCard(code, name, sample) {
   table.tHead.append(head);
   table.tBodies[0].append(...body);
   const wrap = element('div', 'stats-table-wrap');
+  // A table wider than the page scrolls inside this box; the keyboard reaches it to scroll it.
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', `${name} raw rows, scrollable`);
   wrap.append(table);
 
   const list = element('ol', 'source-notes');

@@ -151,10 +151,10 @@
   }
 }
 
-/* Each panel spans three shared rows (title, note, map), so the maps line up whatever the note length. */
+/* Each panel spans four shared rows (title, note, map, area reader), so the maps line up whatever the note length. */
 .map-city {
   display: grid;
-  grid-row: span 3;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   row-gap: 6px;
   margin-bottom: 16px;
@@ -639,6 +639,14 @@ button.pill.city-toggle[aria-pressed="false"] {
   overflow-x: auto;
 }
 
+/* A short window, such as a phone on its side: the docked filter line stays, and the tabs scroll
+   away with the page, so the sticky layers leave most of the window to the charts. */
+@media (max-height: 560px) {
+  .tab-bar {
+    position: static;
+  }
+}
+
 /* While stuck, a strip of the page's color runs the window's width behind the tabs, so the charts
    pass under it and not beside it. */
 .filters-docked .tab-bar {
@@ -793,8 +801,9 @@ button.pill[hidden]:not(.correlation-reset) {
   line-height: 1.2;
 }
 
+/* Small text: the city color only reaches 3:1, enough for the large figure beside it, not for this. */
 .stats-kpi-unit {
-  color: inherit;
+  color: var(--text-secondary);
   font-family: var(--font-body);
   font-size: var(--dashboard-stats-card-unit-size);
   font-weight: 500;
@@ -810,7 +819,7 @@ button.pill[hidden]:not(.correlation-reset) {
 }
 
 .stats-kpi-peak {
-  color: var(--peak);
+  color: var(--danger);
 }
 
 .stats-kpi-rows {
@@ -1024,15 +1033,71 @@ button.pill[hidden]:not(.correlation-reset) {
 
 /* A button that reads as a link, for a move within the page. */
 .link-button {
-  display: inline;
+  display: inline-block;
   width: auto;
   min-width: 0;
-  min-height: 0;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--accent-text);
   font: inherit;
+  line-height: 24px;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* A sortable column heading is a button, so the keyboard can sort too; it looks like the heading. */
+.sort-button {
+  display: inline-block;
+  width: auto;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible,
+.stats-table-wrap:focus-visible,
+.map-area-reader select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Under each map: the same values a hover shows, for the keyboard, touch and screen readers. */
+.map-area-reader {
+  display: grid;
+  /* The row is as tall as the longest panel's values; the picker keeps its own height at the top. */
+  align-content: start;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.map-area-reader select {
+  width: 100%;
+  max-width: 26rem;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.map-area-values {
+  margin: 0;
+  font-size: var(--dashboard-map-panel-note-size);
+  line-height: var(--leading-note);
+}
+
+.map-area-values:empty {
+  display: none;
 }

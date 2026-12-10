@@ -509,3 +509,61 @@
     background: none;
   }
 }
+
+/* Citation links are short ("[1]"); each gets a 24 px box so neighbors are separate touch targets. */
+.events-table td:last-child a {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.stats-table-wrap:focus-visible,
+.timeline-scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Narrow screens: the scorecard's four columns do not fit, so each question becomes a block with
+   one line per city, the city's name before its answer. */
+@media (max-width: 640px) {
+  .scorecard,
+  .scorecard tbody,
+  .scorecard tr,
+  .scorecard th[scope="row"],
+  .scorecard td {
+    display: block;
+  }
+
+  .scorecard thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .scorecard tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .scorecard th[scope="row"],
+  .scorecard td {
+    width: auto;
+    padding: 2px 0;
+    border-bottom: 0;
+    background: none;
+  }
+
+  .scorecard td::before {
+    content: attr(data-city) ": ";
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .scorecard tr:hover td {
+    background: none;
+  }
+}

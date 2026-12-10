@@ -285,6 +285,19 @@ Click a point on a Correlation chart or an area on a map to mark that place: a Z
 
 Marking is emphasis only. No filter changes and no number, shade, trend line or ρ is worked out again; the tests check this. One place is marked at a time, and a ZIP is never matched to an LAPD area. The line says so when the place's city is switched off or the place is not plotted on Correlation (under 1,000 residents or no value for the factor). The mark lasts until it is cleared or the page is reloaded and is never stored. `dashboard/selection.js` holds it.
 
+### Keyboard, touch and screen readers
+
+- **Tabs:** Left and Right move between the five tabs and wrap at the ends; Home and End go to the first and last. Only the open tab is in the Tab order, so Tab goes from the tabs into the open panel.
+- **Records table:** each column heading holds a button, so Tab reaches it and Enter or Space sorts. The heading's `aria-sort` says which column is sorted and which way.
+- **Maps:** under each map is a picker listing that panel's areas by name ("Read a ZIP code's values", or "Read an area's values" for Los Angeles). Picking one shows the same values a hover shows, as text, and marks the area exactly as a click does; the blank choice clears it. This is the way to read a map without a pointer, and with a screen reader, which announces the values.
+- **Boxes that scroll sideways** (the records table here, and the scorecard, raw rows, timeline and events table on the Recommendations page) can be focused and scrolled with the arrow keys, and each has a name.
+- **Focus** shows as the same ring on every button, pill, field and picker. A date field is focused part by part, so its ring follows focus anywhere inside it.
+- **Motion:** with the system's reduce-motion setting on, no transition or animation runs and no scroll is smoothed (`shared/base.css`).
+- **Short windows**, such as a phone on its side (560px tall or less): the docked filter line stays, and the page links and the tabs scroll away, so the sticky layers leave most of the window to the charts.
+- **Color vision:** the three city colors stay apart for red-green deficiencies (`palette.test.js`). For tritanopia, the Los Angeles blue and the San Francisco teal are close; every chart also names its cities in a legend, label or hover box, so color is never the only cue.
+
+The team checked these with a headless browser and automated scans (axe-core, WCAG 2.2 A and AA rules), not with a person using a screen reader. Treat the page as checked against those rules, not as certified.
+
 ### Things to know on every tab
 
 - Counts cover comparable offenses only: crimes (not non-crime reports), no likely duplicates, from the shared start date (`2025-01-01`). See the [data contract](../backend/DATA_CONTRACT.md#default-filters-for-honest-comparisons).
@@ -359,7 +372,7 @@ The page loads only the seven data files it needs, plus the banner's outlines, a
 
 The page has the same section navigation as the About page, from `shared/section-nav.js` and `shared/section-nav.css`: a table of contents on the left that marks the section being read, and at 900px wide or less a "Jump to section" picker that sticks under the page links. Its entries are the sections' own headings, so they follow `content.js`. Every section has an address, such as `recommendations.html#timeline`.
 
-At 640px wide or less the events table under the timeline becomes a vertical timeline: one block per event down a line, with its date, who, full sentence and sources. The chart above it still scrolls sideways. A link in `content.js` may now carry a dashboard link's filters, such as `dashboard.html?crimes=Society&measure=rate#compare`.
+At 640px wide or less the scorecard stacks, each question a block with one line per city and the city's name before its answer, and the events table under the timeline becomes a vertical timeline: one block per event down a line, with its date, who, full sentence and sources. The chart above it still scrolls sideways. A link in `content.js` may now carry a dashboard link's filters, such as `dashboard.html?crimes=Society&measure=rate#compare`.
 
 ## About page
 

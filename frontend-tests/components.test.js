@@ -272,4 +272,38 @@ describe('the section navigation on a page of its own', () => {
     assert.equal(current(second), '#one');
     assert.equal(current(first), '#three');
   });
+
+  it('holds an arrival by address on its section while the page settles, until the reader scrolls', async () => {
+    const document = guidePage('#two');
+    const observers = [];
+    window.ResizeObserver = class {
+      constructor(callback) { this.callback = callback; this.targets = []; this.connected = true; observers.push(this); }
+      observe(target) { this.targets.push(target); }
+      disconnect() { this.connected = false; }
+    };
+    let landings = 0;
+    document.getElementById('two').scrollIntoView = () => { landings += 1; };
+    await setUp(document);
+    const landing = observers.find((observer) => observer.targets.includes(document.body));
+    assert.ok(landing, 'the height of the page is watched');
+    landing.callback();
+    landing.callback();
+    assert.equal(landings, 2, 'each change in height scrolls to the section again');
+    assert.equal(current(document), '#two');
+    window.dispatchEvent(new window.Event('wheel'));
+    assert.equal(landing.connected, false, 'the reader scrolling ends it');
+    landing.callback();
+    assert.equal(landings, 2);
+  });
+
+  it('does not hold the page anywhere when the address names no section', async () => {
+    const document = guidePage();
+    const observed = [];
+    window.ResizeObserver = class {
+      observe(target) { observed.push(target); }
+      disconnect() {}
+    };
+    await setUp(document);
+    assert.ok(!observed.includes(document.body));
+  });
 });

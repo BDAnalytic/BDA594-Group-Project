@@ -1,7 +1,7 @@
 // Map tab: one panel per toggled city, in order LA, SD, SF. SD and SF are shaded by ZIP; LA by LAPD area.
 // Optional per-crime rows repeat the panels for each picked crime, each row in its own hue and scale.
 
-import { isSelected, selectArea, selectedArea, selectionLine } from './selection.js';
+import { clearArea, isSelected, selectArea, selectedArea, selectionLine } from './selection.js';
 import * as L from 'https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js';
 
 import { PER_RESIDENTS } from '../shared/data.js';
@@ -32,6 +32,7 @@ const combined = { section: elements.mapGrid, grid: elements.mapGrid, panels: {}
 const rows = new Map();
 // Whether the user wants per-crime rows; they show only while the selection has at most MAX_MAP_ROWS items.
 let rowsOn = false;
+let readerId = 0;
 let selectionUpdate = null;
 
 /** The map works in whole months: every month the date range touches. */
@@ -214,12 +215,35 @@ function createPanel(data, code, row) {
   const chart = document.createElement('div');
   chart.className = 'map-chart chart';
 
-  section.append(title, note, chart);
+  // The values a hover shows, without a pointer: pick an area by name and read them as text.
+  // Picking one also marks it, exactly as a click on the map does.
+  const reader = document.createElement('div');
+  reader.className = 'map-area-reader';
+  const readerLabel = document.createElement('label');
+  readerLabel.className = 'field-label';
+  readerId += 1;
+  readerLabel.htmlFor = `mapAreaReader${readerId}`;
+  readerLabel.textContent = code === 'LA' ? 'Read an area\'s values' : 'Read a ZIP code\'s values';
+  const areaPicker = document.createElement('select');
+  areaPicker.id = readerLabel.htmlFor;
+  const areaValues = document.createElement('p');
+  areaValues.className = 'map-area-values';
+  areaValues.setAttribute('role', 'status');
+  reader.append(readerLabel, areaPicker, areaValues);
+  areaPicker.addEventListener('change', () => {
+    if (areaPicker.value) {
+      if (!isSelected(code, areaPicker.value)) selectArea(code, areaPicker.value);
+    } else if (selectedArea()?.city === code) {
+      clearArea();
+    }
+  });
+
+  section.append(title, note, chart, reader);
   row.grid.append(section);
 
   const map = L.map(chart);
   const tileLayer = L.tileLayer(THEMES[currentTheme()].tiles, { attribution: 'Tiles &copy; Esri', maxZoom: TILE_MAX_ZOOM, crossOrigin: true }).addTo(map);
-  const panel = { section, code, map, tileLayer, areaLayer: null, districtLayer: null, selectedLayer: null, note, fitted: false };
+  const panel = { section, code, map, tileLayer, areaLayer: null, districtLayer: null, selectedLayer: null, note, fitted: false, areaPicker, areaValues };
 
   const figureName = () => (row.title ? `${row.title.textContent} · ${title.textContent}` : title.textContent);
   besideHeading(title, downloadButton(figureName, (width) => mapCanvas(panel, width)));
@@ -330,6 +354,24 @@ function paintPanel(panel, { features, valueOf, tooltipOf, idOf }, breaks, ramp)
     },
   }).addTo(panel.map);
   panel.selectedLayer?.bringToFront();
+
+  // The picker under the map lists the same areas by name, and shows the marked one's values.
+  const plain = (html) => html.split('<br>')[0].replace(/<[^>]+>/g, '');
+  const options = features.map((feature) => ({ id: String(idOf(feature)), label: plain(tooltipOf(feature)), feature }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = panel.code === 'LA' ? 'Choose an area…' : 'Choose a ZIP code…';
+  panel.areaPicker.replaceChildren(none, ...options.map(({ id, label }) => {
+    const option = document.createElement('option');
+    option.value = id;
+    // escapeHtml wrote the label for a tooltip; as an option's text it is read back as plain text.
+    option.innerHTML = label;
+    return option;
+  }));
+  const marked = options.find(({ id }) => isSelected(panel.code, id));
+  panel.areaPicker.value = marked ? marked.id : '';
+  panel.areaValues.innerHTML = marked ? tooltipOf(marked.feature).replaceAll('<br>', ' · ') : '';
 }
 
 /** Brings the selected area into view on the top row's map and opens its values, after a link from Correlation. */

@@ -338,3 +338,103 @@ describe('what a saved figure says above the picture', () => {
     assert.ok(scatter.lines.includes('Correlation months.'));
   });
 });
+
+describe('working the dashboard from the keyboard', () => {
+  const press = (target, key) => target.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const tabOf = (name) => document.querySelector(`[role="tab"][data-tab="${name}"]`);
+
+  it('keeps only the open tab in the Tab order', () => {
+    openTab('compare');
+    assert.deepEqual([...document.querySelectorAll('[role="tab"]')].map((tab) => tab.tabIndex), [0, -1, -1, -1, -1]);
+  });
+
+  it('moves between tabs with the arrow keys, wrapping at the ends, and to the ends with Home and End', () => {
+    press(tabOf('compare'), 'ArrowRight');
+    assert.equal(openTabName(), 'statistics');
+    assert.equal(document.activeElement, tabOf('statistics'));
+    assert.equal(tabOf('statistics').tabIndex, 0);
+    assert.equal(tabOf('compare').tabIndex, -1);
+    press(tabOf('statistics'), 'End');
+    assert.equal(openTabName(), 'trends');
+    press(tabOf('trends'), 'ArrowRight');
+    assert.equal(openTabName(), 'compare', 'past the last tab is the first');
+    press(tabOf('compare'), 'ArrowLeft');
+    assert.equal(openTabName(), 'trends');
+    press(tabOf('trends'), 'Home');
+    assert.equal(openTabName(), 'compare');
+    const other = press(tabOf('compare'), 'a');
+    assert.equal(other, true, 'other keys are left alone');
+    assert.equal(openTabName(), 'compare');
+  });
+
+  it('sorts the records table from a button in each column heading, and says how it is sorted', () => {
+    openTab('statistics');
+    const headings = [...document.querySelectorAll('#statsDataTable th[data-col]')];
+    assert.ok(headings.every((heading) => heading.querySelector('button.sort-button')));
+    assert.match(headings[0].textContent, /^Date/, 'the heading reads as before');
+    const count = headings.find((heading) => heading.dataset.col === 'count');
+    count.querySelector('.sort-button').click();
+    assert.equal(count.getAttribute('aria-sort'), 'descending');
+    const values = [...document.querySelectorAll('#statsTableBody tr')].map((row) => Number(row.cells[4].textContent.replaceAll(',', '')));
+    assert.deepEqual(values, [...values].sort((a, b) => b - a));
+    count.querySelector('.sort-button').click();
+    assert.equal(count.getAttribute('aria-sort'), 'ascending');
+    assert.equal(headings.filter((heading) => heading.hasAttribute('aria-sort') && heading.getAttribute('aria-sort') !== 'none').length, 1);
+    resetIn('statsSettings').click();
+  });
+
+  it('lets the keyboard reach the records table to scroll it', () => {
+    const wrap = document.querySelector('#statisticsPanel .stats-table-wrap');
+    assert.equal(wrap.tabIndex, 0);
+    assert.equal(wrap.getAttribute('role'), 'region');
+    assert.ok(wrap.getAttribute('aria-label'));
+  });
+});
+
+describe('reading a map without a pointer', () => {
+  const readerOf = (code) => document.querySelector(`#mapGrid .map-city[data-city="${code}"] .map-area-reader`);
+
+  it('lists every shaded area of a panel by name under its map', () => {
+    openTab('map');
+    for (const code of ['LA', 'SD', 'SF']) {
+      const picker = readerOf(code).querySelector('select');
+      assert.equal(readerOf(code).querySelector('label').htmlFor, picker.id);
+      assert.equal(picker.options.length, areasOf(code).length + 1, code);
+      assert.equal(picker.value, '');
+      const names = [...picker.options].slice(1).map((option) => option.textContent);
+      assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+    }
+    assert.equal(readerOf('LA').querySelector('select').options.length, 22, 'the 21 LAPD areas');
+    assert.match(readerOf('SD').querySelector('select').options[1].textContent, /^ZIP \d{5}/);
+  });
+
+  it('shows the picked area\'s values as text, the same ones its tooltip holds, and marks it like a click', () => {
+    const picker = readerOf('SD').querySelector('select');
+    const option = picker.options[3];
+    picker.value = option.value;
+    picker.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
+    const marked = heavy('SD');
+    assert.equal(marked.length, 1);
+    const values = readerOf('SD').querySelector('.map-area-values');
+    assert.equal(values.getAttribute('role'), 'status');
+    const tooltip = marked[0].tooltip.replace(/<br>/g, ' · ').replace(/<[^>]+>/g, '');
+    assert.equal(values.textContent, tooltip.replace(/&amp;/g, '&'));
+    assert.match(values.textContent, /Offenses: [\d,]+/);
+    assert.match(byId('mapSelection').textContent, new RegExp(`Selected: ZIP ${option.value}, San Diego`));
+    assert.equal(readerOf('SD').querySelector('select').value, option.value, 'the picker keeps the area after the map is redrawn');
+    assert.equal(readerOf('LA').querySelector('.map-area-values').textContent, '');
+  });
+
+  it('follows a click on the map, and clears with the blank choice', () => {
+    const area = areasOf('LA')[4];
+    area.handlers.click();
+    assert.notEqual(readerOf('LA').querySelector('select').value, '');
+    assert.match(readerOf('LA').querySelector('.map-area-values').textContent, /Offenses: [\d,]+/);
+    assert.equal(readerOf('SD').querySelector('select').value, '', 'one area is marked at a time');
+    const picker = readerOf('LA').querySelector('select');
+    picker.value = '';
+    picker.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
+    assert.equal(byId('mapSelection').hidden, true);
+    assert.equal(heavy('LA').length, 0);
+  });
+});

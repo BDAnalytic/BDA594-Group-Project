@@ -173,4 +173,27 @@ describe('the Recommendations page', () => {
     const css = readFileSync(join(FRONTEND, 'recommendations/recommendations.css'), 'utf8');
     assert.match(css, /@media \(max-width: 640px\) \{\s+\.events-table,/);
   });
+
+  it('names each city beside its answer in the scorecard, for the stacked layout on phones, and keeps the table roles', () => {
+    const table = document.getElementById('scorecardTable');
+    assert.equal(table.getAttribute('role'), 'table');
+    for (const row of table.querySelectorAll('tbody tr')) {
+      assert.equal(row.getAttribute('role'), 'row');
+      assert.equal(row.querySelector('th').getAttribute('role'), 'rowheader');
+      assert.deepEqual([...row.querySelectorAll('td')].map((cell) => [cell.dataset.city, cell.getAttribute('role')]), [['Los Angeles', 'cell'], ['San Diego', 'cell'], ['San Francisco', 'cell']]);
+    }
+    const css = readFileSync(join(FRONTEND, 'recommendations/recommendations.css'), 'utf8');
+    assert.match(css, /\.scorecard td::before \{\s+content: attr\(data-city\) ": ";/);
+  });
+
+  it('lets the keyboard reach every box that scrolls sideways, each with a name', () => {
+    const boxes = [...document.querySelectorAll('.stats-table-wrap, .timeline-scroll')];
+    assert.equal(boxes.length, 6, 'the scorecard, three raw-row tables, the timeline and the events table');
+    for (const box of boxes) {
+      assert.equal(box.tabIndex, 0);
+      assert.equal(box.getAttribute('role'), 'region');
+      assert.ok(box.getAttribute('aria-label').trim());
+    }
+    assert.equal(new Set(boxes.map((box) => box.getAttribute('aria-label'))).size, boxes.length, 'no two share a name');
+  });
 });

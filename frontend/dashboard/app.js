@@ -143,6 +143,7 @@ function showTab(name) {
     const selected = tab.dataset.tab === name;
     tab.classList.toggle('active', selected);
     tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
     document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
   }
   if (!data) return;
@@ -174,6 +175,18 @@ async function init() {
   // The home page links straight to a tab, such as dashboard.html#map.
   const linkedTab = window.location.hash.slice(1);
   if (linkedTab in RENDERERS) showTab(linkedTab);
+  // Arrow keys move between the tabs and Home and End go to the ends, as the tab pattern expects;
+  // only the open tab is in the Tab order, so Tab goes from the tabs straight into the panel.
+  elements.tabBar.addEventListener('keydown', (event) => {
+    const tabs = [...elements.tabBar.querySelectorAll('[role="tab"]')];
+    const at = tabs.indexOf(event.target.closest('[role="tab"]'));
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (at < 0 || to === undefined) return;
+    event.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    showTab(next.dataset.tab);
+    next.focus();
+  });
   elements.tabBar.addEventListener('click', (event) => {
     const tab = event.target.closest('[role="tab"]');
     if (tab) showTab(tab.dataset.tab);

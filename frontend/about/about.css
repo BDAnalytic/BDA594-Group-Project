@@ -100,8 +100,9 @@
   z-index: 2;
   flex-direction: column;
   gap: 6px;
-  margin: 0 -12px 12px;
-  padding: 10px 12px;
+  /* Bleeds to the page's edge by the smallest page padding, so it never reaches past the window. */
+  margin: 0 calc(-1 * var(--space-xs)) 12px;
+  padding: 10px var(--space-xs);
   background: var(--page-bg);
   border-bottom: 1px solid var(--border);
 }
@@ -310,6 +311,8 @@
 }
 
 .documented-source {
+  /* A file path has no spaces; it wraps anywhere, so it stays inside a phone's width. */
+  overflow-wrap: anywhere;
   font-family: var(--font-data);
   font-size: var(--about-documented-source-size);
   color: var(--text-muted);
@@ -557,6 +560,7 @@
 }
 
 .dataset-card {
+  min-width: 0;
   margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -565,6 +569,10 @@
 
 .dataset-card summary {
   display: grid;
+  /* minmax(0, …) and wrapping anywhere: a long file name or address wraps inside the card on a
+     phone and does not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 2px;
   padding: 12px 14px 12px 34px;
   cursor: pointer;
@@ -812,7 +820,9 @@
 /* Narrow screens */
 @media (max-width: 800px) {
   .about-layout {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a plain 1fr column cannot be narrower than its widest content, which pushed
+       the page sideways on phones. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
@@ -907,6 +917,12 @@
   margin: 0;
   padding-left: 20px;
   font-size: var(--about-documented-list-size);
+  /* 24 px between the links' rows, so each is its own target on a touch screen. */
+  line-height: 1.5;
+}
+
+.limitation-views li {
+  padding: 4px 0;
 }
 
 .limitation-views a {

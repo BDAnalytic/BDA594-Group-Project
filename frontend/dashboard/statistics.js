@@ -617,6 +617,15 @@ export function setUpStatistics(data) {
 
   // Table header clicks for sorting
   els.statsDataTable?.querySelectorAll('th[data-col]').forEach((th) => {
+    // The heading's text goes inside a button, so Tab reaches it and Enter or Space sorts. A click
+    // on the button reaches this listener on the heading like any other click in it.
+    if (!th.querySelector('.sort-button')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sort-button';
+      button.append(...th.childNodes);
+      th.append(button);
+    }
     th.addEventListener('click', () => {
       const col = th.dataset.col;
       if (tableSortKey === col) {
