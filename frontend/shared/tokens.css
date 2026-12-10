@@ -109,7 +109,7 @@
 
   /* Borders and lines */
   --border: oklch(92.8% 0.006 264.5);             /* table, panel and field borders */
-  --card-border: oklch(21% 0.032 264.7 / .1);     /* card edges: the text color, see-through, so they suit any surface */
+  --card-border: oklch(21% 0.032 264.7 / .1);     /* card and banner edges: the text color, see-through, so they suit any surface */
   --border-strong: oklch(87.2% 0.009 258.3);      /* input, pill and button borders */
   --line: oklch(71.4% 0.019 261.3);               /* timeline axis, diagram connectors, neutral markers */
   --control-border: oklch(65% 0.02 260);          /* the edge of a field to type in: 3:1 against its surface */
@@ -122,7 +122,7 @@
   --accent-stripe: oklch(54.6% 0.215 262.9);      /* the current contents link, pipeline steps */
   --accent-border: oklch(54.6% 0.215 262.9);      /* pressed and hovered pill borders */
   --accent-soft: oklch(97% 0.014 254.6);        /* hovered pills, the open diagram step, the banner's glow */
-  --accent-tint: oklch(93.2% 0.032 255.6);        /* half-pressed pills, avatars, the banner border */
+  --accent-tint: oklch(93.2% 0.032 255.6);        /* half-pressed pills, avatars */
   --accent-tint-hover: oklch(88.2% 0.057 254.1);
   --accent-on-tint: oklch(48.8% 0.217 264.4);     /* text on the soft and tinted blues */
 
