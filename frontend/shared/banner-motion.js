@@ -101,7 +101,9 @@ export function countyAt(svg, clientX, clientY) {
  * part of it the reader sees (mapArea), in --parallax-x and --parallax-y, in full over the map, less past
  * its edge (MAP_REACH) and less near an emblem; each emblem gets its own (emblemOffset). base.css
  * turns these into each one's movement. The county under the pointer is marked `is-hovered`, unless
- * the pointer is on an emblem. Leaving the banner puts everything back, easing in.
+ * the pointer is on an emblem. Each emblem's shine, --shine, is how near the pointer is to it, and the
+ * page button under the pointer gets the pointer's place on it in --glint-x and --glint-y, for its
+ * hover light. Leaving the banner puts everything back, easing in.
  */
 export function setUpBannerMotion(banner) {
   const hovering = window.matchMedia?.('(hover: hover) and (pointer: fine)');
@@ -127,7 +129,7 @@ export function setUpBannerMotion(banner) {
   }
 
   // The emblems are added after the banner is drawn, so they are looked up when they move.
-  const emblems = () => [...banner.querySelectorAll('.banner-emblems img')];
+  const emblems = () => [...banner.querySelectorAll('.banner-emblem')];
   const layers = () => [outlines, ...emblems()].filter(Boolean);
 
   // A layer going back to rest eases in; one following the pointer eases out. The banner's own pair is
@@ -160,8 +162,17 @@ export function setUpBannerMotion(banner) {
       }
       for (const [emblem, emblemBox] of boxes) {
         const offset = emblemOffset(emblemBox, pointer.x, pointer.y);
-        shift(emblem, offset.x, offset.y, offset.x === 0 && offset.y === 0);
+        const shine = nearness(emblemBox, pointer.x, pointer.y, EMBLEM_REACH);
+        shift(emblem, offset.x, offset.y, shine === 0);
+        // The shine shows as the pointer comes near, and slides with the emblem's offset.
+        emblem.style.setProperty('--shine', shine.toFixed(3));
       }
+    }
+    // A page button under the pointer lights where the pointer is on it.
+    if (pointer.button) {
+      const buttonBox = pointer.button.getBoundingClientRect();
+      pointer.button.style.setProperty('--glint-x', `${Math.round(pointer.x - buttonBox.left)}px`);
+      pointer.button.style.setProperty('--glint-y', `${Math.round(pointer.y - buttonBox.top)}px`);
     }
     if (near === 1) highlight(null, true);
     else highlight(countyAt(outlines, pointer.x, pointer.y));
@@ -170,7 +181,7 @@ export function setUpBannerMotion(banner) {
 
   banner.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch' || hovering?.matches === false) return;
-    pointer = { x: event.clientX, y: event.clientY };
+    pointer = { x: event.clientX, y: event.clientY, button: event.target?.closest?.('.banner-cta') ?? null };
     movedAt = performance.now();
     frame ??= requestAnimationFrame(update);
   });
@@ -179,6 +190,7 @@ export function setUpBannerMotion(banner) {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
     for (const layer of layers()) shift(layer, 0, 0, true);
+    for (const emblem of emblems()) emblem.style.setProperty('--shine', '0.000');
     look(0, 0, true);
     highlight(null, true);
   });

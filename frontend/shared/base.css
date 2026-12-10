@@ -367,8 +367,41 @@ button.reset-button:focus-visible,
 }
 
 .banner-emblems img {
+  display: block;
   width: auto;
   height: clamp(72px, 9vw, 120px);
+}
+
+/* Each emblem's frame (banner.js) moves it, and holds its shine: a band of light clipped to the
+   emblem's shape (its own image as the mask) that slides with the emblem's tilt, toward the pointer,
+   and shows only while the pointer is on or near it (--shine, 0 to 1). */
+.banner-emblem {
+  position: relative;
+  display: block;
+}
+
+.banner-emblem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, var(--emblem-shine) 48%, var(--emblem-shine) 52%, transparent 58%)
+    no-repeat;
+  background-size: 300% 300%;
+  /* The glint slides toward the pointer, as a light near the reader's eye would catch the side tilted
+     toward it. At 300% the band crosses the emblem between about 25% and 75%; it slides within 40% to
+     60%, so it stays over the emblem's body rather than its rim and see-through corners. */
+  background-position: calc(50% - var(--parallax-x, 0) * 10%) calc(50% - var(--parallax-y, 0) * 10%);
+  -webkit-mask: var(--emblem-mask) center / 100% 100% no-repeat;
+  mask: var(--emblem-mask) center / 100% 100% no-repeat;
+  /* Added light, as a glint is, rather than white laid over the emblem's colors. */
+  mix-blend-mode: plus-lighter;
+  opacity: var(--shine, 0);
+  transition: background-position var(--motion-banner) var(--ease-out), opacity var(--motion-banner) var(--ease-out);
+}
+
+.banner-emblem.is-returning::after {
+  transition-timing-function: var(--ease-in);
 }
 
 /* The parallax (banner-motion.js), in --parallax-x and --parallax-y, -1 to 1. The county map gets the
@@ -380,7 +413,7 @@ button.reset-button:focus-visible,
    takes one shared time, so the layers and the county highlight stay in step: following the pointer
    eases out, and going back to rest (`is-returning`: the pointer left the banner or an emblem's
    reach) eases in. */
-.banner-emblems img,
+.banner-emblem,
 .county-outlines {
   --shift-x: 0px;
   --shift-y: 0px;
@@ -391,14 +424,14 @@ button.reset-button:focus-visible,
   transition: transform var(--motion-banner) var(--ease-out);
 }
 
-.banner-emblems img.is-returning,
+.banner-emblem.is-returning,
 .county-outlines.is-returning,
 .county-outlines path.is-returning {
   transition-timing-function: var(--ease-in);
 }
 
 /* Every emblem moves alike: it shifts toward the pointer and swivels to face it. */
-.banner-emblems img {
+.banner-emblem {
   --shift-x: 8px;
   --shift-y: 8px;
   --tilt: 16deg;
@@ -474,30 +507,79 @@ button.reset-button:focus-visible,
   gap: 12px;
 }
 
+/* The page buttons are frosted ice: a see-through surface that blurs the map behind, an icy rim and a
+   lit top edge. A hover lights the ice where the pointer is: a glint masked to a circle around it
+   (--glint-x and --glint-y, written by banner-motion.js), under the label. A pressed button, and the
+   open page's, sinks into the ice; the open page also has a mark under its label, so it never rests on
+   color alone. */
 .banner-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-block;
   padding: 10px 18px;
+  border: 1px solid var(--ice-rim);
   border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--text-on-accent);
+  background: var(--ice-glass);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 var(--ice-lip);
+  color: var(--text-strong);
   font-family: var(--font-heading);
   font-size: var(--banner-button-size);
   font-weight: 600;
   letter-spacing: .03em;
   text-decoration: none;
+  transition: background-color var(--motion-hover) var(--ease-standard), border-color var(--motion-hover) var(--ease-standard),
+    box-shadow var(--motion-hover) var(--ease-standard), transform var(--motion-hover) var(--ease-standard);
+}
+
+.banner-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ice-glint);
+  -webkit-mask: radial-gradient(circle 52px at var(--glint-x, 50%) var(--glint-y, 50%), black, transparent);
+  mask: radial-gradient(circle 52px at var(--glint-x, 50%) var(--glint-y, 50%), black, transparent);
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-standard);
 }
 
 .banner-cta:hover {
-  background: var(--accent-hover);
+  border-color: var(--accent-border);
 }
 
-/* The page that is open: outlined, as if its button were pressed, while the others stay filled. */
-.banner-cta[aria-current="page"],
-.banner-cta[aria-current="page"]:hover {
-  color: var(--accent-text);
-  background: transparent;
-  box-shadow: inset 0 0 0 2px currentColor;
+.banner-cta:hover::before {
+  opacity: 1;
+}
+
+.banner-cta:active,
+.banner-cta[aria-current="page"] {
+  transform: translateY(1px);
+  border-color: var(--ice-rim);
+  background: var(--ice-pressed);
+  box-shadow: inset 0 2px 6px var(--ice-wall), inset 0 0 0 1px var(--ice-rim);
+}
+
+.banner-cta[aria-current="page"] {
   cursor: default;
+}
+
+.banner-cta[aria-current="page"]::before {
+  opacity: 0;
+}
+
+.banner-cta[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 5px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent-text);
 }
 
 .banner-cta:focus-visible {

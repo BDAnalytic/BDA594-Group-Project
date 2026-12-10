@@ -124,10 +124,16 @@
   --county-hover: oklch(56% 0.1 222);
   --ice-floor: oklch(96.5% 0.022 215);
   --ice-wall: oklch(45% 0.07 230 / .3);
-  --ice-rim: oklch(82% 0.05 215);
+  --ice-rim: oklch(55% 0.09 220 / .4);
   --ice-lip: oklch(100% 0 0 / .9);
   --ice-title-from: oklch(52% 0.093 222);
   --ice-title-to: oklch(48.8% 0.217 264.4);
+  /* The banner's page buttons, frosted ice: their surface, the light that follows the pointer on a
+     hover, and a pressed button's (and the open page's) sunken surface. The badges' moving shine. */
+  --ice-glass: oklch(100% 0 0 / .55);
+  --ice-glint: oklch(85% 0.08 210 / .6);
+  --ice-pressed: oklch(88% 0.03 220 / .7);
+  --emblem-shine: oklch(100% 0 0 / .7);
   --accent-mark: oklch(54.6% 0.215 262.9);        /* kickers, icons, active lines, focus rings */
   --accent-stripe: oklch(54.6% 0.215 262.9);      /* the current contents link, pipeline steps */
   --accent-border: oklch(54.6% 0.215 262.9);      /* pressed and hovered pill borders */
@@ -272,6 +278,9 @@
   --ice-lip: oklch(85% 0.06 210 / .22);
   --ice-title-from: oklch(92% 0.08 205);
   --ice-title-to: oklch(80% 0.11 235);
+  --ice-glass: oklch(85% 0.05 215 / .1);
+  --ice-glint: oklch(90% 0.08 205 / .3);
+  --ice-pressed: oklch(10% 0.03 250 / .35);
   --accent-mark: oklch(80.9% 0.096 251.8);
   --accent-stripe: oklch(71.4% 0.143 254.6);
   --accent-border: oklch(62.3% 0.188 259.8);

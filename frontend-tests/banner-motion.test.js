@@ -35,7 +35,8 @@ function freshBanner({ reduce = false, hover = true } = {}) {
   const emblems = document.createElement('div');
   emblems.className = 'banner-emblems';
   for (const left of [550, 650]) {
-    const img = document.createElement('img');
+    const img = document.createElement('span');
+    img.className = 'banner-emblem';
     Object.defineProperties(img, {
       offsetLeft: { value: left }, offsetTop: { value: 50 }, offsetWidth: { value: 100 },
       offsetHeight: { value: 100 }, offsetParent: { value: banner },
@@ -84,7 +85,7 @@ describe('the banner\'s parallax and county highlight', () => {
 
   it('finds a layer\'s box as laid out, inside the banner', () => {
     const { banner } = freshBanner();
-    const img = banner.querySelector('img');
+    const img = banner.querySelector('.banner-emblem');
     assert.deepEqual(layoutBox(img, banner, BOX), { left: 650, top: 100, width: 100, height: 100 });
   });
 
@@ -178,13 +179,13 @@ describe('the banner\'s parallax and county highlight', () => {
     banner.dispatchEvent(new window.Event('pointerleave'));
     assert.deepEqual(shifts(), [['0.000', '0.000'], ['0.000', '0.000'], ['0.000', '0.000']]);
     assert.deepEqual(hovered(), [false, false]);
-    const returning = [...banner.querySelectorAll('svg, img, path')].map((element) => element.classList.contains('is-returning'));
+    const returning = [...banner.querySelectorAll('svg, .banner-emblem, path')].map((element) => element.classList.contains('is-returning'));
     assert.deepEqual(returning, [true, true, false, true, true], 'every layer and the county left lit ease in');
   });
 
   it('eases in only what goes back to rest, and eases out again what follows the pointer', () => {
     const { banner, move, runFrame } = freshBanner();
-    const returning = () => [...banner.querySelectorAll('svg, img')].map((element) => element.classList.contains('is-returning'));
+    const returning = () => [...banner.querySelectorAll('svg, .banner-emblem')].map((element) => element.classList.contains('is-returning'));
     move(720, 150);
     runFrame();
     assert.deepEqual(returning(), [true, false, false], 'on the first emblem and near the second: the map gives way');
@@ -196,6 +197,33 @@ describe('the banner\'s parallax and county highlight', () => {
     runFrame();
     assert.deepEqual(returning(), [false, true, true], 'back on the banner, far from the emblems');
     assert.equal(banner.querySelector('path.is-returning'), null, 'the county lit again eases out');
+  });
+
+  it('shines each emblem by how near the pointer is, and takes the shine off on leaving', () => {
+    const { banner, move, runFrame } = freshBanner();
+    const shine = () => [...banner.querySelectorAll('.banner-emblem')].map((emblem) => emblem.style.getPropertyValue('--shine'));
+    move(720, 150);
+    runFrame();
+    assert.deepEqual(shine(), ['1.000', '0.375'], 'on the first, 30 px from the second');
+    move(620, 150);
+    runFrame();
+    assert.deepEqual(shine(), ['0.375', '0.000'], '30 px from the first, far from the second');
+    banner.dispatchEvent(new window.Event('pointerleave'));
+    assert.deepEqual(shine(), ['0.000', '0.000']);
+  });
+
+  it('lights a page button where the pointer is on it', () => {
+    const { banner, runFrame } = freshBanner();
+    const button = document.createElement('a');
+    button.className = 'banner-cta';
+    button.getBoundingClientRect = () => ({ left: 120, top: 200, width: 100, height: 40 });
+    banner.append(button);
+    const event = new window.Event('pointermove', { bubbles: true });
+    Object.assign(event, { clientX: 150, clientY: 215, pointerType: 'mouse' });
+    button.dispatchEvent(event);
+    runFrame();
+    assert.equal(button.style.getPropertyValue('--glint-x'), '30px');
+    assert.equal(button.style.getPropertyValue('--glint-y'), '15px');
   });
 
   it('turns the county highlight out while the pointer is on an emblem', () => {

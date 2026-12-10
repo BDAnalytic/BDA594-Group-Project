@@ -17,6 +17,13 @@
 - The county highlight still lands on the county under the pointer: 40 of 40 grid points matched.
 - Tests: `banner-motion.test.js` checks the map's visible part (and the whole banner without a layout to read), and the tilt in full over the map, at half strength half its reach past it, and still beyond.
 
+## Follow-up: badge glints, frosted buttons and a see-through rim
+
+- **A glint on each badge.** Each badge now sits in a frame (`.banner-emblem`, in `banner.js`) that moves it and carries a band of light clipped to the badge's own shape: the badge image is the mask, by its full address. The band slides with the tilt, toward the pointer, and is as bright as the pointer is near (`--shine`: 1 on the badge, fading to 0 at 48 px past it). It adds light (`plus-lighter`) rather than laying white over the badge. It eases out and in with the tilt.
+- **Frosted page buttons.** The solid blue buttons are now frosted ice: a see-through surface that blurs the map behind (`--ice-glass`), an icy rim and a lit top edge, with dark text in light mode and light text in dark mode. A hover lights the ice in a 52 px circle around the pointer (`--ice-glint`, masked at `--glint-x` and `--glint-y`). A pressed button sinks 1 px into the ice with an inner shadow (`--ice-pressed`). The open page's button stays sunk in and has a mark under its label, so it never rests on color alone.
+- **A see-through rim in both themes.** The light-mode rim was solid; it is now translucent like dark mode's (`oklch(55% 0.09 220 / .4)`), so the edge blends with what is behind it.
+- Tests: `banner-motion.test.js` checks the shine by nearness and its reset on leaving, and the glint's place on a button; `tokens.test.js` lists `--shine`, `--emblem-mask`, `--glint-x` and `--glint-y` as properties a script sets.
+
 ## Colors
 
 Every new color is in the sRGB gamut. The site name's two ends, against the lightest and darkest parts of the floor, keep these contrast ratios:

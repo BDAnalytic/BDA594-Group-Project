@@ -56,16 +56,22 @@ function setTheme(toggle, theme) {
   toggle.dataset.tip = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 }
 
+// Each emblem sits in a frame that moves it and carries its shine, clipped to the image's own shape:
+// the image is the mask, by its full address, since a relative one would be read against base.css.
 function emblem({ code, src, width }) {
   const image = document.createElement('img');
   image.src = src;
   image.alt = content.site.emblems?.[code] ?? '';
   image.width = width;
   image.height = 240;
-  return image;
+  const frame = document.createElement('span');
+  frame.className = 'banner-emblem';
+  frame.style.setProperty('--emblem-mask', `url("${image.src}")`);
+  frame.append(image);
+  return frame;
 }
 
-/** A button to one page: filled when it leads elsewhere, outlined as if pressed for the page that is open. */
+/** A button to one page: frosted ice when it leads elsewhere, pressed in for the page that is open. */
 function pageLink({ id, href, label }, currentPage) {
   const link = document.createElement('a');
   link.className = 'banner-cta';
