@@ -325,7 +325,7 @@ function fillCarousel(card, box, slide, yearsSlide) {
   box.replaceChildren(track, dots);
   const title = content.home.cards?.[card]?.title ?? card;
   carousels[card] = setUpCarousel({
-    region: box, track, dots, label: `${title} ${text.label}`, show: text.show, start: carousels[card]?.state().current ?? START_SLIDE,
+    region: box, frame: box.closest('.finding-card') ?? box, track, dots, label: `${title} ${text.label}`, show: text.show, start: carousels[card]?.state().current ?? START_SLIDE,
   });
 }
 

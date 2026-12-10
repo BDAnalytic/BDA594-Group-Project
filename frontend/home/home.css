@@ -50,42 +50,83 @@
   mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
 }
 
-/* The side strips (carousel.js): a button over each strip where a neighbor shows, moving one slide that
-   way. Each is as wide as the strip, at least 28 px, and shows a chevron and a faint wash on a hover. */
-.period-stage {
+/* The sides (carousel.js). Each side of a card is an unseen button, the card's full height, from its
+   edge in to the end of the strip where a neighbor shows (--edge-previous and --edge-next, measured by
+   carousel.js): a click moves one slide that way. While the pointer is on it, a chevron shows in that
+   strip, over the fade, centered on the slides. The card's links sit above the buttons, so the Open
+   link and any other still take their own clicks. */
+.home-findings .finding-card {
   position: relative;
+}
+
+.home-findings .finding-card a {
+  position: relative;
+  z-index: 2;
 }
 
 button.period-edge {
   position: absolute;
   top: 0;
   bottom: 0;
-  display: grid;
-  place-items: center;
-  width: max(var(--home-carousel-fade), 28px);
+  z-index: 1;
+  width: auto;
   min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 0;
   background: transparent;
-  color: var(--text-secondary);
   cursor: pointer;
-  transition: background-color var(--motion-hover) var(--ease-standard);
 }
 
 button.period-edge[hidden] {
   display: none;
 }
 
-.period-edge-previous {
+button.period-edge-previous {
+  left: 0;
+  width: var(--edge-previous, var(--home-carousel-fade));
+}
+
+button.period-edge-next {
+  right: 0;
+  width: var(--edge-next, var(--home-carousel-fade));
+}
+
+.period-stage {
+  position: relative;
+}
+
+.period-chevron {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--home-carousel-fade);
+  color: var(--text-secondary);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-standard);
+}
+
+.period-chevron[hidden] {
+  display: none;
+}
+
+.period-chevron.is-shown {
+  opacity: 1;
+}
+
+.period-chevron-previous {
   left: 0;
 }
 
-.period-edge-next {
+.period-chevron-next {
   right: 0;
 }
 
-button.period-edge svg {
+.period-chevron svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -93,16 +134,6 @@ button.period-edge svg {
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0;
-  transition: opacity var(--motion-hover) var(--ease-standard);
-}
-
-button.period-edge:hover {
-  background: var(--wash);
-}
-
-button.period-edge:hover svg {
-  opacity: 1;
 }
 
 .period-track::-webkit-scrollbar {

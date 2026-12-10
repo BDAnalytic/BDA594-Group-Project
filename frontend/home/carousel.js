@@ -3,8 +3,9 @@
 // the middle with its neighbors showing at the edges, which fade while more slides lie beyond them.
 //
 // Each carousel moves on to the next slide by itself every few seconds, and back to the first after the
-// last. The strips at either side, where the neighbors show, are buttons too: a click there moves one
-// slide that way. When the reader moves it (a swipe, a sideways scroll, a dot, a side strip or the arrow
+// last. Either side of the slide is a button too, from the card's edge in to the end of the strip where
+// the neighbors show, and the card's full height: a click there moves one slide that way, and a hover
+// shows a chevron in the strip. When the reader moves it (a swipe, a sideways scroll, a dot, a side strip or the arrow
 // keys on the dots), it
 // waits until they have left it alone for RESUME_MS before moving on by itself again; each move starts
 // that wait over. It never moves while a finger is on it, keyboard focus is inside a slide, it is off
@@ -29,12 +30,14 @@ export function nearestSlide(slides, scrollLeft, viewWidth) {
 
 /**
  * Sets up one carousel. `track` is the scrolling row of slides, each headed by an h3 that names it;
- * `dots` gets one button per slide. The track is wrapped in a stage that also holds a button over each
- * side strip, for the slide that way. `label` names the carousel for screen readers, `show` starts each
- * dot's name ("Show: A week"), and `start` is the slide it opens on.
+ * `dots` gets one button per slide. `frame` is the card it sits in (the region itself if not given):
+ * each side of it, from its edge in to the end of the strip where a neighbor shows, is a button for the
+ * slide that way, with a chevron in that strip, which the track's new stage holds. `label` names the
+ * carousel for screen readers, `show` starts each dot's name ("Show: A week"), and `start` is the slide
+ * it opens on.
  * Returns `state()`, for tests, and `show(index)`.
  */
-export function setUpCarousel({ region, track, dots, label, show: showWord, start = 0 }) {
+export function setUpCarousel({ region, frame = region, track, dots, label, show: showWord, start = 0 }) {
   const slides = [...track.children];
   const titles = slides.map((slide, index) => slide.querySelector('h3')?.textContent ?? `${index + 1}`);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -63,27 +66,50 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
   });
   dots.replaceChildren(...dotButtons);
 
-  // The side strips: a click moves one slide that way. They are for the pointer and touch; the keyboard
-  // has the dots and their arrow keys, so the strips stay out of the tab order.
+  // Each side: an unseen button from the card's edge in to the end of the strip where a neighbor shows,
+  // the card's full height, and a chevron in the strip that shows while the pointer is on the button.
+  // They are for the pointer and touch; the keyboard has the dots and their arrow keys, so the buttons
+  // stay out of the tab order.
+  const stage = document.createElement('div');
+  stage.className = 'period-stage';
+  track.before(stage);
+  stage.append(track);
+  frame.querySelectorAll(':scope > .period-edge').forEach((old) => old.remove());
   const edge = (step) => {
+    const side = step < 0 ? 'previous' : 'next';
+    const chevron = document.createElement('span');
+    chevron.className = `period-chevron period-chevron-${side}`;
+    chevron.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${step < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
     const button = document.createElement('button');
     button.type = 'button';
     button.tabIndex = -1;
-    button.className = `period-edge ${step < 0 ? 'period-edge-previous' : 'period-edge-next'}`;
-    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${step < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+    button.className = `period-edge period-edge-${side}`;
     button.addEventListener('click', () => {
       const index = state.current + step;
       if (index < 0 || index >= slides.length) return;
       readerMoved();
       show(index);
     });
-    return button;
+    button.addEventListener('pointerenter', () => chevron.classList.add('is-shown'));
+    button.addEventListener('pointerleave', () => chevron.classList.remove('is-shown'));
+    stage.append(chevron);
+    frame.append(button);
+    return { button, chevron };
   };
   const edges = { previous: edge(-1), next: edge(1) };
-  const stage = document.createElement('div');
-  stage.className = 'period-stage';
-  track.before(stage);
-  stage.append(track, edges.previous, edges.next);
+  // How far each button reaches in from the card's edge: to the end of the strip beside the slide.
+  const measureEdges = () => {
+    const frameBox = frame.getBoundingClientRect();
+    const trackBox = track.getBoundingClientRect();
+    const style = window.getComputedStyle?.(track);
+    const pad = (name) => parseFloat(style?.[name]) || 0;
+    const left = trackBox.left - frameBox.left - frame.clientLeft + pad('paddingLeft');
+    const right = frameBox.right - trackBox.right - (frameBox.width - frame.clientLeft - frame.clientWidth) + pad('paddingRight');
+    frame.style.setProperty('--edge-previous', `${Math.max(Math.round(left), 0)}px`);
+    frame.style.setProperty('--edge-next', `${Math.max(Math.round(right), 0)}px`);
+  };
+  measureEdges();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(measureEdges).observe(track);
   // Left and right arrows on a dot move to the slide beside it, and the focus with it.
   dots.addEventListener('keydown', (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -100,9 +126,10 @@ export function setUpCarousel({ region, track, dots, label, show: showWord, star
       if (index === state.current) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
     });
-    // Each strip names the slide it leads to, and is gone where no slide lies that way.
-    for (const [button, index] of [[edges.previous, state.current - 1], [edges.next, state.current + 1]]) {
+    // Each side names the slide it leads to, and is gone where no slide lies that way.
+    for (const [{ button, chevron }, index] of [[edges.previous, state.current - 1], [edges.next, state.current + 1]]) {
       button.hidden = index < 0 || index >= slides.length;
+      chevron.hidden = button.hidden;
       if (!button.hidden) button.setAttribute('aria-label', `${showWord}: ${titles[index]}`);
     }
   }

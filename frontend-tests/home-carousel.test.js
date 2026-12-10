@@ -206,6 +206,35 @@ describe('the home page period carousels', () => {
     assert.equal(previous.hidden, true, 'none before the first');
   });
 
+  it('puts the side buttons on the card and a chevron in each strip, shown while the pointer is on its side', () => {
+    fakeMedia();
+    const card = document.createElement('section');
+    const region = document.createElement('div');
+    const track = document.createElement('div');
+    const dots = document.createElement('div');
+    for (const title of TITLES) {
+      const slide = document.createElement('div');
+      slide.innerHTML = `<h3>${title}</h3>`;
+      track.append(slide);
+    }
+    region.append(track, dots);
+    card.append(region);
+    document.body.append(card);
+    setUpCarousel({ region, frame: card, track, dots, label: 'Q', show: TEXT.show, start: 2 });
+    const [previous, next] = card.querySelectorAll(':scope > button.period-edge');
+    assert.ok(previous && next, 'the buttons sit on the card, the card\'s full height');
+    const chevrons = track.parentElement.querySelectorAll('.period-chevron');
+    assert.equal(chevrons.length, 2, 'the chevrons sit in the strips beside the slide');
+    previous.dispatchEvent(new window.Event('pointerenter'));
+    assert.ok(chevrons[0].classList.contains('is-shown'));
+    assert.ok(!chevrons[1].classList.contains('is-shown'));
+    previous.dispatchEvent(new window.Event('pointerleave'));
+    assert.ok(!chevrons[0].classList.contains('is-shown'));
+    assert.ok(card.style.getPropertyValue('--edge-previous').endsWith('px'), 'measured from the card\'s edge');
+    setUpCarousel({ region, frame: card, track, dots, label: 'Q', show: TEXT.show, start: 2 });
+    assert.equal(card.querySelectorAll(':scope > button.period-edge').length, 2, 'set up again, still one each side');
+  });
+
   it('counts a side strip click as the reader moving it', () => {
     const { region, carousel } = freshCarousel({ start: 3 });
     region.querySelector('.period-edge-previous').click();
