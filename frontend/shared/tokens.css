@@ -374,6 +374,11 @@
   --dashboard-stats-card-rows-size: 12.5px;
   --dashboard-threshold-size: var(--size-small);
   --dashboard-threshold-input-size: var(--size-small);
+  --dashboard-threshold-question-size: 22px;     /* the card's question, with the slider's number */
+  --dashboard-threshold-track-height: 8px;       /* the slider's bar: --accent up to the knob, --accent-tint after */
+  --dashboard-threshold-knob-width: 12px;        /* the slider's knob, a tall rounded bar in --accent */
+  --dashboard-threshold-knob-height: 30px;
+  --dashboard-threshold-knob-radius: 4px;
   --dashboard-records-city-code-size: var(--size-caption);
   --dashboard-records-group-size: var(--size-caption);
   /* The Daily offense distribution and Cumulative concentration charts, side by side at one height.

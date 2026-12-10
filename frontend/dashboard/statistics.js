@@ -653,6 +653,9 @@ function updateThresholdQuery() {
     statsThresholdPeriod.textContent = thresholdPeriod(filters.start, filters.end, cities);
   }
   statsThresholdInput.setAttribute('aria-valuetext', `${shown} ${range.unit}`);
+  // How far along the slider's bar is filled, for the CSS track.
+  const fill = ((threshold - range.min) / (range.max - range.min)) * 100;
+  statsThresholdInput.style.setProperty('--fill', `${Math.min(100, Math.max(0, fill)).toFixed(2)}%`);
   markThreshold(threshold);
 
   thresholdDays = new Set();

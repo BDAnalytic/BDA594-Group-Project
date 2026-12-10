@@ -869,7 +869,8 @@ button.pill[hidden]:not(.correlation-reset) {
 /* The card's title is the question itself, with the slider's number in it. */
 .stats-threshold-card > .stats-threshold-question {
   margin-top: 0;
-  line-height: 1.4;
+  font-size: var(--dashboard-threshold-question-size);
+  line-height: 1.35;
 }
 
 .stats-threshold-question output {
@@ -895,13 +896,93 @@ button.pill[hidden]:not(.correlation-reset) {
   font-variant-numeric: tabular-nums;
 }
 
+/* The slider: a rounded bar filled in --accent up to the knob (statistics.js sets --fill), and a tall
+   rounded knob ringed in the card's wash so it stands off the bar. Sizes are tokens in tokens.css. */
 .stats-threshold-range {
+  --fill: 0%;
+  --knob-w: var(--dashboard-threshold-knob-width);
+  --knob-h: var(--dashboard-threshold-knob-height);
   flex: 1;
   min-width: 0;
-  height: 24px;
+  height: calc(var(--knob-h) + 6px);
   margin: 0;
-  accent-color: var(--accent);
+  background: transparent;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.stats-threshold-range:focus-visible {
+  outline: none;
+}
+
+.stats-threshold-range::-webkit-slider-runnable-track {
+  height: var(--dashboard-threshold-track-height);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--accent-tint) var(--fill));
+}
+
+.stats-threshold-range::-moz-range-track {
+  height: var(--dashboard-threshold-track-height);
+  border-radius: 999px;
+  background: var(--accent-tint);
+}
+
+.stats-threshold-range::-moz-range-progress {
+  height: var(--dashboard-threshold-track-height);
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.stats-threshold-range::-webkit-slider-thumb {
+  width: var(--knob-w);
+  height: var(--knob-h);
+  /* Centred on the track, which the thumb sits on top of in WebKit. */
+  margin-top: calc((var(--dashboard-threshold-track-height) - var(--knob-h)) / 2);
+  border: 2px solid var(--wash);
+  border-radius: var(--dashboard-threshold-knob-radius);
+  background: var(--accent);
+  box-shadow: var(--shadow-tab);
+  transition: background-color .15s ease, box-shadow .15s ease;
+  -webkit-appearance: none;
+}
+
+.stats-threshold-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--knob-w);
+  height: var(--knob-h);
+  border: 2px solid var(--wash);
+  border-radius: var(--dashboard-threshold-knob-radius);
+  background: var(--accent);
+  box-shadow: var(--shadow-tab);
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.stats-threshold-range:hover::-webkit-slider-thumb,
+.stats-threshold-range:active::-webkit-slider-thumb {
+  background: var(--accent-hover);
+}
+
+.stats-threshold-range:hover::-moz-range-thumb,
+.stats-threshold-range:active::-moz-range-thumb {
+  background: var(--accent-hover);
+}
+
+.stats-threshold-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--wash), 0 0 0 4px var(--focus-ring);
+}
+
+.stats-threshold-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--wash), 0 0 0 4px var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-threshold-range::-webkit-slider-thumb { transition: none; }
+  .stats-threshold-range::-moz-range-thumb { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .stats-threshold-range { appearance: auto; -webkit-appearance: auto; }
 }
 
 /* "Show only these days in the records". */

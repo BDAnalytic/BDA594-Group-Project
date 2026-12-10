@@ -21,3 +21,10 @@
 
 - `statistics.test.js`: the slider's range and start in each measure, the question following the slider, the measure change starting it over, `thresholdPeriod`, the setting and Reset, the rows' new wording, the records following the slider, and the line's label.
 - `exploration.test.js`: the Statistics settings test moves the slider and expects Reset to put it back at 400.
+
+## Follow-up: a bigger question and a themed slider
+
+- **The question is bigger:** 22 px, up from the card heading's 14 px, set by `--dashboard-threshold-question-size`.
+- **The slider matches the theme.** The browser's own slider is replaced by a rounded bar that fills in `--accent` up to the knob and shows `--accent-tint` past it, and a tall rounded-rectangle knob in `--accent`, ringed in the card's background so it stands off the bar. The knob darkens on hover and drag, and keyboard focus rings it in `--focus-ring`. High-contrast (forced colors) mode keeps the browser's own slider.
+- **In tokens.css:** `--dashboard-threshold-question-size`, `--dashboard-threshold-track-height`, `--dashboard-threshold-knob-width`, `--dashboard-threshold-knob-height` and `--dashboard-threshold-knob-radius`.
+- `statistics.js` sets `--fill` on the slider so the bar fills up to the knob; `statistics.test.js` checks it.

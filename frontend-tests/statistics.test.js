@@ -271,6 +271,8 @@ describe('Statistics tab', () => {
       setThreshold('650');
       assert.equal(question(), 'How many days since 2025 did each city record at least 650 offenses?');
       assert.equal(input.getAttribute('aria-valuetext'), '650 offenses');
+      // The bar is filled up to the knob: 550 of the 900 between the ends.
+      assert.equal(input.style.getPropertyValue('--fill'), '61.11%');
     });
 
     it('gives each city a row: its days at or above the number, their share of days, and of offenses', async () => {
