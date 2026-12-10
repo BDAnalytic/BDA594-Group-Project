@@ -165,7 +165,7 @@ button.home-lead-dot:focus-visible {
   gap: 4px 48px;
   margin: 0 0 22px;
   padding: 16px 18px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-border);
   border-left: 4px solid var(--accent-stripe);
   border-radius: var(--radius-card);
   background: var(--surface);

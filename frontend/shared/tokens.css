@@ -101,7 +101,8 @@
   --text-on-accent: oklch(100% 0 0);        /* text on a filled blue button */
 
   /* Borders and lines */
-  --border: oklch(92.8% 0.006 264.5);             /* card and table borders */
+  --border: oklch(92.8% 0.006 264.5);             /* table, panel and field borders */
+  --card-border: oklch(21% 0.032 264.7 / .1);     /* card edges: the text color, see-through, so they suit any surface */
   --border-strong: oklch(87.2% 0.009 258.3);      /* input, pill and button borders */
   --line: oklch(71.4% 0.019 261.3);               /* timeline axis, diagram connectors, neutral markers */
   --control-border: oklch(65% 0.02 260);          /* the edge of a field to type in: 3:1 against its surface */
@@ -236,6 +237,7 @@
   --text-faint: oklch(55.1% 0.023 264.4);
 
   --border: oklch(37.3% 0.031 259.7);
+  --card-border: oklch(92.8% 0.006 264.5 / .1);
   --border-strong: oklch(44.6% 0.026 256.8);
   --line: oklch(55.1% 0.023 264.4);
   --control-border: oklch(55.5% 0.02 260);
