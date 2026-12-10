@@ -172,6 +172,19 @@
           <h3 data-figure="statsBoxChart">Daily offense distribution</h3>
           <p class="subtle">Box-and-whisker plot of daily offense volumes (showing median, quartiles, and outliers).</p>
           <div id="statsBoxChart" class="chart"></div>
+          <details class="explain">
+            <summary>How to read the box plot</summary>
+            <dl>
+              <dt>What it shows</dt>
+              <dd>Each box is one city's days in the selected dates and crimes, stood up by how many offenses each day had (per 100,000 residents in rate mode). It shows what a typical day looks like and how far the days stray from it.</dd>
+              <dt>The box</dt>
+              <dd>The line inside the box is the median: half the city's days fall below it, half above. The box runs from the lower quartile to the upper quartile, so it holds the middle half of the days. A short box means most days are alike; a tall one means they vary a lot.</dd>
+              <dt>The whiskers and dots</dt>
+              <dd>The whiskers reach out to the lowest and highest days that sit within one and a half box-heights of the box. Each dot beyond them is a single unusual day, an outlier. Hover over a dot to see its date; a lone very low day can be a gap in the reports rather than a quiet day.</dd>
+              <dt>Comparing cities</dt>
+              <dd>Compare the median lines for a typical day and the box heights for how much the days swing. In raw counts a bigger city sits higher just by being bigger; switch the measure to rate to compare cities of different sizes. The dashed line is the number chosen in the question below.</dd>
+            </dl>
+          </details>
         </div>
         <div>
           <h3 data-figure="statsLorenzChart">Cumulative concentration (Lorenz curve)</h3>
@@ -195,20 +208,23 @@
 
       <!-- Threshold Query Card -->
       <div class="stats-threshold-card stats-block">
-        <h3>Threshold query</h3>
-        <p class="subtle">How often each city's day reaches a number you choose, and how much of its crime those days hold. The box plot above marks the number with a dashed line.</p>
+        <h3 id="statsThresholdQuestion" class="stats-threshold-question">How many days <span id="statsThresholdPeriod">since 2020</span> did each city record at least <output id="statsThresholdValue" for="statsThresholdInput">400</output> <span id="statsThresholdUnit">offenses</span>?</h3>
+        <p class="subtle">Slide to change the number. The box plot above marks it with a dashed line.</p>
         <div class="stats-threshold-row">
-          <label id="statsThresholdLabel" class="stats-threshold-text" for="statsThresholdInput">Threshold (offenses per day):</label>
-          <input type="number" id="statsThresholdInput" class="stats-input stats-input-number" placeholder="e.g. 100" min="0" step="any">
+          <div class="stats-threshold-slider">
+            <span id="statsThresholdMin" class="stats-threshold-end" aria-hidden="true">100</span>
+            <input type="range" id="statsThresholdInput" class="stats-threshold-range" min="100" max="1000" step="10" value="400" aria-labelledby="statsThresholdQuestion">
+            <span id="statsThresholdMax" class="stats-threshold-end" aria-hidden="true">1,000</span>
+          </div>
           <label class="stats-threshold-switch">
-            <input type="checkbox" id="statsThresholdRecords" disabled>
+            <input type="checkbox" id="statsThresholdRecords">
             Show only these days in the records
           </label>
         </div>
         <div id="statsThresholdOutput" class="stats-threshold-output" aria-live="polite"></div>
         <details class="explain">
-          <summary>What the threshold query counts</summary>
-          <p>For each city it counts the days whose value reached the threshold, so a day exactly at the threshold counts. A day's value is the city's total of the picked crimes that day, in the measure shown. The bar and percentage are those days out of all the city's days in the selection, days with no offense included. The last figure is the share of the city's offenses that fall on those days, counted in offenses in both measures. It is the share seen in this data, not a forecast of future days.</p>
+          <summary>What this counts</summary>
+          <p>For each city it counts the days whose value reached the chosen number, so a day exactly at it counts. The slider runs from 100 to 1,000 offenses a day, or from 1 to 70 offenses per 100,000 residents in rate mode, where it starts again at 20. A day's value is the city's total of the picked crimes that day, in the measure shown. The bar and percentage are those days out of all the city's days in the selection, days with no offense included. The last figure is the share of the city's offenses that fall on those days, counted in offenses in both measures. It is the share seen in this data, not a forecast of future days.</p>
           <p>"Show only these days in the records" narrows the records table, and its CSV download, to the rows that make up those city-days: one row per category on each such day.</p>
         </details>
       </div>

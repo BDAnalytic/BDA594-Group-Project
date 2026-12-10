@@ -140,10 +140,19 @@ let settings = null;
 // for the threshold query.
 let currentDailyTotals = {};
 let currentDailyCounts = {};
-// The city-days at or above the threshold, as "city|date" keys, or null without a valid threshold;
+// The city-days at or above the threshold, as "city|date" keys, or null before the first count;
 // and whether the records table shows only those days.
 let thresholdDays = null;
 let thresholdRecordsOnly = false;
+
+/**
+ * The threshold slider's range, step and starting value for each measure. Daily counts run from about
+ * 100 to 1,350 across the cities; daily rates from about 5 to 60 per 100,000 residents.
+ */
+export const THRESHOLD_RANGES = {
+  count: { min: 100, max: 1000, step: 10, start: 400, unit: 'offenses' },
+  rate: { min: 1, max: 70, step: 1, start: 20, unit: 'offenses per 100,000 residents' },
+};
 
 // The records table opens sorted by date, newest first.
 const DEFAULT_SORT = { key: 'date', dir: -1 };
@@ -154,7 +163,8 @@ function getElements() {
   if (elements.statsKpiGrid) return elements;
   Object.assign(elements, Object.fromEntries([
     'statsKpiGrid', 'statsBoxChart', 'statsLorenzChart',
-    'statsThresholdInput', 'statsThresholdOutput', 'statsThresholdLabel', 'statsThresholdRecords',
+    'statsThresholdInput', 'statsThresholdOutput', 'statsThresholdRecords', 'statsThresholdValue',
+    'statsThresholdUnit', 'statsThresholdPeriod', 'statsThresholdMin', 'statsThresholdMax',
     'statsTableSearch', 'statsExportCsv', 'statsDataTable', 'statsTableBody',
     'statsTableCount', 'statsPageInfo', 'statsPrevPage', 'statsNextPage', 'statsSettings',
   ].map((id) => [id, document.getElementById(id)])));
@@ -474,7 +484,7 @@ function renderCharts(data, dailyTotalsByCity) {
       gridcolor: theme.grid,
     },
     showlegend: false,
-    ...thresholdMarks(currentThreshold(), Math.max(0, ...cities.flatMap((city) => city.values)), theme, tokens.equalLine),
+    ...thresholdMarks((fitThresholdSlider(), currentThreshold()), Math.max(0, ...cities.flatMap((city) => city.values)), theme, tokens.equalLine),
   };
 
   drawChart(statsBoxChart, boxTraces, boxLayout, {}, ([point]) => (point ? boxCard(cities[point.curveNumber], point, cardUnit) : null));
@@ -547,11 +557,49 @@ function renderCharts(data, dailyTotalsByCity) {
    Interactive Threshold Query Calculation
    --------------------------------------------------------------------- */
 
-/** The threshold typed in, as a number, or null when the box is empty or holds no valid threshold. */
+/** The slider's settings for the measure shown. */
+function thresholdRange() {
+  return THRESHOLD_RANGES[filters.measure === 'rate' ? 'rate' : 'count'];
+}
+
+/** The threshold on the slider, as a number, or null without one. */
 function currentThreshold() {
-  const text = getElements().statsThresholdInput?.value.trim() ?? '';
-  const value = Number(text);
-  return text && Number.isFinite(value) && value >= 0 ? value : null;
+  const value = Number(getElements().statsThresholdInput?.value);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Gives the slider the measure's range, and its starting value when the measure has changed since the
+ * slider was last set up, as a count would make no sense as a rate.
+ */
+function fitThresholdSlider() {
+  const { statsThresholdInput: input, statsThresholdMin, statsThresholdMax } = getElements();
+  const measure = filters.measure === 'rate' ? 'rate' : 'count';
+  if (input.dataset.measure === measure) return;
+  const range = THRESHOLD_RANGES[measure];
+  // A slider set up in the page's markup keeps the value it already holds; another measure starts over.
+  const keep = input.dataset.measure === undefined && measure === 'count';
+  input.min = String(range.min);
+  input.max = String(range.max);
+  input.step = String(range.step);
+  if (!keep) input.value = String(range.start);
+  input.dataset.measure = measure;
+  if (statsThresholdMin) statsThresholdMin.textContent = formatNumber(range.min);
+  if (statsThresholdMax) statsThresholdMax.textContent = formatNumber(range.max);
+}
+
+/**
+ * The span of days the question asks about, in words: "since 2020" when the selection runs from the
+ * first of a year to the end of the data, "since Mar 5, 2021" from another day, and "between Mar 5,
+ * 2021 and Jun 30, 2023" when it stops before the data does.
+ */
+export function thresholdPeriod(start, end, cities) {
+  if (!cities.length) return `between ${formatDate(start)} and ${formatDate(end)}`;
+  const first = cities.map((city) => city.first_date).sort()[0];
+  const last = cities.map((city) => city.last_date).sort().at(-1);
+  const from = start > first ? start : first;
+  if (end < last) return `between ${formatDate(from)} and ${formatDate(end)}`;
+  return from.endsWith('-01-01') ? `since ${from.slice(0, 4)}` : `since ${formatDate(from)}`;
 }
 
 /** The measure's daily unit, as the threshold's label and summary name it. */
@@ -589,26 +637,23 @@ export function thresholdFigures(values, counts, threshold) {
  * Keeps the city-days found for the records table, and marks the threshold on the box plot.
  */
 function updateThresholdQuery() {
-  const { statsThresholdInput, statsThresholdOutput, statsThresholdLabel, statsThresholdRecords } = getElements();
+  const {
+    statsThresholdInput, statsThresholdOutput, statsThresholdValue, statsThresholdUnit, statsThresholdPeriod,
+  } = getElements();
   if (!statsThresholdInput || !statsThresholdOutput || !cachedData) return;
 
-  const unit = thresholdUnit();
-  if (statsThresholdLabel) statsThresholdLabel.textContent = `Threshold (${unit}):`;
-  statsThresholdInput.placeholder = `e.g. ${thresholdExample()}`;
-
-  const text = statsThresholdInput.value.trim();
-  const threshold = currentThreshold();
-  thresholdDays = null;
-  if (statsThresholdRecords) statsThresholdRecords.disabled = threshold === null;
+  fitThresholdSlider();
+  const range = thresholdRange();
+  const threshold = currentThreshold() ?? range.start;
+  const shown = formatNumber(threshold, 3);
+  if (statsThresholdValue) statsThresholdValue.textContent = shown;
+  if (statsThresholdUnit) statsThresholdUnit.textContent = range.unit;
+  if (statsThresholdPeriod) {
+    const cities = filters.cities.map((code) => cachedData.cities[code]).filter(Boolean);
+    statsThresholdPeriod.textContent = thresholdPeriod(filters.start, filters.end, cities);
+  }
+  statsThresholdInput.setAttribute('aria-valuetext', `${shown} ${range.unit}`);
   markThreshold(threshold);
-  if (!text) {
-    statsThresholdOutput.innerHTML = '<p class="subtle">Enter a threshold to see how many days reach it in each city.</p>';
-    return;
-  }
-  if (threshold === null) {
-    statsThresholdOutput.innerHTML = '<p class="subtle">Please enter a valid non-negative number.</p>';
-    return;
-  }
 
   thresholdDays = new Set();
   const theme = themeColors();
@@ -627,21 +672,10 @@ function updateThresholdQuery() {
       <span class="stats-threshold-days">${formatNumber(figures.days)} of ${formatNumber(figures.totalDays)} days</span>
       <span class="stats-threshold-meter" aria-hidden="true"><span style="width: ${figures.dayShare.toFixed(2)}%"></span></span>
       <span class="stats-threshold-share">${figures.dayShare.toFixed(1)}%</span>
-      <span class="stats-threshold-volume">hold ${figures.offenseShare.toFixed(1)}% of its offenses</span>
+      <span class="stats-threshold-volume">those days hold ${figures.offenseShare.toFixed(1)}% of its offenses</span>
     </li>`;
   });
-  statsThresholdOutput.innerHTML = `
-    <p class="stats-threshold-head">Days at or above <strong>${formatNumber(threshold, 3)}</strong> (${unit})</p>
-    <ul class="stats-threshold-list">${rows.join('')}</ul>`;
-}
-
-/** A threshold to suggest in the empty box: the median day across the selected cities, rounded to fit. */
-function thresholdExample() {
-  const days = Object.values(currentDailyTotals).flatMap((values) => [...values.values()]);
-  const median = describe(days).median;
-  if (!median) return filters.measure === 'rate' ? '0.5' : '100';
-  if (median >= 100) return formatNumber(Math.round(median / 10) * 10).replaceAll(',', '');
-  return median >= 1 ? String(Math.round(median)) : median.toFixed(2);
+  statsThresholdOutput.innerHTML = `<ul class="stats-threshold-list">${rows.join('')}</ul>`;
 }
 
 /**
@@ -657,7 +691,7 @@ export function thresholdMarks(threshold, highestDay, theme, width) {
     }],
     annotations: [{
       xref: 'paper', x: 1, xanchor: 'right', yref: 'y', y: threshold, yanchor: 'bottom',
-      text: `Threshold ${formatNumber(threshold, 3)}`, showarrow: false, font: { color: theme.text },
+      text: `At least ${formatNumber(threshold, 3)}`, showarrow: false, font: { color: theme.text },
     }],
   };
 }
@@ -813,13 +847,20 @@ export function setUpStatistics(data) {
     }).observe(els.statsLorenzChart);
   }
 
-  els.statsThresholdInput?.addEventListener('input', () => {
+  // Dragging the slider fires many inputs; the count, the line and the records follow once a frame.
+  let thresholdFrame = 0;
+  const followThreshold = () => {
     updateThresholdQuery();
     if (thresholdRecordsOnly) {
       tablePage = 0;
       renderTable();
     }
     settings?.update();
+  };
+  els.statsThresholdInput?.addEventListener('input', () => {
+    if (typeof requestAnimationFrame !== 'function') return followThreshold();
+    cancelAnimationFrame(thresholdFrame);
+    thresholdFrame = requestAnimationFrame(followThreshold);
   });
 
   els.statsThresholdRecords?.addEventListener('change', (event) => {
@@ -832,12 +873,12 @@ export function setUpStatistics(data) {
   // table being read is a place in it, not a setting.
   if (els.statsSettings) {
     settings = settingsSummary('Statistics', () => [
-      els.statsThresholdInput.value.trim() !== '',
+      currentThreshold() !== thresholdRange().start,
       thresholdRecordsOnly,
       tableSearchQuery.trim() !== '',
       tableSortKey !== DEFAULT_SORT.key || tableSortDir !== DEFAULT_SORT.dir,
     ].filter(Boolean).length, () => {
-      els.statsThresholdInput.value = '';
+      els.statsThresholdInput.value = String(thresholdRange().start);
       thresholdRecordsOnly = false;
       if (els.statsThresholdRecords) els.statsThresholdRecords.checked = false;
       els.statsTableSearch.value = '';

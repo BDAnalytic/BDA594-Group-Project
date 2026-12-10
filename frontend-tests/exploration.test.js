@@ -99,14 +99,14 @@ describe('each tab\'s own settings', () => {
   it('counts the Statistics threshold, search and sort, and clears them', () => {
     openTab('statistics');
     const input = byId('statsThresholdInput');
-    input.value = '100';
+    input.value = '600';
     input.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
     const search = byId('statsTableSearch');
     search.value = 'theft';
     search.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
     assert.match(badgeIn('statsSettings').textContent, /2 Statistics settings changed/);
     resetIn('statsSettings').click();
-    assert.equal(input.value, '');
+    assert.equal(input.value, '400');
     assert.equal(search.value, '');
     assert.equal(badgeIn('statsSettings').hidden, true);
   });

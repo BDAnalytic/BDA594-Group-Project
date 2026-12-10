@@ -866,12 +866,45 @@ button.pill[hidden]:not(.correlation-reset) {
   margin-top: 8px;
 }
 
-.stats-threshold-text {
-  font-size: var(--dashboard-threshold-size);
-  font-weight: 500;
+/* The card's title is the question itself, with the slider's number in it. */
+.stats-threshold-card > .stats-threshold-question {
+  margin-top: 0;
+  line-height: 1.4;
 }
 
-/* "Show only these days in the records": usable once a threshold is entered. */
+.stats-threshold-question output {
+  display: inline-block;
+  min-width: 3.5ch;
+  color: var(--accent-text);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The slider between its two ends, wide enough to set a number to the step. */
+.stats-threshold-slider {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  color: var(--text-secondary);
+  font-family: var(--font-data);
+  font-size: var(--dashboard-threshold-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-threshold-range {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* "Show only these days in the records". */
 .stats-threshold-switch {
   display: inline-flex;
   align-items: center;
@@ -887,11 +920,6 @@ button.pill[hidden]:not(.correlation-reset) {
   margin: 0;
 }
 
-.stats-threshold-switch:has(input:disabled) {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .stats-threshold-output {
   margin-top: 14px;
   font-size: var(--dashboard-threshold-size);
@@ -899,15 +927,6 @@ button.pill[hidden]:not(.correlation-reset) {
 
 .stats-threshold-output p {
   margin: 0;
-}
-
-.stats-threshold-head {
-  color: var(--text-secondary);
-}
-
-.stats-threshold-head strong {
-  color: var(--text);
-  font-family: var(--font-data);
 }
 
 /* A row per city, its columns lined up down the list: name, days, a bar of the share of days, that
@@ -1001,10 +1020,6 @@ button.pill[hidden]:not(.correlation-reset) {
   border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--dashboard-threshold-input-size);
-}
-
-.stats-input-number {
-  width: 140px;
 }
 
 .stats-records {

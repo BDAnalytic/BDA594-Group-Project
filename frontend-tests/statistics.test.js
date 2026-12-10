@@ -226,32 +226,58 @@ describe('Statistics tab', () => {
       await renderRare();
       assert.match(document.querySelector('#statsTableBody tr').lastElementChild.textContent, /^0\.04$/);
     });
-
-    it('lets the threshold take decimals', async () => {
-      await renderRare();
-      assert.equal(document.getElementById('statsThresholdInput').getAttribute('step'), 'any');
-    });
   });
 
   describe('threshold query', () => {
+    // Daily totals in the slider's range: LA 400, 600, 0, 0; SD 200, 0.
+    const BIG = {
+      ...DATA,
+      dailyCounts: DATA.dailyCounts.map((row) => ({ ...row, count: row.count * 100 })),
+    };
+
+    async function renderBig(overrides) {
+      ({ document } = loadPage());
+      globalThis.Plotly = { react() {} };
+      ({ filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href));
+      Object.assign(filters, {
+        cities: ['LA', 'SD'], categories: ['Homicide', 'Burglary'], start: '2025-01-01', end: '2025-01-04', measure: 'count',
+      }, overrides);
+      const page = await importFrontend('dashboard/statistics.js');
+      page.setUpStatistics(BIG);
+      page.renderStatistics(BIG);
+      return page;
+    }
+
     function setThreshold(value) {
       const input = document.getElementById('statsThresholdInput');
       input.value = value;
       input.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
-      return document.getElementById('statsThresholdOutput').textContent;
+      return input.value;
     }
+
+    const question = () => document.getElementById('statsThresholdQuestion').textContent.replace(/\s+/g, ' ').trim();
 
     /** Each city's row as text, its parts separated by " | ". */
     const cityRows = () => [...document.querySelectorAll('.stats-threshold-city')]
       .map((row) => [...row.children].map((part) => part.textContent.trim()).filter(Boolean).join(' | '));
 
-    it('gives each city a row: its days at or above the threshold, their share of days, and of offenses', async () => {
-      await render({ categories: ['Homicide'] });
-      const text = setThreshold('4');
-      assert.match(text, /Days at or above 4 \(offenses per day\)/);
+    it('asks the question with the slider\'s number, which starts at 400 and runs from 100 to 1,000', async () => {
+      await renderBig({});
+      const input = document.getElementById('statsThresholdInput');
+      assert.equal(input.type, 'range');
+      assert.deepEqual([input.min, input.max, input.step, input.value], ['100', '1000', '10', '400']);
+      assert.equal(question(), 'How many days since 2025 did each city record at least 400 offenses?');
+      assert.equal(document.getElementById('statsThresholdMax').textContent, '1,000');
+      setThreshold('650');
+      assert.equal(question(), 'How many days since 2025 did each city record at least 650 offenses?');
+      assert.equal(input.getAttribute('aria-valuetext'), '650 offenses');
+    });
+
+    it('gives each city a row: its days at or above the number, their share of days, and of offenses', async () => {
+      await renderBig({ categories: ['Homicide'] });
       assert.deepEqual(cityRows(), [
-        'Los Angeles | 1 of 4 days | 25.0% | hold 100.0% of its offenses',
-        'San Diego | 0 of 2 days | 0.0% | hold 0.0% of its offenses',
+        'Los Angeles | 1 of 4 days | 25.0% | those days hold 100.0% of its offenses',
+        'San Diego | 0 of 2 days | 0.0% | those days hold 0.0% of its offenses',
       ]);
       const [la] = document.querySelectorAll('.stats-threshold-city');
       assert.equal(la.style.getPropertyValue('--city'), '#3987e5');
@@ -259,14 +285,14 @@ describe('Statistics tab', () => {
       assert.equal(document.getElementById('statsThresholdOutput').getAttribute('aria-live'), 'polite');
     });
 
-    it('takes the share of offenses from counts, also in rate mode', async () => {
-      // One offense on Jan 1 and four on Jan 2, so the busier day holds 80% of the offenses.
+    it('takes a rate range in rate mode, and the share of offenses from counts', async () => {
+      // 100 offenses on Jan 1 and 400 on Jan 2 in a city of ten million: rates of 1 and 4.
       const data = {
         ...DATA,
-        populations: { LA: { 2025: 100000 }, SD: { 2025: 100000 } },
+        populations: { LA: { 2025: 10000000 }, SD: { 2025: 10000000 } },
         dailyCounts: [
-          { city: 'LA', date: '2025-01-01', category: 'Homicide', count: 1 },
-          { city: 'LA', date: '2025-01-02', category: 'Homicide', count: 4 },
+          { city: 'LA', date: '2025-01-01', category: 'Homicide', count: 100 },
+          { city: 'LA', date: '2025-01-02', category: 'Homicide', count: 400 },
         ],
       };
       ({ document } = loadPage());
@@ -276,9 +302,30 @@ describe('Statistics tab', () => {
       const page = await importFrontend('dashboard/statistics.js');
       page.setUpStatistics(data);
       page.renderStatistics(data);
+      const input = document.getElementById('statsThresholdInput');
+      assert.deepEqual([input.min, input.max, input.step, input.value], ['1', '70', '1', '20']);
+      assert.match(question(), /at least 20 offenses per 100,000 residents\?$/);
       setThreshold('2');
-      assert.deepEqual(cityRows(), ['Los Angeles | 1 of 2 days | 50.0% | hold 80.0% of its offenses']);
-      assert.match(document.getElementById('statsThresholdOutput').textContent, /\(offenses per 100,000 residents per day\)/);
+      assert.deepEqual(cityRows(), ['Los Angeles | 1 of 2 days | 50.0% | those days hold 80.0% of its offenses']);
+    });
+
+    it('starts the slider over when the measure changes', async () => {
+      const page = await renderBig({});
+      setThreshold('700');
+      filters.measure = 'rate';
+      page.renderStatistics(BIG);
+      assert.equal(document.getElementById('statsThresholdInput').value, '20');
+      filters.measure = 'count';
+      page.renderStatistics(BIG);
+      assert.equal(document.getElementById('statsThresholdInput').value, '400');
+    });
+
+    it('names the span of days the question asks about', () => {
+      const cities = [{ first_date: '2020-01-01', last_date: '2026-12-08' }, { first_date: '2020-01-01', last_date: '2026-11-28' }];
+      assert.equal(stats.thresholdPeriod('2020-01-01', '2026-12-08', cities), 'since 2020');
+      assert.equal(stats.thresholdPeriod('2019-06-01', '2026-12-31', cities), 'since 2020');
+      assert.equal(stats.thresholdPeriod('2021-03-05', '2026-12-08', cities), 'since Mar 5, 2021');
+      assert.equal(stats.thresholdPeriod('2020-01-01', '2023-06-30', cities), 'between Jan 1, 2020 and Jun 30, 2023');
     });
 
     it('works out the figures from a city\'s days and counts', () => {
@@ -291,78 +338,60 @@ describe('Statistics tab', () => {
       assert.deepEqual(stats.thresholdFigures(new Map(), new Map(), 1), { days: 0, totalDays: 0, dayShare: 0, offenseShare: 0 });
     });
 
-    it('suggests the median day in the empty box, for the measure shown', async () => {
-      await render({});
-      // LA's days: 4, 6, 0, 0; SD's: 2, 0. The median of all six is 1.
-      assert.equal(document.getElementById('statsThresholdInput').placeholder, 'e.g. 1');
-    });
-
-    it('names the unit of the current measure', async () => {
-      await render({});
-      assert.equal(document.getElementById('statsThresholdLabel').textContent, 'Threshold (offenses per day):');
-      await render({ measure: 'rate' });
-      assert.equal(
-        document.getElementById('statsThresholdLabel').textContent,
-        'Threshold (offenses per 100,000 residents per day):',
-      );
-    });
-
     it('says so when a city has no data in the selected dates', async () => {
-      await render({ start: '2025-01-03', end: '2025-01-04' });
-      setThreshold('1');
+      await renderBig({ start: '2025-01-03', end: '2025-01-04' });
       assert.equal(cityRows()[1], 'San Diego | No data in the selected dates');
     });
 
-    it('rejects a negative threshold, and keeps the records switch off until a valid one', async () => {
-      await render({});
-      const records = document.getElementById('statsThresholdRecords');
-      assert.equal(records.disabled, true);
-      assert.equal(setThreshold('-1'), 'Please enter a valid non-negative number.');
-      assert.equal(records.disabled, true);
-      setThreshold('3');
-      assert.equal(records.disabled, false);
+    it('counts the slider as a setting only when it is moved, and Reset puts it back', async () => {
+      await renderBig({});
+      const badge = document.querySelector('#statsSettings .modified-badge');
+      assert.equal(badge.hidden, true);
+      setThreshold('500');
+      assert.equal(badge.hidden, false);
+      [...document.querySelectorAll('#statsSettings button')].find((button) => /Reset/.test(button.textContent)).click();
+      assert.equal(document.getElementById('statsThresholdInput').value, '400');
+      assert.equal(badge.hidden, true);
     });
 
-    it('narrows the records table, and its count, to the rows of the days at or above the threshold', async () => {
-      await render({});
+    it('narrows the records table, and its count, to the rows of the days at or above the number', async () => {
+      await renderBig({});
       const tableRows = () => [...document.querySelectorAll('#statsTableBody tr')].map((row) => row.children[0].textContent + ' ' + row.children[3].textContent);
       assert.equal(tableRows().length, 3);
-      setThreshold('5');
+      setThreshold('500');
       const records = document.getElementById('statsThresholdRecords');
       records.checked = true;
       records.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
-      // Only LA's Jan 2, with 6 Burglaries, reaches 5.
+      // Only LA's Jan 2, with 600 Burglaries, reaches 500.
       assert.deepEqual(tableRows(), ['2025-01-02 Burglary']);
-      assert.match(document.getElementById('statsTableCount').textContent, /on the 1 city-days at or above 5 offenses per day/);
-      // A new threshold redraws the narrowed table.
-      setThreshold('4');
+      assert.match(document.getElementById('statsTableCount').textContent, /on the 1 city-days at or above 500 offenses per day/);
+      // A new number redraws the narrowed table.
+      setThreshold('400');
       assert.deepEqual(tableRows().sort(), ['2025-01-01 Homicide', '2025-01-02 Burglary']);
-      // Clearing the threshold shows every record again, with the switch kept but unusable.
-      setThreshold('');
+      // Switched off, every record shows again.
+      records.checked = false;
+      records.dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
       assert.equal(tableRows().length, 3);
-      assert.equal(records.disabled, true);
     });
 
-    it('draws the threshold on the box plot as a dashed line, and none above every day', async () => {
+    it('draws the number on the box plot as a dashed line, and none above every day', async () => {
       const theme = { reference: '#9ca3af', text: '#374151' };
       const marks = stats.thresholdMarks(5, 6, theme, 1.5);
       assert.deepEqual(marks.shapes[0].line, { color: '#9ca3af', width: 1.5, dash: 'dash' });
       assert.deepEqual([marks.shapes[0].y0, marks.shapes[0].y1], [5, 5]);
-      assert.equal(marks.annotations[0].text, 'Threshold 5');
+      assert.equal(marks.annotations[0].text, 'At least 5');
       assert.deepEqual(stats.thresholdMarks(7, 6, theme, 1.5), { shapes: [], annotations: [] });
       assert.deepEqual(stats.thresholdMarks(null, 6, theme, 1.5), { shapes: [], annotations: [] });
 
       let layout = null;
       ({ document } = loadPage());
       globalThis.Plotly = { react(element, traces, drawnLayout) { if (element.id === 'statsBoxChart') layout = drawnLayout; } };
-      const input = document.getElementById('statsThresholdInput');
-      input.value = '5';
       ({ filters } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href));
       Object.assign(filters, { cities: ['LA', 'SD'], categories: ['Homicide', 'Burglary'], start: '2025-01-01', end: '2025-01-04', measure: 'count' });
       const page = await importFrontend('dashboard/statistics.js');
-      page.setUpStatistics(DATA);
-      page.renderStatistics(DATA);
-      assert.equal(layout.shapes[0].y0, 5);
+      page.setUpStatistics(BIG);
+      page.renderStatistics(BIG);
+      assert.equal(layout.shapes[0].y0, 400);
     });
   });
 });
