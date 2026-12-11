@@ -353,12 +353,12 @@
 
   /* Statistics tab */
   --dashboard-stats-card-city-size: var(--size-ui);
-  --dashboard-stats-card-total-size: 26px;
-  --dashboard-stats-card-unit-size: var(--size-small);
-  --dashboard-stats-card-days-size: var(--size-caption);
-  --dashboard-stats-card-rows-size: 12.5px;
-  --dashboard-threshold-size: var(--size-small);
-  --dashboard-threshold-input-size: var(--size-small);
+  --dashboard-stats-card-total-size: 28px;
+  --dashboard-stats-card-unit-size: 20px ;
+  --dashboard-stats-card-days-size: 20px ;
+  --dashboard-stats-card-rows-size: 16px;
+  --dashboard-threshold-size: 16px;
+  --dashboard-threshold-input-size: 16px;
   --dashboard-threshold-question-size: 22px;     /* the card's question, with the slider's number */
   --dashboard-threshold-track-height: 8px;       /* the slider's bar: --accent up to the knob, --accent-tint after */
   --dashboard-threshold-knob-width: 12px;        /* the slider's knob, a tall rounded bar in --accent */
