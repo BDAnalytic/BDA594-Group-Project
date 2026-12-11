@@ -333,6 +333,15 @@ describe('what a saved figure says above the picture', () => {
     assert.ok(map.lines.includes('Map months.'));
     assert.ok(map.legend.items.length >= 2);
     assert.ok(map.legend.items.every((item) => item.label && item.color));
+    // With Per-city scale on, each map carries its own city's key, not another's.
+    byId('mapScaleToggle').click();
+    const labels = (index) => captionOf('mapPanel', index).legend.items.map((item) => item.label);
+    const ownKey = (code) => [...document.querySelectorAll(`#mapGrid .map-city[data-city="${code}"] .map-city-legend > div`)]
+      .map((row) => row.textContent.trim());
+    assert.deepEqual(labels(0), ownKey('LA'));
+    assert.deepEqual(labels(1), ownKey('SD'));
+    assert.notDeepEqual(labels(0), labels(1));
+    byId('mapScaleToggle').click();
     openTab('correlation');
     const scatter = captionOf('correlationPanel');
     assert.match(scatter.title, /ρ/);

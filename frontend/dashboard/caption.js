@@ -49,7 +49,10 @@ export function dashboardCaption(data, { button, name }, contextFor = {}) {
   const warning = document.getElementById('filterNote');
   if (warning && !warning.hidden && !lines.some((line) => /undercount/.test(line))) lines.push(warning.textContent.trim());
   const legend = tab === 'map'
-    ? legendOf(button.closest('.map-row')?.querySelector('.map-legend') ?? document.getElementById('mapLegend'))
+    // A map with Per-city scale on has a legend of its own; otherwise its row's, or the shared one.
+    ? legendOf(button.closest('.map-city')?.querySelector('.map-city-legend:not(:empty)')
+      ?? button.closest('.map-row')?.querySelector(':scope > .map-legend')
+      ?? document.getElementById('mapLegend'))
     : null;
   return { title: heading || name, lines, legend };
 }

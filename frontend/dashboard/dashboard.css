@@ -151,10 +151,12 @@
   }
 }
 
-/* Each panel spans four shared rows (title, note, map, area reader), so the maps line up whatever the note length. */
+/* Each panel spans five shared rows (title, note, its own legend, map, area reader), so the maps line
+   up whatever the note or legend length. Each part keeps its row, so an empty legend leaves its row
+   empty rather than pulling the map up into it. */
 .map-city {
   display: grid;
-  grid-row: span 4;
+  grid-row: span 5;
   grid-template-rows: subgrid;
   row-gap: 6px;
   margin-bottom: 16px;
@@ -163,6 +165,18 @@
 
 .map-city[hidden] {
   display: none;
+}
+
+.map-city > .figure-head { grid-row: 1; }
+.map-city > .map-city-note { grid-row: 2; }
+.map-city > .map-city-legend { grid-row: 3; }
+.map-city > .map-chart { grid-row: 4; }
+.map-city > .map-area-reader { grid-row: 5; }
+
+/* A panel's own legend, under Per-city scale: the shared legend's look, without its space below. */
+.map-city-legend {
+  margin-bottom: 0;
+  align-self: start;
 }
 
 .map-city-title {

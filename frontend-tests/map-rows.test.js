@@ -71,13 +71,14 @@ function pooledCounts(itemName, cities) {
 
 const { document } = loadPage();
 const data = makeData();
-const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
+const { filters, setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
 const { MAX_MAP_ROWS, quantileBreaks, renderMap, setUpMap } = await import(pathToFileURL(join(FRONTEND, 'dashboard/map.js')).href);
 setUpFilterBar(data, () => renderMap(data));
 setUpMap(data);
 renderMap(data);
 
 const toggle = () => document.getElementById('mapRowsToggle');
+const scaleToggle = () => document.getElementById('mapScaleToggle');
 const note = () => document.getElementById('mapNote').textContent;
 const rowSections = () => [...document.querySelectorAll('#mapRows .map-row')];
 const shownRows = () => rowSections().filter((section) => !section.hidden);
@@ -106,6 +107,7 @@ function setUp() {
   clickPill(document, 'groupPills', 'All');
   clickPill(document, 'groupPills', 'Violent');
   if (toggle().getAttribute('aria-pressed') === 'true') toggle().click();
+  if (scaleToggle().getAttribute('aria-pressed') === 'true') scaleToggle().click();
   clickPill(document, 'groupPills', 'All');
 }
 
@@ -280,5 +282,79 @@ describe('Per-crime map rows', () => {
     assert.doesNotMatch(note(), /per-crime row/i);
     toggle().click();
     assert.deepEqual(shownRows(), [row]);
+  });
+});
+
+describe('Per-city map scale', () => {
+  /** A city's counts for the categories in `names`, in its places' order. */
+  const cityCounts = (city, names) => (city === 'LA' ? AREAS : ZIPS[city]).map((_, i) => expectedCount(city, i + 1, names));
+
+  /** Checks each showing panel in `container` against a legend and shades of its own city's counts. */
+  function assertOwnScales(container, names) {
+    for (const panel of panelsOf(container).filter((candidate) => !candidate.hidden)) {
+      const city = panel.dataset.city;
+      const counts = cityCounts(city, names);
+      const legend = legendOf(panel);
+      assert.deepEqual(legend.map(([range]) => range), expectedRanges(counts), city);
+      const breaks = quantileBreaks(counts, 7);
+      const places = city === 'LA' ? AREAS : ZIPS[city];
+      for (const { feature, style } of shadedFeatures(panel)) {
+        const place = city === 'LA' ? feature.properties.area_name : feature.properties.ZIP_CODE;
+        const count = expectedCount(city, places.indexOf(place) + 1, names);
+        assert.equal(style.fillColor, legend[breaks.filter((bound) => count >= bound).length][1], `${city} ${place}`);
+      }
+    }
+  }
+
+  it('starts off, with one shared legend and none on the panels', () => {
+    setUp();
+    assert.equal(scaleToggle().getAttribute('aria-pressed'), 'false');
+    assert.equal(scaleToggle().disabled, false);
+    assert.ok(legendOf(document.getElementById('mapLegend')).length > 0);
+    for (const panel of panelsOf(document.getElementById('mapGrid'))) assert.equal(panel.querySelector('.map-city-legend').innerHTML, '');
+  });
+
+  it('gives each city its own scale and legend in place of the shared one, and says so', () => {
+    setUp();
+    scaleToggle().click();
+    assert.equal(scaleToggle().getAttribute('aria-pressed'), 'true');
+    assert.equal(document.getElementById('mapLegend').innerHTML, '');
+    assertOwnScales(document.getElementById('mapGrid'), filters.categories);
+    // The cities differ, so their scales do: LA's areas count twice as much as a ZIP in the same place.
+    const [la, sd] = panelsOf(document.getElementById('mapGrid')).map((panel) => legendOf(panel).map(([range]) => range));
+    assert.notDeepEqual(la, sd);
+    assert.match(note(), /Each city has its own scale and legend/);
+    assert.doesNotMatch(note(), /Counts are not comparable across cities/);
+  });
+
+  it('works with the per-crime rows: each row keeps its hue, each map its own scale', () => {
+    setUp();
+    clickPill(document, 'groupPills', 'Violent');
+    clickPill(document, 'categoryPills', 'Burglary');
+    toggle().click();
+    scaleToggle().click();
+    for (const section of shownRows()) {
+      assert.equal(section.querySelector(':scope > .map-legend').innerHTML, '', section.dataset.item);
+      assertOwnScales(section, categoriesOf(section.dataset.item));
+    }
+    assert.match(note(), /Each per-crime row has its own color, and each of its maps its own scale\./);
+  });
+
+  it('goes back to the shared scale when turned off, clearing the panels\' legends', () => {
+    setUp();
+    scaleToggle().click();
+    scaleToggle().click();
+    assert.equal(scaleToggle().getAttribute('aria-pressed'), 'false');
+    assert.ok(legendOf(document.getElementById('mapLegend')).length > 0);
+    for (const panel of panelsOf(document.getElementById('mapGrid'))) assert.equal(panel.querySelector('.map-city-legend').innerHTML, '');
+    assert.doesNotMatch(note(), /its own scale/);
+  });
+
+  it('keeps a city alone on the map on its own scale, without the comparison note', () => {
+    setUp();
+    showCities(['SD']);
+    scaleToggle().click();
+    assertOwnScales(document.getElementById('mapGrid'), filters.categories);
+    assert.doesNotMatch(note(), /Each city has its own scale/);
   });
 });
