@@ -206,6 +206,21 @@ function mixHex(from, to, fraction) {
   return `#${channels.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
 }
 
+// A year's shade runs from this far toward the surface (the oldest year), through the color itself
+// at YEAR_BASE_AT, to this far toward the theme's line.toward (the newest).
+const YEAR_FADE = 0.65;
+const YEAR_BASE_AT = 0.65;
+const YEAR_DEEPEN = 0.5;
+
+/**
+ * The shade of `base` for a year `position` of the way from the oldest (0) to the newest (1): older
+ * years fade into the surface and newer ones stand out from it, in both themes.
+ */
+export function yearShade(base, position, theme = themeColors()) {
+  if (position < YEAR_BASE_AT) return mixHex(base, theme.surface, ((YEAR_BASE_AT - position) / YEAR_BASE_AT) * YEAR_FADE);
+  return mixHex(base, theme.line.toward, ((position - YEAR_BASE_AT) / (1 - YEAR_BASE_AT)) * YEAR_DEEPEN);
+}
+
 // How far a dimmed mark's color moves toward the surface behind it.
 const DIM_FRACTION = 0.5;
 

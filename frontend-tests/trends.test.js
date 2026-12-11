@@ -278,13 +278,14 @@ describe('Seven items', () => {
       assert.deepEqual(traces.map((trace) => sum(trace.y)), [pickedTotal('LA') * DAYS, pickedTotal('SD') * DAYS]);
       assert.equal(layout.yaxis2, undefined);
       assert.deepEqual(layout.annotations.map((label) => label.text), ['San Diego', 'Los Angeles']);
-      assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined']
-        .map((label) => [label, String(label === plotType), true]));
+      // Years overlaid works with any number of crimes, so it stays open.
+      assert.deepEqual(plotTypeState(), [...['Per city', 'Per crime', 'Combined']
+        .map((label) => [label, String(label === plotType), true]), ['Years overlaid', 'false', false]]);
       assert.match(note(), /Showing one summed line per city: pick 6 or fewer crimes to see each separately\. A whole crime group counts as one\./);
 
       clickPill(document, 'groupPills', 'All');
       const restored = drawn;
-      assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined']
+      assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined', 'Years overlaid']
         .map((label) => [label, String(label === plotType), false]));
       assert.equal(restored.traces.length, 10);
       assert.ok(restored.traces.every((trace) => trace.line.width === 2));

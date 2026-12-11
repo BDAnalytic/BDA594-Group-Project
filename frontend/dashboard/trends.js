@@ -1,7 +1,8 @@
 // Trends tab: offenses over time, with a line per city and picked crime, in panels per city, per crime or on one plot.
 // A rolling average is drawn over the daily counts, which the Counts button dims, hides or emphasizes.
+// The Years overlaid plot type (trends-years.js) instead draws a line per year from January to December.
 
-import { PER_RESIDENTS, addDays, datesBetween, populationFor } from '../shared/data.js';
+import { addDays } from '../shared/data.js';
 import {
   AXIS_TITLE_SIZE, CHART_FONT_SIZE, HEADING_HEIGHT, LABEL_GAP, baseLayout, drawChart, formatDate, formatMonth, headingAbove, itemLineColor, joinNames, legendAbove,
   themeColors,
@@ -9,6 +10,8 @@ import {
 import { describeCrimes, filters, selectionItems } from './filters.js';
 import { settingsSummary } from '../shared/controls.js';
 import { createPills } from './pills.js';
+import { dailyValues, trailingAverage } from './series.js';
+import { MAX_SPLIT, yearsAxisTitle, yearsCard, yearsChart, yearsNotes } from './trends-years.js';
 
 /** Past this many selection items, the chart falls back to one summed line per city. */
 export const MAX_ITEMS = 6;
@@ -61,11 +64,17 @@ const SERIES_STYLES = {
 
 const elements = Object.fromEntries([
   'trendPlotType', 'trendGranularity', 'trendRolling', 'trendCounts', 'trendIndexed', 'trendChart', 'trendNote', 'trendSettings',
+  'trendGranularityField', 'trendRollingField', 'trendYearCrimes', 'trendYearCrimesField', 'trendYearScale', 'trendYearScaleField',
+  'trendYearRolling', 'trendYearRollingField',
 ].map((id) => [id, document.getElementById(id)]));
 
 let plotTypePills = null;
 let granularityPills = null;
 let rollingPills = null;
+// The Years overlaid view's own controls.
+let yearCrimesPills = null;
+let yearScalePills = null;
+let yearRollingPills = null;
 let settings = null;
 // Kept while the button is hidden, so it comes back as it was left.
 let countsMode = 'dimmed';
@@ -92,46 +101,6 @@ function drawnKinds(options) {
 /** The longest average shown, or null with no average. */
 function longestWindow(options) {
   return options.windows.length ? Math.max(...options.windows) : null;
-}
-
-/**
- * The city's offenses in `categories` (or offenses per 100,000 residents) on every day it has
- * data, at 0 on days with none. Rates use the population of each day's year.
- */
-function dailyValues(data, city, categories) {
-  const totals = new Map();
-  for (const row of data.dailyCounts) {
-    if (row.city === city && categories.has(row.category)) {
-      totals.set(row.date, (totals.get(row.date) ?? 0) + row.count);
-    }
-  }
-  const { first_date: first, last_date: last } = data.cities[city];
-  return datesBetween(first, last).map((date) => {
-    const count = totals.get(date) ?? 0;
-    const population = populationFor(data, city, Number(date.slice(0, 4)));
-    return { date, value: filters.measure === 'rate' ? (count * PER_RESIDENTS) / population : count };
-  });
-}
-
-/**
- * Mean of each day and the days before it; null until a full window is available. A window with
- * no offenses is exactly 0: the running sum can keep a rounding residue after its last nonzero
- * day leaves, and indexing would treat that residue as a real first value.
- */
-function trailingAverage(points, days) {
-  let sum = 0;
-  let nonZeroDays = 0;
-  return points.map((point, i) => {
-    sum += point.value;
-    if (point.value !== 0) nonZeroDays += 1;
-    if (i >= days) {
-      const leaving = points[i - days].value;
-      sum -= leaving;
-      if (leaving !== 0) nonZeroDays -= 1;
-    }
-    if (i < days - 1) return { date: point.date, value: null };
-    return { date: point.date, value: nonZeroDays ? sum / days : 0 };
-  });
 }
 
 /** First day of the week (Monday) or month containing the date. */
@@ -540,13 +509,135 @@ function paintCountsButton(visible) {
   button.setAttribute('aria-pressed', String(countsMode !== 'dimmed'));
 }
 
+/**
+ * Lays titled panels down the plot, each with a y axis of its own, over one x axis drawn under the
+ * bottom panel, and sets the y title they share down the left of the stack.
+ */
+function stackPanels(plotLayout, titles, { plotHeight, axisStyle, yTitle, margin, theme }) {
+  plotLayout.xaxis.anchor = `y${titles.length}`;
+  const gap = PANEL_GAP_PX / plotHeight;
+  const panelHeight = (1 - gap * (titles.length - 1)) / titles.length;
+  titles.forEach((title, i) => {
+    const top = 1 - i * (panelHeight + gap);
+    plotLayout[i === 0 ? 'yaxis' : `yaxis${i + 1}`] = {
+      ...axisStyle,
+      domain: [Math.max(0, top - panelHeight), top],
+    };
+    plotLayout.annotations.push(headingAbove(title, top, theme.text));
+  });
+  plotLayout.annotations.push({
+    name: SHARED_Y_TITLE, text: yTitle, textangle: -90, showarrow: false,
+    xref: 'paper', yref: 'paper', x: 0, y: 0.5, xanchor: 'left', yanchor: 'middle', xshift: -margin.l,
+    font: { size: AXIS_TITLE_SIZE, color: theme.text },
+  });
+}
+
+/** The Years overlaid view's settings. Separate panels are drawn only for 2 to MAX_SPLIT crimes. */
+function readYearOptions(items) {
+  return {
+    window: Number(yearRollingPills.value),
+    percent: yearScalePills.value === 'percent',
+    split: yearCrimesPills.value === 'split' && items.length > 1 && items.length <= MAX_SPLIT,
+  };
+}
+
+/** Shows the controls the plot type uses, and hides the others, which keep their values. */
+function paintControls(years, items) {
+  elements.trendGranularityField.hidden = years;
+  elements.trendRollingField.hidden = years;
+  elements.trendIndexed.hidden = years;
+  elements.trendYearRollingField.hidden = !years;
+  elements.trendYearScaleField.hidden = !years;
+  elements.trendYearCrimesField.hidden = !years || items.length < 2;
+  // Past MAX_SPLIT crimes only "Added together" can be drawn, and shows as pressed; the choice is kept.
+  const canSplit = items.length <= MAX_SPLIT;
+  for (const pill of elements.trendYearCrimes.children) {
+    pill.disabled = pill.dataset.value === 'split' && !canSplit;
+    pill.setAttribute('aria-pressed', String(pill.dataset.value === (canSplit ? yearCrimesPills.value : 'sum')));
+  }
+}
+
+/** Draws the Years overlaid view. */
+function renderYears(data, items) {
+  const options = readYearOptions(items);
+  const theme = themeColors();
+  const chart = yearsChart(data, items, options, theme);
+  const titles = chart.panels.map((panel) => panel.title);
+  const hasData = chart.panels.some((panel) => panel.lines.length);
+  const singlePanel = titles.length === 1;
+  const height = singlePanel ? 480 : 120 + 220 * titles.length;
+  const headingSpace = LABEL_GAP + HEADING_HEIGHT;
+  const margin = { t: headingSpace + LABEL_GAP + LEGEND_ROW_HEIGHT + 8, r: 16, b: 40 };
+  const plotHeight = height - margin.t - margin.b;
+  const titleLines = wrapWords(yearsAxisTitle(options), singlePanel ? TITLE_LINE_CHARS : Math.floor((plotHeight * 0.9) / TITLE_CHAR_PX));
+  const yTitle = titleLines.join('<br>');
+  margin.l = singlePanel ? 56 + 16 * titleLines.length : TICK_LABEL_SPACE + LABEL_GAP + TITLE_LINE_PX * titleLines.length;
+  // Each y axis fits its lines rather than starting at 0, which would flatten the seasons out of sight.
+  const axisStyle = {
+    gridcolor: theme.grid, zeroline: false, tickformat: ',', rangemode: 'normal',
+    ...(options.percent ? { ticksuffix: '%' } : {}),
+  };
+  const plotLayout = {
+    ...baseLayout(),
+    height,
+    margin,
+    hovermode: 'x unified',
+    showlegend: hasData,
+    legend: legendAbove(plotHeight, {}, HEADING_HEIGHT + LABEL_GAP),
+    // Keeps the years hidden from the key hidden when the filters change.
+    uirevision: 'years',
+    xaxis: {
+      type: 'date', range: ['2000-01-01', '2000-12-31'], dtick: 'M1', tickformat: '%b', gridcolor: theme.grid,
+      showspikes: true, spikemode: 'across', spikesnap: 'hovered data', spikethickness: 1, spikedash: 'solid', spikecolor: theme.grid,
+      ticklabelstandoff: 6,
+    },
+    annotations: [],
+    // In percentages, a dashed line at 100% marks each year's average day.
+    shapes: options.percent ? titles.map((_, i) => ({
+      type: 'line', layer: 'below', xref: 'paper', x0: 0, x1: 1, yref: i ? `y${i + 1}` : 'y', y0: 100, y1: 100,
+      line: { color: theme.reference, width: 1.5, dash: 'dash' },
+    })) : [],
+  };
+  if (singlePanel) {
+    plotLayout.yaxis = { ...axisStyle, title: { text: yTitle } };
+    plotLayout.annotations.push(headingAbove(titles[0], 1, theme.text));
+  } else {
+    stackPanels(plotLayout, titles, { plotHeight, axisStyle, yTitle, margin, theme });
+  }
+  if (!hasData) {
+    plotLayout.annotations = [{
+      text: `No ${options.window}-day averages in this date range. Widen the range.`,
+      xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, showarrow: false, font: { color: theme.text, size: 14 },
+    }];
+  }
+  const describe = ([point]) => {
+    const trace = point ? chart.traces[point.curveNumber] : null;
+    const date = trace?.x[point.pointIndex ?? point.pointNumber];
+    return date && trace.meta ? yearsCard(chart.panels[trace.meta.panel], date, options) : null;
+  };
+  drawChart(elements.trendChart, chart.traces, plotLayout, {}, describe);
+  elements.trendNote.textContent = yearsNotes(data, items, options, chart);
+}
+
 /** Draws the Trends chart from the shared filters and this tab's controls. */
 export function renderTrends(data) {
   const options = readOptions();
   const items = selectionItems(data);
+  const years = options.plotType === 'years';
+  paintControls(years, items);
+  // Past MAX_ITEMS crimes the first three plot types all draw one line per city, so they can't be
+  // picked between. In Years overlaid they stay open, as the way back.
+  for (const pill of elements.trendPlotType.children) {
+    pill.disabled = !years && items.length > MAX_ITEMS && pill.dataset.value !== 'years';
+  }
+  if (years) {
+    paintCountsButton(false);
+    renderYears(data, items);
+    settings?.update();
+    return;
+  }
   const layout = plan(items, options);
   rollingPills.setDisabled(options.granularity !== 'day');
-  plotTypePills.setDisabled(layout.overLimit);
   paintCountsButton(options.windows.length > 0);
 
   const theme = themeColors();
@@ -617,30 +708,13 @@ export function renderTrends(data) {
     plotLayout.xaxis.rangeslider.range = range;
   }
 
-  const heading = (title, top) => headingAbove(title, top, theme.text);
   if (singlePanel) {
     // A lone city or crime panel keeps its heading; the combined plot has none.
     plotLayout.yaxis = { ...axisStyle, title: { text: yTitle } };
-    if (panels[0]) plotLayout.annotations.push(heading(panels[0], 1));
+    if (panels[0]) plotLayout.annotations.push(headingAbove(panels[0], 1, theme.text));
     if (showEndLabels) plotLayout.annotations.push(...endLabels(lines, traces, options, (height - margin.t - margin.b) * 0.8));
   } else {
-    // Panels share the x axis, drawn under the bottom panel; each keeps its own y scale.
-    plotLayout.xaxis.anchor = `y${panels.length}`;
-    const gap = PANEL_GAP_PX / plotHeight;
-    const panelHeight = (1 - gap * (panels.length - 1)) / panels.length;
-    panels.forEach((title, i) => {
-      const top = 1 - i * (panelHeight + gap);
-      plotLayout[i === 0 ? 'yaxis' : `yaxis${i + 1}`] = {
-        ...axisStyle,
-        domain: [Math.max(0, top - panelHeight), top],
-      };
-      plotLayout.annotations.push(heading(title, top));
-    });
-    plotLayout.annotations.push({
-      name: SHARED_Y_TITLE, text: yTitle, textangle: -90, showarrow: false,
-      xref: 'paper', yref: 'paper', x: 0, y: 0.5, xanchor: 'left', yanchor: 'middle', xshift: -margin.l,
-      font: { size: AXIS_TITLE_SIZE, color: theme.text },
-    });
+    stackPanels(plotLayout, panels, { plotHeight, axisStyle, yTitle, margin, theme });
   }
 
   if (!hasData) {
@@ -666,7 +740,20 @@ export function setUpTrends(data) {
     { value: 'city', label: 'Per city' },
     { value: 'crime', label: 'Per crime' },
     { value: 'combined', label: 'Combined' },
+    { value: 'years', label: 'Years overlaid' },
   ], 'city', redraw);
+  yearCrimesPills = createPills(elements.trendYearCrimes, [
+    { value: 'sum', label: 'Added together' },
+    { value: 'split', label: 'Separate panels' },
+  ], 'sum', redraw);
+  yearScalePills = createPills(elements.trendYearScale, [
+    { value: 'count', label: 'Offenses' },
+    { value: 'percent', label: '% of year\'s average' },
+  ], 'count', redraw);
+  yearRollingPills = createPills(elements.trendYearRolling, [
+    { value: '7', label: '7-day' },
+    { value: '28', label: '28-day' },
+  ], '28', redraw);
   granularityPills = createPills(elements.trendGranularity, [
     { value: 'day', label: 'Day' },
     { value: 'week', label: 'Week' },
@@ -687,12 +774,15 @@ export function setUpTrends(data) {
     elements.trendIndexed.setAttribute('aria-pressed', String(!on));
     redraw();
   });
-  // The tab's own settings: a count of those changed, and one button that puts all five back. The
+  // The tab's own settings: a count of those changed, and one button that puts them all back. The
   // filters above, and the chart's zoom, are not part of it.
   settings = settingsSummary('Trends', changedTrendSettings, () => {
     plotTypePills.select('city');
     granularityPills.select('day');
     rollingPills.select('0');
+    yearCrimesPills.select('sum');
+    yearScalePills.select('count');
+    yearRollingPills.select('28');
     countsMode = 'dimmed';
     elements.trendIndexed.setAttribute('aria-pressed', 'false');
     redraw();
@@ -701,11 +791,20 @@ export function setUpTrends(data) {
 }
 
 /**
- * How many of the tab's five settings differ from their defaults: Plot type, Period, Rolling average,
- * Counts and Index. Counts is counted only while its button shows, with a rolling average on.
+ * How many of the tab's settings differ from their defaults, counting only those the plot type shows:
+ * Plot type, then Period, Rolling average, Counts and Index, or in Years overlaid, Crimes, Y axis and
+ * Rolling average. Counts is counted only while its button shows, with a rolling average on.
  */
 export function changedTrendSettings() {
   const options = readOptions();
+  if (options.plotType === 'years') {
+    return [
+      true,
+      yearCrimesPills.value !== 'sum',
+      yearScalePills.value !== 'count',
+      yearRollingPills.value !== '28',
+    ].filter(Boolean).length;
+  }
   return [
     plotTypePills.value !== 'city',
     granularityPills.value !== 'day',

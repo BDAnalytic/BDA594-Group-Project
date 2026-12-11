@@ -315,11 +315,23 @@
           <span class="field-label" id="trendPlotTypeLabel">Plot type</span>
           <div id="trendPlotType" class="pill-group" role="group" aria-labelledby="trendPlotTypeLabel"></div>
         </div>
-        <div class="filter-field">
+        <div class="filter-field" id="trendYearCrimesField" hidden>
+          <span class="field-label" id="trendYearCrimesLabel">Crimes</span>
+          <div id="trendYearCrimes" class="pill-group" role="group" aria-labelledby="trendYearCrimesLabel"></div>
+        </div>
+        <div class="filter-field" id="trendYearScaleField" hidden>
+          <span class="field-label" id="trendYearScaleLabel">Y axis</span>
+          <div id="trendYearScale" class="pill-group" role="group" aria-labelledby="trendYearScaleLabel"></div>
+        </div>
+        <div class="filter-field" id="trendYearRollingField" hidden>
+          <span class="field-label" id="trendYearRollingLabel">Rolling average</span>
+          <div id="trendYearRolling" class="pill-group" role="group" aria-labelledby="trendYearRollingLabel"></div>
+        </div>
+        <div class="filter-field" id="trendGranularityField">
           <span class="field-label" id="trendGranularityLabel">Period</span>
           <div id="trendGranularity" class="pill-group" role="group" aria-labelledby="trendGranularityLabel"></div>
         </div>
-        <div class="filter-field">
+        <div class="filter-field" id="trendRollingField">
           <span class="field-label" id="trendRollingLabel">Rolling average</span>
           <div id="trendRolling" class="pill-group" role="group" aria-labelledby="trendRollingLabel"></div>
         </div>
@@ -330,8 +342,10 @@
       <div id="trendChart" class="chart"></div>
       <p id="trendNote" class="subtle chart-note"></p>
       <details class="explain">
-        <summary>What Period, Rolling average and Index do</summary>
+        <summary>What the controls do</summary>
         <dl>
+          <dt>Years overlaid</dt>
+          <dd>Draws each year as its own line from January to December, one panel per city, so the same season can be compared across years. With 2 or 3 crimes picked, Crimes can add them together or give each its own panel. Y axis shows the offenses themselves, or each year as a percentage of its own average day, which sets aside the years' different levels so the seasonal shape stands out. The last 30 days of data are dotted, as late reports may still be missing from them.</dd>
           <dt>Period</dt>
           <dd>Day plots each day's value. Week (Monday to Sunday) and Month add the days up, and a week or month only partly inside the dates or the city's data is left out, so a short period never looks like a drop.</dd>
           <dt>Rolling average</dt>
@@ -339,7 +353,7 @@
           <dt>Index to 100</dt>
           <dd>Each line is divided by its own first value and multiplied by 100, so 120 means 20% above where that line started. It compares change, not level: two lines at 100 can stand for very different numbers of offenses.</dd>
         </dl>
-        <p>The bar under the chart zooms the picture only. It does not change the Dates filter, the other tabs or the numbers behind any line. <a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+        <p>The bar under the chart (not shown with Years overlaid) zooms the picture only. It does not change the Dates filter, the other tabs or the numbers behind any line. <a href="about.html#methodology">How the data was prepared, in About</a>.</p>
       </details>
     </section>
 
