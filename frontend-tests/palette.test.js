@@ -69,7 +69,7 @@ describe('the chart and map colors in display.js', () => {
 
   it('are all named: every data color token has a hex value in display.js', () => {
     const named = new Set([...Object.keys(COLOR_TOKENS.themed), ...Object.keys(COLOR_TOKENS.fixed)]);
-    const data = Object.keys(LIGHT).filter((name) => /^--(city|group|sequential|map-row|diverging|chart)-/.test(name) || name === '--map-no-data');
+    const data = Object.keys(LIGHT).filter((name) => /^--(city|group|diverging|chart)-/.test(name) || name === '--map-no-data');
     assert.deepEqual(data.filter((name) => !named.has(name)), []);
     assert.deepEqual([...named].filter((name) => !data.includes(name)), []);
   });
@@ -83,11 +83,15 @@ describe('the chart and map colors in display.js', () => {
     }
   });
 
-  it('give the sequential ramp one hue and a lightness that falls at every step', () => {
-    const steps = [1, 2, 3, 4, 5, 6, 7].map((step) => parseOklch(value('light', `--sequential-${step}`)));
-    for (let i = 1; i < steps.length; i += 1) {
-      assert.ok(steps[i].l < steps[i - 1].l - 0.05, `step ${i + 1} is clearly darker than step ${i}`);
-      assert.ok(Math.abs(steps[i].h - steps[0].h) < 6, `step ${i + 1} keeps the hue`);
+  it('give each city\'s map ramp a lightness that falls at every step, in both themes', async () => {
+    const { THEMES, sequentialRamp } = await importFrontend('shared/display.js');
+    for (const theme of ['light', 'dark']) {
+      for (const [city, color] of Object.entries(THEMES[theme].cities)) {
+        const lightness = sequentialRamp(color).map((shade) => hexToOklab(shade)[0]);
+        for (let i = 1; i < lightness.length; i += 1) {
+          assert.ok(lightness[i] < lightness[i - 1] - 0.03, `${theme} ${city}: step ${i + 1} is clearly darker than step ${i}`);
+        }
+      }
     }
   });
 

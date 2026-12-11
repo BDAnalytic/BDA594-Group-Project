@@ -139,6 +139,11 @@
   background: var(--map-no-data);
 }
 
+/* A legend shared by several cities has their swatches side by side before each range. */
+.legend-swatch:has(+ .legend-swatch) {
+  margin-right: 2px;
+}
+
 .map-grid {
   display: grid;
   grid-template-columns: repeat(var(--cities, 1), minmax(0, 1fr));
@@ -192,6 +197,21 @@
 
 .section-card .map-city .map-city-title {
   margin: 0;
+}
+
+/* A dot in the city's color beside its name, as its map and legend swatches are shaded. */
+.map-city[data-city="LA"] { --city: var(--city-la); }
+.map-city[data-city="SD"] { --city: var(--city-sd); }
+.map-city[data-city="SF"] { --city: var(--city-sf); }
+
+.map-city-title::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--city);
+  content: "";
 }
 
 /* Beats .section-card h3, so panel titles read as headings rather than subheadings. */

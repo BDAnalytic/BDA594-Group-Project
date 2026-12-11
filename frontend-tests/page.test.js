@@ -244,12 +244,14 @@ describe('the page with all of Violent plus Burglary picked', () => {
     const legendRows = [...document.querySelectorAll('#mapLegend div')];
     const expectedRanges = bounds.slice(0, -1).map((low, i) => `${format(low)} – ${format(bounds[i + 1])}`);
     assert.deepEqual(legendRows.map((row) => row.textContent), expectedRanges);
-    const swatches = legendRows.map((row) => row.querySelector('.legend-swatch').getAttribute('style').match(/--swatch:(#\w+)/)[1]);
-    assert.equal(new Set(swatches).size, swatches.length);
+    // Each row has a swatch per city; a city's shades are all different.
+    const swatchesOf = (city) => legendRows.map((row) => row.querySelector(`.legend-swatch[data-city="${city}"]`).getAttribute('style').match(/--swatch:(#\w+)/)[1]);
+    for (const city of ['LA', 'SD', 'SF']) assert.equal(new Set(swatchesOf(city)).size, legendRows.length, city);
 
     for (const { label, count, fill } of shaded) {
       const classIndex = breaks.filter((bound) => count >= bound).length;
-      assert.equal(fill, swatches[classIndex], `${label}: ${count}`);
+      // The label starts with the area's city, whose swatch its shade should match.
+      assert.equal(fill, swatchesOf(label.slice(0, 2))[classIndex], `${label}: ${count}`);
     }
   });
 

@@ -182,18 +182,6 @@
   --group-vehicle: oklch(52.9% 0.18 142.5);
   --group-society: oklch(52.7% 0.197 283.4);
   --group-other: oklch(62.3% 0.191 24.9);
-  /* Sequential, few to many: the map's shading. One hue, lightness falling in even steps. */
-  --sequential-1: oklch(90.5% 0.041 252.8);
-  --sequential-2: oklch(81.2% 0.079 253.4);
-  --sequential-3: oklch(71.7% 0.118 253.6);
-  --sequential-4: oklch(62.2% 0.161 255.1);
-  --sequential-5: oklch(52.7% 0.15 255.9);
-  --sequential-6: oklch(43.3% 0.128 256.5);
-  --sequential-7: oklch(33.8% 0.103 256.9);
-  /* The base hue of each per-crime map row: purple, green, amber */
-  --map-row-1: oklch(54.1% 0.247 293);
-  --map-row-2: oklch(52.7% 0.137 150.1);
-  --map-row-3: oklch(55.53% 0.1455 49);
   /* Diverging, below to above a midpoint: the Day of week grid, with the surface at the midpoint.
      Teal and amber, so neither side reads as good or bad. */
   --diverging-low: oklch(70.4% 0.064 189.3);
@@ -321,9 +309,6 @@
   --group-property: oklch(62.2% 0.171 0.8);
   --group-society: oklch(67% 0.145 286.8);
   --group-other: oklch(66.9% 0.159 22.3);
-  --map-row-1: oklch(60.6% 0.219 292.7);
-  --map-row-2: oklch(63.1% 0.153 152.6);
-  --map-row-3: oklch(66.58% 0.1574 58.32);
   --diverging-low: oklch(51.1% 0.086 186.4);
   --diverging-high: oklch(55.53% 0.1455 49);
   --diverging-ink: oklch(100% 0 0);

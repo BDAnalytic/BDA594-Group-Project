@@ -72,12 +72,11 @@ function pooledCounts(itemName, cities) {
 const { document } = loadPage();
 const data = makeData();
 const { filters, setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
-const { MAX_MAP_ROWS, quantileBreaks, renderMap, setUpMap } = await import(pathToFileURL(join(FRONTEND, 'dashboard/map.js')).href);
+const { MAX_MAP_ROWS, MIN_MAP_ROWS, quantileBreaks, renderMap, setUpMap } = await import(pathToFileURL(join(FRONTEND, 'dashboard/map.js')).href);
 setUpFilterBar(data, () => renderMap(data));
 setUpMap(data);
 renderMap(data);
 
-const toggle = () => document.getElementById('mapRowsToggle');
 const scaleToggle = () => document.getElementById('mapScaleToggle');
 const note = () => document.getElementById('mapNote').textContent;
 const rowSections = () => [...document.querySelectorAll('#mapRows .map-row')];
@@ -85,8 +84,11 @@ const shownRows = () => rowSections().filter((section) => !section.hidden);
 const panelsOf = (section) => [...section.querySelectorAll('.map-city')];
 const mapOf = (panel) => maps.find((created) => created.container === panel.querySelector('.map-chart'));
 const shadedFeatures = (panel) => [...mapOf(panel).layers].find((layer) => layer.interactive).features;
-const legendOf = (container) => [...container.querySelectorAll('.map-legend > div')]
-  .map((row) => [row.textContent, row.querySelector('.legend-swatch').getAttribute('style').match(/--swatch:(#\w+)/)[1]]);
+/** A legend's rows as [range, swatch color], the color being `city`'s where the legend has several. */
+const legendOf = (container, city = 'LA') => [...container.querySelectorAll('.map-legend > div')].map((row) => {
+  const swatch = row.querySelector(`.legend-swatch[data-city="${city}"]`) ?? row.querySelector('.legend-swatch');
+  return [row.textContent, swatch.getAttribute('style').match(/--swatch:(#\w+)/)[1]];
+});
 
 /** The legend ranges a row with these pooled counts should show. */
 function expectedRanges(counts) {
@@ -95,20 +97,21 @@ function expectedRanges(counts) {
   return bounds.slice(0, -1).map((low, i) => `${low.toLocaleString('en-US')} – ${bounds[i + 1].toLocaleString('en-US')}`);
 }
 
-/**
- * Back to the start: every city on, rows off, All picked. The toggle is disabled with All picked,
- * and a disabled button ignores clicks, so it is turned off while one group is picked.
- */
+/** Back to the start: every city on, the scale shared, All picked. */
 function setUp() {
   for (const code of Object.keys(CITIES)) {
     const pill = [...document.querySelectorAll('#cityToggles button')].find((button) => button.dataset.city === code);
     if (pill.getAttribute('aria-pressed') !== 'true') pill.click();
   }
   clickPill(document, 'groupPills', 'All');
-  clickPill(document, 'groupPills', 'Violent');
-  if (toggle().getAttribute('aria-pressed') === 'true') toggle().click();
   if (scaleToggle().getAttribute('aria-pressed') === 'true') scaleToggle().click();
-  clickPill(document, 'groupPills', 'All');
+}
+
+/** Picks Violent and Burglary, two items, and with `three`, Vehicle too. */
+function pickCrimes({ three = false } = {}) {
+  clickPill(document, 'groupPills', 'Violent');
+  clickPill(document, 'categoryPills', 'Burglary');
+  if (three) clickPill(document, 'groupPills', 'Vehicle');
 }
 
 /** Turns cities on or off with their filter-bar toggles so that exactly `cities` are on. */
@@ -146,12 +149,13 @@ function assertRows(items, cities) {
       const places = city === 'LA' ? AREAS : ZIPS[city];
       const features = shadedFeatures(panel);
       assert.equal(features.length, places.length, `${item} ${city}`);
+      const shades = legendOf(section, city);
       for (const { feature, style, tooltip } of features) {
         const place = city === 'LA' ? feature.properties.area_name : feature.properties.ZIP_CODE;
         const count = expectedCount(city, places.indexOf(place) + 1, names);
         assert.match(tooltip, new RegExp(`Offenses: ${count.toLocaleString('en-US')}( · |$)`), `${item} ${city} ${place}`);
         const classIndex = breaks.filter((bound) => count >= bound).length;
-        assert.equal(style.fillColor, legend[classIndex][1], `${item} ${city} ${place} shade`);
+        assert.equal(style.fillColor, shades[classIndex][1], `${item} ${city} ${place} shade`);
       }
     }
   }
@@ -159,105 +163,76 @@ function assertRows(items, cities) {
 
 // Each selection's clicks from All, and the rows it gives: whole groups first, then categories.
 const SELECTIONS = [
-  { clicks: [['groupPills', 'Violent']], items: ['Violent'] },
   { clicks: [['groupPills', 'Violent'], ['categoryPills', 'Burglary']], items: ['Violent', 'Burglary'] },
   { clicks: [['groupPills', 'Violent'], ['categoryPills', 'Burglary'], ['groupPills', 'Vehicle']], items: ['Violent', 'Vehicle', 'Burglary'] },
 ];
 const CITY_SETS = [['LA', 'SD', 'SF'], ['LA']];
 
 describe('Per-crime map rows', () => {
-  // Runs first, before any setUp clicks the toggle, so it sees the page's own starting state.
-  it('start unpressed with no rows, enabled after the first narrowing from All', () => {
-    assert.equal(toggle().getAttribute('aria-pressed'), 'false');
-    assert.equal(toggle().disabled, true);
+  // Runs first, so it sees the page's own starting state.
+  it('are not drawn with All picked, or with one crime, and have no control of their own', () => {
+    assert.equal(document.getElementById('mapRowsToggle'), null);
     assert.deepEqual(rowSections(), []);
     clickPill(document, 'groupPills', 'Violent');
-    assert.equal(toggle().disabled, false);
-    assert.equal(toggle().getAttribute('aria-pressed'), 'false');
+    assert.equal(MIN_MAP_ROWS, 2);
     assert.deepEqual(rowSections(), []);
+    assert.doesNotMatch(note(), /row/);
     assert.deepEqual(panelsOf(document.getElementById('mapGrid')).map((panel) => [panel.dataset.city, panel.hidden]),
       [['LA', false], ['SD', false], ['SF', false]]);
   });
 
   for (const cities of CITY_SETS) {
     for (const { clicks, items } of SELECTIONS) {
-      it(`draw ${items.length} row${items.length > 1 ? 's' : ''} (${items.join(', ')}) for ${cities.join(', ')}: counts, breaks and visibility`, () => {
+      it(`appear by themselves, ${items.length} rows (${items.join(', ')}) for ${cities.join(', ')}: counts, breaks and visibility`, () => {
         setUp();
         showCities(cities);
         for (const [id, label] of clicks) clickPill(document, id, label);
-        toggle().click();
-        assert.equal(toggle().getAttribute('aria-pressed'), 'true');
         assertRows(items, cities);
-        assert.match(note(), /Each per-crime row has its own color and scale, pooled across its panels: a shade means the same value across a row, but not across rows or the top row\./);
+        assert.match(note(), /each crime has a row with a scale of its own: a shade means the same value across a row, but not across rows or the top row\./);
         // The count-mode caveat about LAPD areas and ZIPs stays whenever two or more cities show.
         if (cities.length > 1) assert.match(note(), /Counts are not comparable across cities/);
       });
     }
   }
 
-  it('start off and disabled with All picked, leaving the combined row as it was', () => {
+  it('shade each city in a color of its own, the same in the top row and every crime row, in both themes', () => {
     setUp();
-    assert.equal(toggle().getAttribute('aria-pressed'), 'false');
-    assert.equal(toggle().disabled, true);
-    assert.deepEqual(shownRows(), []);
-    const combinedPanels = panelsOf(document.getElementById('mapGrid'));
-    assert.deepEqual(combinedPanels.map((panel) => panel.dataset.city), ['LA', 'SD', 'SF']);
-    assert.ok(combinedPanels.every((panel) => !panel.hidden));
-    assert.match(note(), new RegExp(`Per-crime rows need ${MAX_MAP_ROWS} or fewer crimes, counting a whole group as one\\.`));
-    assert.ok(legendOf(document.getElementById('mapLegend')).length > 0);
-  });
-
-  it('give every row a hue of its own, unlike the combined row and the other rows, in both themes', () => {
-    setUp();
-    clickPill(document, 'groupPills', 'Violent');
-    clickPill(document, 'categoryPills', 'Burglary');
-    clickPill(document, 'groupPills', 'Vehicle');
-    toggle().click();
+    pickCrimes({ three: true });
     for (const theme of ['light', 'dark']) {
       document.documentElement.dataset.theme = theme;
       renderMap(data);
-      // The darkest class of each legend, which the ramp's hue shows most strongly.
-      const darkest = (container) => legendOf(container).at(-1)[1];
-      const colors = [darkest(document.getElementById('mapLegend')), ...shownRows().map(darkest)];
-      assert.equal(colors.length, 4, theme);
-      assert.equal(new Set(colors).size, 4, `${theme}: ${colors.join(' ')}`);
+      // The darkest class of each legend, which the city's hue shows in.
+      const darkest = (container) => ['LA', 'SD', 'SF'].map((city) => legendOf(container, city).at(-1)[1]);
+      const top = darkest(document.getElementById('mapLegend'));
+      assert.equal(new Set(top).size, 3, `${theme}: ${top.join(' ')}`);
+      for (const row of shownRows()) assert.deepEqual(darkest(row), top, `${theme} ${row.dataset.item}`);
     }
     document.documentElement.dataset.theme = 'light';
+    renderMap(data);
   });
 
-  it('disable the toggle and hide the rows above three items, keeping them for when the selection shrinks', () => {
+  it('are hidden above three crimes, and come back as they were when the selection shrinks', () => {
     setUp();
-    clickPill(document, 'groupPills', 'Violent');
-    clickPill(document, 'categoryPills', 'Burglary');
-    clickPill(document, 'groupPills', 'Vehicle');
-    toggle().click();
+    pickCrimes({ three: true });
     const before = shownRows();
-    assert.equal(before.length, 3);
+    assert.equal(before.length, MAX_MAP_ROWS);
     // Rows are kept across tests, so earlier ones may have fitted these panels already.
     const fitsBefore = before.flatMap(panelsOf).map((panel) => mapOf(panel).fits);
     assert.ok(fitsBefore.every((fits) => fits >= 1));
 
     clickPill(document, 'categoryPills', 'Theft');
-    // The toggle shows that no rows are drawn, but the choice is kept.
-    assert.equal(toggle().disabled, true);
-    assert.equal(toggle().getAttribute('aria-pressed'), 'false');
     assert.deepEqual(shownRows(), []);
-    assert.deepEqual(rowSections(), before);
-    assert.match(note(), new RegExp(`Per-crime rows need ${MAX_MAP_ROWS} or fewer crimes`));
+    assert.deepEqual(rowSections().filter((section) => before.includes(section)), before);
 
-    // Back to three items: the same rows show again, pressed again, without refitting their panels.
+    // Back to three items: the same rows show again, without refitting their panels.
     clickPill(document, 'categoryPills', 'Theft');
-    assert.equal(toggle().disabled, false);
-    assert.equal(toggle().getAttribute('aria-pressed'), 'true');
     assert.deepEqual(shownRows(), before);
     assert.deepEqual(before.flatMap(panelsOf).map((panel) => mapOf(panel).fits), fitsBefore);
   });
 
   it('follow the city toggles while showing, re-pooling each row over the panels left and refitting them', () => {
     setUp();
-    clickPill(document, 'groupPills', 'Violent');
-    clickPill(document, 'categoryPills', 'Burglary');
-    toggle().click();
+    pickCrimes();
     assertRows(['Violent', 'Burglary'], ['LA', 'SD', 'SF']);
     const laFitsBefore = shownRows().map((section) => mapOf(panelsOf(section)[0]).fits);
     const combinedLa = panelsOf(document.getElementById('mapGrid'))[0];
@@ -268,20 +243,6 @@ describe('Per-crime map rows', () => {
     // Each change in the number of panels refits the ones that remain, as in the combined row.
     shownRows().forEach((section, r) => assert.equal(mapOf(panelsOf(section)[0]).fits, laFitsBefore[r] + 2));
     assert.equal(mapOf(combinedLa).fits, combinedFitsBefore + 2);
-  });
-
-  it('hide the rows when the toggle is turned off, and keep them for next time', () => {
-    setUp();
-    clickPill(document, 'groupPills', 'Violent');
-    toggle().click();
-    const [row] = shownRows();
-    toggle().click();
-    assert.equal(toggle().getAttribute('aria-pressed'), 'false');
-    assert.deepEqual(shownRows(), []);
-    assert.ok(rowSections().includes(row));
-    assert.doesNotMatch(note(), /per-crime row/i);
-    toggle().click();
-    assert.deepEqual(shownRows(), [row]);
   });
 });
 
@@ -294,7 +255,7 @@ describe('Per-city map scale', () => {
     for (const panel of panelsOf(container).filter((candidate) => !candidate.hidden)) {
       const city = panel.dataset.city;
       const counts = cityCounts(city, names);
-      const legend = legendOf(panel);
+      const legend = legendOf(panel, city);
       assert.deepEqual(legend.map(([range]) => range), expectedRanges(counts), city);
       const breaks = quantileBreaks(counts, 7);
       const places = city === 'LA' ? AREAS : ZIPS[city];
@@ -327,17 +288,15 @@ describe('Per-city map scale', () => {
     assert.doesNotMatch(note(), /Counts are not comparable across cities/);
   });
 
-  it('works with the per-crime rows: each row keeps its hue, each map its own scale', () => {
+  it('works with the per-crime rows: each map gets its own scale', () => {
     setUp();
-    clickPill(document, 'groupPills', 'Violent');
-    clickPill(document, 'categoryPills', 'Burglary');
-    toggle().click();
+    pickCrimes();
     scaleToggle().click();
     for (const section of shownRows()) {
       assert.equal(section.querySelector(':scope > .map-legend').innerHTML, '', section.dataset.item);
       assertOwnScales(section, categoriesOf(section.dataset.item));
     }
-    assert.match(note(), /Each per-crime row has its own color, and each of its maps its own scale\./);
+    assert.match(note(), /each crime has a row of its own, and each of its maps its own scale\./);
   });
 
   it('goes back to the shared scale when turned off, clearing the panels\' legends', () => {

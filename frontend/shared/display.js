@@ -10,8 +10,7 @@ import { attachChartCards, hideCard } from './hover-card.js';
 // shades that move only away from the surface (`line.toward`), up to `line.spread` further.
 // The Day of week grid runs from `weekdayScale.low` through the surface to `weekdayScale.high`;
 // its endpoints keep the cell values in `weekdayScale.ink` at 4.5:1 or more along the whole scale.
-// Per-crime map rows take the `mapRows` hues in turn: purple, green and amber, none of them the
-// combined row's blue, each stepped into a light-to-dark ramp by mapRowRamp.
+// The maps shade each city in its own color, stepped into a light-to-dark ramp by cityRamp.
 export const THEMES = {
   light: {
     cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#24a474' },
@@ -19,7 +18,6 @@ export const THEMES = {
     shade: { lighten: 0.55, darken: 0.45 },
     line: { toward: '#000000', spread: 0.55 },
     weekdayScale: { low: '#6fada8', high: '#d2986b', ink: '#0b0b0b' },
-    mapRows: ['#7c3aed', '#15803d', '#b45309'],
     surface: '#ffffff',
     text: '#374151',
     grid: '#e5e7eb',
@@ -33,7 +31,6 @@ export const THEMES = {
     shade: { lighten: 0.6, darken: 0.25 },
     line: { toward: '#ffffff', spread: 0.6 },
     weekdayScale: { low: '#0f766e', high: '#b45309', ink: '#ffffff' },
-    mapRows: ['#8b5cf6', '#22a35a', '#d97706'],
     surface: '#111827',
     text: '#e5e7eb',
     grid: '#374151',
@@ -43,9 +40,7 @@ export const THEMES = {
   },
 };
 
-// The combined map row's sequential blue ramp, light (few offenses) to dark (many), and the gray of an
-// area with no residents or no population data. Both are the same in light and dark mode.
-export const SEQUENTIAL_RAMP = ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'];
+// The gray of a map area with no residents or no population data, the same in light and dark mode.
 export const NO_DATA_COLOR = '#d1d5db';
 
 // The token in shared/tokens.css that each color above mirrors. The stylesheet writes them in OKLCH;
@@ -62,9 +57,6 @@ export const COLOR_TOKENS = {
     '--group-vehicle': 'groups.Vehicle',
     '--group-society': 'groups.Society',
     '--group-other': 'groups.Other',
-    '--map-row-1': 'mapRows.0',
-    '--map-row-2': 'mapRows.1',
-    '--map-row-3': 'mapRows.2',
     '--diverging-low': 'weekdayScale.low',
     '--diverging-high': 'weekdayScale.high',
     '--diverging-ink': 'weekdayScale.ink',
@@ -75,13 +67,6 @@ export const COLOR_TOKENS = {
     '--chart-reference': 'reference',
   },
   fixed: {
-    '--sequential-1': SEQUENTIAL_RAMP[0],
-    '--sequential-2': SEQUENTIAL_RAMP[1],
-    '--sequential-3': SEQUENTIAL_RAMP[2],
-    '--sequential-4': SEQUENTIAL_RAMP[3],
-    '--sequential-5': SEQUENTIAL_RAMP[4],
-    '--sequential-6': SEQUENTIAL_RAMP[5],
-    '--sequential-7': SEQUENTIAL_RAMP[6],
     '--map-no-data': NO_DATA_COLOR,
   },
 };
@@ -314,9 +299,9 @@ export function sequentialRamp(base) {
   });
 }
 
-/** The color ramp for the per-crime map row at `index`, in that row's own hue for the theme. */
-export function mapRowRamp(index) {
-  return sequentialRamp(themeColors().mapRows[index]);
+/** The map's shades for a city, light (few offenses) to dark (many), in the city's color for the theme. */
+export function cityRamp(city) {
+  return sequentialRamp(themeColors().cities[city]);
 }
 
 /** A selection item's Trends line color: the group's line color, or the category's line shade of it. */

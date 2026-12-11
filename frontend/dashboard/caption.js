@@ -22,11 +22,15 @@ export function withoutInstructions(note) {
   return note.split(/(?:\. +)/).filter((sentence) => !/^(Hover|Drag|Click)\b/.test(sentence)).join('. ');
 }
 
-/** A map legend on the page as { title, items: [{ color, label }] }. */
-function legendOf(element) {
+/**
+ * A map legend on the page as { title, items: [{ color, label }] }. A legend shared by several cities
+ * has a swatch per city in each row; `city` picks the one for the map being saved.
+ */
+function legendOf(element, city) {
   if (!element) return null;
+  const swatchOf = (item) => item.querySelector(`.legend-swatch[data-city="${city}"]`) ?? item.querySelector('.legend-swatch');
   const items = [...element.querySelectorAll('div')].map((item) => ({
-    color: window.getComputedStyle(item.querySelector('.legend-swatch')).backgroundColor,
+    color: window.getComputedStyle(swatchOf(item)).backgroundColor,
     label: item.textContent.trim(),
   }));
   return { title: element.querySelector('strong')?.textContent ?? '', items };
@@ -52,7 +56,7 @@ export function dashboardCaption(data, { button, name }, contextFor = {}) {
     // A map with Per-city scale on has a legend of its own; otherwise its row's, or the shared one.
     ? legendOf(button.closest('.map-city')?.querySelector('.map-city-legend:not(:empty)')
       ?? button.closest('.map-row')?.querySelector(':scope > .map-legend')
-      ?? document.getElementById('mapLegend'))
+      ?? document.getElementById('mapLegend'), button.closest('.map-city')?.dataset.city)
     : null;
   return { title: heading || name, lines, legend };
 }

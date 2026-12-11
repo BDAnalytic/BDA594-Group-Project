@@ -97,19 +97,19 @@ describe('legendHtml', () => {
   const breaks = [3, 5, 7];
 
   function rowsOf(div) {
-    return [...div.querySelectorAll('.legend-swatch')].map((swatch) => swatch.parentElement);
+    return [...new Set([...div.querySelectorAll('.legend-swatch')].map((swatch) => swatch.parentElement))];
   }
 
   it('titles count values "Offenses" with one row per class', () => {
     const div = document.createElement('div');
-    div.innerHTML = legendHtml({ breaks, values, measure: 'count' });
+    div.innerHTML = legendHtml({ breaks, values, measure: 'count', cities: ['LA'] });
     assert.equal(div.querySelector('strong').textContent, 'Offenses');
     assert.deepEqual(rowsOf(div).map((row) => row.textContent), ['1 – 3', '3 – 5', '5 – 7', '7 – 8']);
   });
 
   it('puts only a --swatch custom property in style, never anything else', () => {
     const div = document.createElement('div');
-    div.innerHTML = legendHtml({ breaks, values, measure: 'count' });
+    div.innerHTML = legendHtml({ breaks, values, measure: 'count', cities: ['LA'] });
     for (const element of div.querySelectorAll('*')) {
       if (element.classList.contains('legend-swatch')) {
         assert.match(element.getAttribute('style'), /^--swatch:#[0-9a-f]{6}$/);
@@ -121,20 +121,30 @@ describe('legendHtml', () => {
 
   it('titles rate values "Offenses per 100,000 residents"', () => {
     const div = document.createElement('div');
-    div.innerHTML = legendHtml({ breaks, values, measure: 'rate' });
+    div.innerHTML = legendHtml({ breaks, values, measure: 'rate', cities: ['LA'] });
     assert.equal(div.querySelector('strong').textContent, 'Offenses per 100,000 residents');
   });
 
   it('adds a no-data row when a value is null', () => {
     const div = document.createElement('div');
-    div.innerHTML = legendHtml({ breaks, values: [...values, null], measure: 'count' });
+    div.innerHTML = legendHtml({ breaks, values: [...values, null], measure: 'count', cities: ['LA'] });
     const rows = rowsOf(div);
     assert.equal(rows.length, 5);
     assert.equal(rows.at(-1).textContent, 'No residents or no population data');
   });
 
+  it('puts a swatch per city before each range, in that city\'s color', () => {
+    const div = document.createElement('div');
+    div.innerHTML = legendHtml({ breaks, values, measure: 'count', cities: ['LA', 'SD', 'SF'] });
+    for (const row of rowsOf(div)) {
+      const swatches = [...row.querySelectorAll('.legend-swatch')];
+      assert.deepEqual(swatches.map((swatch) => swatch.dataset.city), ['LA', 'SD', 'SF']);
+      assert.equal(new Set(swatches.map((swatch) => swatch.getAttribute('style'))).size, 3);
+    }
+  });
+
   it('is empty when every value is null', () => {
-    assert.equal(legendHtml({ breaks: [], values: [null, null], measure: 'count' }), '');
+    assert.equal(legendHtml({ breaks: [], values: [null, null], measure: 'count', cities: ['LA'] }), '');
   });
 });
 
@@ -165,12 +175,13 @@ describe('escapeHtml', () => {
 });
 
 describe('dashboard.html map panel', () => {
-  it('has no city or measure pills, and has the rows toggle, legend, grid and rows container', () => {
+  it('has no city, measure or rows controls, and has the scale toggle, legend, grid and rows container', () => {
     const { document } = loadPage();
     assert.equal(document.getElementById('mapCity'), null);
     assert.equal(document.getElementById('mapMeasure'), null);
     assert.equal(document.querySelectorAll('#mapPanel .pill-group').length, 0);
-    assert.equal(document.getElementById('mapRowsToggle').getAttribute('aria-pressed'), 'false');
+    assert.equal(document.getElementById('mapRowsToggle'), null);
+    assert.equal(document.getElementById('mapScaleToggle').getAttribute('aria-pressed'), 'false');
     assert.notEqual(document.getElementById('mapLegend'), null);
     assert.notEqual(document.getElementById('mapGrid'), null);
     assert.notEqual(document.getElementById('mapRows'), null);
