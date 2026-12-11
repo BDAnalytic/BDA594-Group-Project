@@ -13,12 +13,12 @@ import pandas as pd
 
 from crime_pipeline import __version__, geo, lookups
 from crime_pipeline.common import (
-    BOOL_COLUMNS, COLUMNS, LA_VICTIM_COLUMNS, LA_VICTIMS_FILE, OUTPUT_FILES, READ_AS_TEXT,
+    BOOL_COLUMNS, COLUMNS, OUTPUT_FILES, READ_AS_TEXT,
 )
 
-# First date all three cities report at full volume. LAPD switched to NIBRS in
-# March 2024 and its monthly volume only reaches its steady level in January 2025.
-SHARED_WINDOW_START = "2025-01-01"
+# First date all three cities' data covers. LA joins two LAPD exports to reach back this far
+# (see cities/la.py); SD's yearly files and SF's export also start by then.
+SHARED_WINDOW_START = "2020-01-01"
 
 CHUNK_ROWS = 200_000
 
@@ -30,7 +30,6 @@ INDEXES = [
     "CREATE INDEX offenses_nibrs ON offenses (nibrs_code)",
     "CREATE INDEX offenses_category ON offenses (city, crime_category, occurred_date)",
     "CREATE INDEX offenses_division ON offenses (city, police_division, occurred_date)",
-    "CREATE INDEX la_victims_case ON la_victims (case_id)",
 ]
 
 # Lookup CSVs copied into the database: table -> columns, in schema order.
@@ -78,7 +77,7 @@ def read_rows(csv_path, columns):
         if list(chunk.columns) != columns:
             raise ValueError(f"{csv_path.name} columns don't match the expected layout")
         for col in chunk.columns:
-            if col in BOOL_COLUMNS or col == "victim_shot":
+            if col in BOOL_COLUMNS:
                 chunk[col] = chunk[col].map({"True": 1, "False": 0})
         # NaN -> None so SQLite stores NULL; numeric text is converted by column type.
         yield chunk.astype(object).where(chunk.notna(), None).itertuples(index=False, name=None)
@@ -115,8 +114,6 @@ def run(paths):
             for city, name in OUTPUT_FILES.items():
                 counts[city] = insert_csv(db, "offenses", paths.standardized(name), COLUMNS)
                 print(f"Loaded {counts[city]:>9,} {city} offenses")
-            counts["LA victims"] = insert_csv(db, "la_victims", paths.standardized(LA_VICTIMS_FILE), LA_VICTIM_COLUMNS)
-            print(f"Loaded {counts['LA victims']:>9,} LA victims")
 
         with db:
             for sql in INDEXES:
@@ -130,7 +127,7 @@ def run(paths):
                 "built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "pipeline_version": __version__,
                 "shared_window_start": SHARED_WINDOW_START,
-                "source_la": paths.la_raw.name,
+                "source_la": f"{paths.la_old.name}, {paths.la_nibrs.name}",
                 "source_sd": ", ".join(fp.name for fp in paths.sd_yearly),
                 "source_sf": paths.sf_raw.name,
                 "source_sf_boundaries": ", ".join(geo.BOUNDARY_SOURCES),

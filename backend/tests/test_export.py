@@ -56,9 +56,11 @@ def write_raw_exports(paths):
         folder.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({
         "CaseNo": [source_samples.LA_SAMPLE_CASE, source_samples.LA_SAMPLE_CASE, "1"],
-        "Time OCC": ["805", "805", ""],
-        "VictimOfsList": ["459 - PC - F - Burglary - 220, 594(B)(1) - PC - F - Vandalism - 290", "459 - PC - F - Burglary - 220", None],
-    }).to_csv(paths.la_raw, index=False)
+        "Time OCC": ["0805", "0805", ""],
+        "NIBR Description": ["459 - PC - F - Burglary - Non-Residential - 220",
+                             "594(B)(1) - PC - F - Vandalism ($400 Or More) - Felony - 290", "110  - CRIMINAL HOMICIDE"],
+        "LAT": ["34.0414", "34.0414", "0"], "LON": ["-118.3541", "-118.3541", "0"],
+    }).to_csv(la_dir / "LAPD_NIBRS_Offenses_Dataset_20261209.csv", index=False)
     pd.DataFrame({
         "nibrs_uniq": [source_samples.SD_SAMPLE_ID, "2"],
         "occured_on": ["2025-01-21", "2025-01-22"],
@@ -397,13 +399,14 @@ def test_source_samples_copy_the_chosen_rows_as_published_and_count_what_each_so
     result = source_samples.source_samples(paths)
 
     la = result["samples"]["LA"]
-    assert la["columns"] == ["CaseNo", "Time OCC", "VictimOfsList"]
-    assert [row[0] for row in la["rows"]] == [source_samples.LA_SAMPLE_CASE] * 2, "every victim row of the case"
+    assert la["file"] == "LAPD_NIBRS_Offenses_Dataset_20261209.csv"
+    assert la["columns"] == ["CaseNo", "Time OCC", "NIBR Description", "LAT", "LON"]
+    assert [row[0] for row in la["rows"]] == [source_samples.LA_SAMPLE_CASE] * 2, "every offense row of the case"
     sd = result["samples"]["SD"]
     assert sd["file"] == "pd_nibrs_2025_datasd.csv"
     assert sd["rows"] == [[source_samples.SD_SAMPLE_ID, "2025-01-21", "666.1 PC (F) || 487 PC (F) || ", "", ""]], "blank cells stay blank"
     assert result["quality"] == {
-        "LA": {"rows": 3, "cases": 2, "with_time": 66.7, "with_coordinates": 0.0, "packed_offense_cells": 33.3},
+        "LA": {"rows": 3, "cases": 2, "with_time": 66.7, "with_coordinates": 66.7, "packed_offense_fields": 66.7},
         "SD": {"rows": 2, "with_time": 0.0, "with_coordinates": 50.0, "packed_code_sections": 50.0},
         "SF": {"rows": 2, "with_time": 100.0, "with_coordinates": 50.0},
     }
@@ -412,8 +415,8 @@ def test_source_samples_copy_the_chosen_rows_as_published_and_count_what_each_so
 def test_source_samples_fail_when_a_chosen_row_is_gone(tmp_path):
     paths = Paths(tmp_path / "data", export_dir=tmp_path / "web")
     write_raw_exports(paths)
-    raw = pd.read_csv(paths.la_raw, dtype=str)
-    raw[raw["CaseNo"] != source_samples.LA_SAMPLE_CASE].to_csv(paths.la_raw, index=False)
+    raw = pd.read_csv(paths.la_nibrs, dtype=str)
+    raw[raw["CaseNo"] != source_samples.LA_SAMPLE_CASE].to_csv(paths.la_nibrs, index=False)
     with pytest.raises(ValueError, match="sample row is missing"):
         source_samples.source_samples(paths)
 
@@ -422,7 +425,7 @@ def test_committed_source_samples_hold_one_case_per_city_and_stay_small():
     path = Path(__file__).resolve().parents[2] / "frontend" / "data" / "source_samples.json"
     bundle = json.loads(path.read_text())
     assert set(bundle["samples"]) == set(bundle["quality"]) == {"LA", "SD", "SF"}
-    assert len(bundle["samples"]["LA"]["rows"]) == 2, "the LA case has two victim rows"
+    assert len(bundle["samples"]["LA"]["rows"]) == 2, "the LA case has two offense rows"
     for city in bundle["samples"].values():
         assert all(len(row) == len(city["columns"]) for row in city["rows"])
     assert path.stat().st_size < 10_000
@@ -482,10 +485,8 @@ def test_run_writes_the_bundle_and_fills_sf_zips_from_zcta(tmp_path):
     assert [f["properties"] for f in outlines["features"]] == [{"name": "Los Angeles County"}]
     divisions = json.loads((paths.export_dir / "lapd_divisions.geojson").read_text())
     assert [f["properties"]["area_name"] for f in divisions["features"]] == ["Central"]
-    zip_codes = json.loads((paths.export_dir / "zip_codes.geojson").read_text())
-    assert sorted(f["properties"]["ZIP_CODE"] for f in zip_codes["features"]) == ["92101", "94110", "94188"]
-    assert {f["properties"]["ZIP_CODE"]: f["properties"]["name"] for f in zip_codes["features"]} == {
-        "92101": "Downtown", "94110": "Mission / Bernal Heights", "94188": "Post office boxes"}
+    # The test ZIPs lie outside every city's map box, so no map would draw them and the web file leaves them out.
+    assert json.loads((paths.export_dir / "zip_codes.geojson").read_text())["features"] == []
     assert "90001" not in (paths.export_dir / "socioeconomic.csv").read_text()
     metadata = json.loads((paths.export_dir / "metadata.json").read_text())
     assert [city["city"] for city in metadata["cities"]] == ["LA", "SD", "SF"]

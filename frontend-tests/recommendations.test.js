@@ -43,7 +43,8 @@ describe('the Recommendations page', () => {
     for (const row of rows) assert.equal(row.querySelectorAll('td.rating').length, 3, row.textContent);
     const cellsOf = (label) => [...rows.find((row) => row.querySelector('th').textContent === label).querySelectorAll('td')];
     const [la, sd, sf] = cellsOf('Coordinates');
-    assert.ok(la.classList.contains('rating-no'));
+    assert.ok(la.classList.contains('rating-yes'), 'both LAPD files publish coordinates');
+    assert.match(la.textContent, new RegExp(`${bundle.quality.LA.with_coordinates}%`));
     assert.match(sd.textContent, new RegExp(`${bundle.quality.SD.with_coordinates}%`));
     assert.match(sf.textContent, new RegExp(`${bundle.quality.SF.with_coordinates}%`));
     assert.ok(cellsOf('Offenses coded to NIBRS')[2].classList.contains('rating-no'), 'San Francisco does not publish NIBRS codes');
@@ -62,7 +63,7 @@ describe('the Recommendations page', () => {
       assert.deepEqual([...markers].sort((a, b) => a - b), Array.from({ length: noteCount }, (_, i) => i + 1), `${code}: one number per note`);
     }
     const laCells = cards[0].querySelectorAll('td.cell-problem');
-    assert.ok([...laCells].some((cell) => /Burglary.*Vandalism/.test(cell.textContent)), 'the packed offense cell is highlighted');
+    assert.ok([...laCells].some((cell) => /459 - PC - F - Burglary/.test(cell.textContent)), 'the packed offense cell is highlighted');
   });
 
   it('draws one line from 2016 with a stripe per city, dashed until it used NIBRS, the FBI deadline and the comparison window', () => {
@@ -77,7 +78,7 @@ describe('the Recommendations page', () => {
     assert.ok(parseFloat(solidStart(sd)) < parseFloat(solidStart(la)), 'San Diego switched before Los Angeles');
     const deadline = parseFloat(track.querySelector('.event-deadline').style.left);
     assert.ok(Math.abs(deadline - 500 / 11) < 0.1, `2021 sits 5 of the 11 years along 2016 to 2027 (${deadline})`);
-    assert.ok(Math.abs(parseFloat(track.querySelector('.event-window').style.left) - 900 / 11) < 0.1, 'the comparison window starts in 2025');
+    assert.ok(Math.abs(parseFloat(track.querySelector('.event-window').style.left) - 400 / 11) < 0.1, 'the comparison window starts in 2020');
   });
 
   it('gives every event a badge with its short label and date, alternating sides without overlapping', () => {
@@ -88,6 +89,10 @@ describe('the Recommendations page', () => {
       assert.equal(marker.querySelector('.event-label').textContent, event.label);
       assert.equal(marker.querySelector('.event-date').textContent, event.date);
       assert.ok(marker.classList.contains(`who-${event.city}`));
+      // The story opens in a hover card headed by the date and who it concerns.
+      const pop = marker.querySelector('.event-pop.hover-card');
+      assert.equal(pop.querySelector('.hover-card-title').textContent, event.date);
+      assert.equal(pop.querySelector('.hover-card-subtitle').textContent, text.timeline.who?.[event.city] ?? event.city);
     });
     assert.equal(markers[0].dataset.side, 'above');
     assert.equal(markers[1].dataset.side, 'below', 'the next badge starts on the other side');
@@ -100,6 +105,30 @@ describe('the Recommendations page', () => {
       const left = parseFloat(badge.style.left);
       for (const other of rows.get(key) ?? []) assert.ok(Math.abs(left - other) >= 150, `${marker.textContent} overlaps a badge in its row`);
       rows.set(key, [...(rows.get(key) ?? []), left]);
+    }
+  });
+
+  it('opens each pop-up beside its badge, toward the line, sliding only as far as it must to stay inside the chart', () => {
+    const chartHeight = parseFloat(document.querySelector('#eventTimeline .event-track').style.height);
+    const [above, below] = document.querySelectorAll('#eventTimeline .event');
+    const aboveTop = parseFloat(above.querySelector('.event-badge').style.top);
+    const belowTop = parseFloat(below.querySelector('.event-badge').style.top);
+    // A short pop-up keeps its place: under a badge above the line, over a badge below it.
+    assert.equal(page.popTop('above', aboveTop, 100), aboveTop + 46 + 6);
+    assert.equal(page.popTop('below', belowTop, 100), belowTop - 6 - 100);
+    // A tall one slides until its bottom, or its top, meets the chart's edge.
+    for (const side of ['above', 'below']) {
+      for (const badgeTop of [aboveTop, belowTop]) {
+        for (const height of [150, 250, 290]) {
+          const top = page.popTop(side, badgeTop, height);
+          assert.ok(top >= 0 && top + height <= chartHeight, `${side}, badge at ${badgeTop}, ${height} px tall: ${top}`);
+        }
+      }
+    }
+    // Every pop-up is placed by its top, so none is anchored past the bottom edge.
+    for (const pop of document.querySelectorAll('#eventTimeline .event-pop')) {
+      assert.ok(parseFloat(pop.style.top) >= 0, pop.id);
+      assert.equal(pop.style.bottom, '', pop.id);
     }
   });
 
@@ -131,5 +160,69 @@ describe('the Recommendations page', () => {
       assert.equal(link.textContent, `[${source.id.split('-')[1]}]`);
       assert.match(source.querySelector('a').href, /^https:\/\//);
     }
+  });
+
+  it('lists every section in a table of contents and a section picker, named by the section headings', () => {
+    const sections = [...document.querySelectorAll('.page-section')];
+    assert.deepEqual(sections.map((section) => section.id), ['view', 'scorecard', 'sources-raw', 'timeline', 'recommendations', 'sources']);
+    const links = [...document.querySelectorAll('#pageToc a')];
+    assert.deepEqual(links.map((link) => link.getAttribute('href')), sections.map((section) => `#${section.id}`));
+    assert.deepEqual(links.map((link) => link.textContent), sections.map((section) => section.querySelector('h2').textContent));
+    const options = [...document.querySelectorAll('#sectionPicker option')];
+    assert.deepEqual(options.map((option) => [option.value, option.textContent]), sections.map((section) => [section.id, section.querySelector('h2').textContent]));
+    assert.ok(document.getElementById('pageLayout').classList.contains('has-picker'));
+    assert.equal(document.getElementById('pageToc').getAttribute('aria-label'), 'On this page');
+    assert.equal(document.querySelector('#pageToc a[aria-current="location"]').getAttribute('href'), '#view', 'the first section is current on arrival');
+  });
+
+  it('loads the shared section navigation styles before its own', () => {
+    const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.getAttribute('href')).filter((href) => !href.startsWith('https://'));
+    assert.deepEqual(sheets.slice(-2), ['shared/section-nav.css', 'recommendations/recommendations.css']);
+  });
+
+  it('keeps every recommendation as written and points two of them at the dashboard view that shows the problem', () => {
+    const items = [...document.querySelectorAll('#recommendationList li')];
+    assert.equal(items.length, text.recommendations.items.length);
+    items.forEach((item, index) => {
+      const written = text.recommendations.items[index];
+      assert.equal(item.querySelector('.recommendation-title').textContent, written.title);
+      assert.ok(item.textContent.includes(written.text), 'the text is unchanged');
+      assert.equal(Boolean(item.querySelector('.recommendation-evidence')), Boolean(written.evidence));
+    });
+    const evidence = [...document.querySelectorAll('.recommendation-evidence a')].map((link) => link.getAttribute('href'));
+    assert.deepEqual(evidence, ['dashboard.html#compare', 'dashboard.html?crimes=Society&measure=rate#compare']);
+  });
+
+  it('keeps the events table a table for screen readers when a narrow screen stacks its rows', () => {
+    const table = document.getElementById('eventsTable');
+    assert.equal(table.getAttribute('role'), 'table');
+    assert.ok([...table.querySelectorAll('tbody tr')].every((row) => row.getAttribute('role') === 'row'));
+    assert.ok([...table.querySelectorAll('tbody td')].every((cell) => cell.getAttribute('role') === 'cell'));
+    assert.ok([...table.querySelectorAll('thead th')].every((cell) => cell.getAttribute('role') === 'columnheader'));
+    const css = readFileSync(join(FRONTEND, 'recommendations/recommendations.css'), 'utf8');
+    assert.match(css, /@media \(max-width: 640px\) \{\s+\.events-table,/);
+  });
+
+  it('names each city beside its answer in the scorecard, for the stacked layout on phones, and keeps the table roles', () => {
+    const table = document.getElementById('scorecardTable');
+    assert.equal(table.getAttribute('role'), 'table');
+    for (const row of table.querySelectorAll('tbody tr')) {
+      assert.equal(row.getAttribute('role'), 'row');
+      assert.equal(row.querySelector('th').getAttribute('role'), 'rowheader');
+      assert.deepEqual([...row.querySelectorAll('td')].map((cell) => [cell.dataset.city, cell.getAttribute('role')]), [['Los Angeles', 'cell'], ['San Diego', 'cell'], ['San Francisco', 'cell']]);
+    }
+    const css = readFileSync(join(FRONTEND, 'recommendations/recommendations.css'), 'utf8');
+    assert.match(css, /\.scorecard td::before \{\s+content: attr\(data-city\) ": ";/);
+  });
+
+  it('lets the keyboard reach every box that scrolls sideways, each with a name', () => {
+    const boxes = [...document.querySelectorAll('.stats-table-wrap, .timeline-scroll')];
+    assert.equal(boxes.length, 6, 'the scorecard, three raw-row tables, the timeline and the events table');
+    for (const box of boxes) {
+      assert.equal(box.tabIndex, 0);
+      assert.equal(box.getAttribute('role'), 'region');
+      assert.ok(box.getAttribute('aria-label').trim());
+    }
+    assert.equal(new Set(boxes.map((box) => box.getAttribute('aria-label'))).size, boxes.length, 'no two share a name');
   });
 });

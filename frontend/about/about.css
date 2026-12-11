@@ -51,8 +51,8 @@
 
 .about-toc {
   position: sticky;
-  top: 24px;
-  max-height: calc(100vh - 48px);
+  top: calc(var(--site-nav-height) + 24px);
+  max-height: calc(100vh - var(--site-nav-height) - 48px);
   overflow-y: auto;
 }
 
@@ -88,7 +88,7 @@
 .about-picker select:focus-visible,
 .about-page button:focus-visible,
 .about-page summary:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -96,12 +96,13 @@
 .about-picker {
   display: none;
   position: sticky;
-  top: 0;
+  top: var(--site-nav-height);
   z-index: 2;
   flex-direction: column;
   gap: 6px;
-  margin: 0 -12px 12px;
-  padding: 10px 12px;
+  /* Bleeds to the page's edge by the smallest page padding, so it never reaches past the window. */
+  margin: 0 calc(-1 * var(--space-xs)) 12px;
+  padding: 10px var(--space-xs);
   background: var(--page-bg);
   border-bottom: 1px solid var(--border);
 }
@@ -111,7 +112,7 @@
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--surface-raised);
   color: var(--text);
   font: inherit;
@@ -121,7 +122,7 @@
 
 /* Sections: an editorial layout, with room above each heading for the sticky picker. */
 .about-section {
-  scroll-margin-top: 24px;
+  scroll-margin-top: calc(var(--site-nav-height) + 24px);
   padding: 8px 0 32px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 32px;
@@ -150,7 +151,7 @@
 
 .prose {
   font-size: var(--about-paragraph-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .prose p {
@@ -184,7 +185,7 @@
   overflow-wrap: anywhere;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -310,6 +311,8 @@
 }
 
 .documented-source {
+  /* A file path has no spaces; it wraps anywhere, so it stays inside a phone's width. */
+  overflow-wrap: anywhere;
   font-family: var(--font-data);
   font-size: var(--about-documented-source-size);
   color: var(--text-muted);
@@ -415,7 +418,7 @@
   border-left-width: 4px;
   border-radius: 10px;
   cursor: pointer;
-  transition: background-color .15s, border-color .15s, box-shadow .15s;
+  transition: background-color var(--motion-select), border-color var(--motion-select), box-shadow var(--motion-select), opacity var(--motion-select);
 }
 
 .method-step[data-kind="source"] {
@@ -471,7 +474,7 @@
   overscroll-behavior: contain;
   padding: 16px 18px;
   border: 1px dashed var(--border-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 /* Until a step opens, the box is one line instead of an empty block. */
@@ -487,7 +490,7 @@
 }
 
 .method-details:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -557,14 +560,19 @@
 }
 
 .dataset-card {
+  min-width: 0;
   margin: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
 .dataset-card summary {
   display: grid;
+  /* minmax(0, …) and wrapping anywhere: a long file name or address wraps inside the card on a
+     phone and does not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 2px;
   padding: 12px 14px 12px 34px;
   cursor: pointer;
@@ -601,7 +609,7 @@
 
 .dataset-summary {
   font-size: var(--about-dataset-summary-size);
-  line-height: 1.45;
+  line-height: var(--leading-note);
 }
 
 .dataset-records {
@@ -658,7 +666,7 @@
   gap: 8px;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -724,7 +732,7 @@
   color: var(--text-secondary);
   background: var(--surface-muted);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .personnel-bio {
@@ -812,7 +820,9 @@
 /* Narrow screens */
 @media (max-width: 800px) {
   .about-layout {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a plain 1fr column cannot be narrower than its widest content, which pushed
+       the page sideways on phones. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
@@ -835,7 +845,7 @@
   .about-section {
     /* Clears the sticky picker: about.js sets the property from the picker's measured height, so
        larger text still clears it; 96 px covers the picker at its usual size without JavaScript. */
-    scroll-margin-top: var(--picker-clearance, 96px);
+    scroll-margin-top: calc(var(--site-nav-height) + var(--picker-clearance, 96px));
     padding-bottom: 24px;
     margin-bottom: 24px;
   }
@@ -881,4 +891,40 @@
   .personnel-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* With a step open, the steps that do not depend on it step back, so its downstream path reads. */
+.method-step[data-flow="other"] {
+  opacity: .45;
+}
+
+.method-step[data-flow="downstream"] {
+  border-color: var(--accent-border);
+}
+
+.method-downstream {
+  color: var(--text-secondary);
+}
+
+.method-detail-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The dashboard views a limitation bears on. */
+.limitation-views {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--about-documented-list-size);
+  /* 24 px between the links' rows, so each is its own target on a touch screen. */
+  line-height: 1.5;
+}
+
+.limitation-views li {
+  padding: 4px 0;
+}
+
+.limitation-views a {
+  color: var(--accent-text);
 }

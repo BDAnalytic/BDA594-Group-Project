@@ -1,32 +1,476 @@
 /* Home page only: the finding cards, one per dashboard tab. */
 
 .finding-link:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* Home page: one finding card per tab. Compare and Statistics side by side; the Map and poverty
-   cards span the width, one column per city. */
+/* Home page: the findings. Compare, Statistics and the poverty finding share a row of three equal
+   cards; the Map finding, with more to say about each city, spans the width below them. */
 .home-findings {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   margin-bottom: 16px;
 }
 
-.finding-card-wide {
-  grid-column: 1 / -1;
+.home-lead-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
 }
 
-.finding-card-wide .finding-cities {
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+/* Narrower than three cards fit: one card a row. */
+@media (max-width: 1000px) {
+  .home-lead-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Each card's figures are slides by period (carousel.js): one row that scrolls sideways, the current
+   slide in the middle with its neighbors showing at the edges. Each edge fades while more slides lie
+   beyond it. The row is positioned, so carousel.js measures each slide from its edge. */
+.period-carousel {
+  margin: 0 0 18px;
+}
+
+.period-track {
+  --fade-start: var(--home-carousel-fade);
+  --fade-end: var(--home-carousel-fade);
+  display: flex;
+  position: relative;
+  gap: var(--space-sm);
+  /* Each slide is as wide as the row less this padding, so it sits in the middle with a strip of
+     each neighbor showing in the padding, which the edge fade covers. */
+  padding: 0 var(--home-carousel-fade);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+}
+
+/* The sides (carousel.js). Each side of a card is an unseen button, the card's full height, from its
+   edge in to the end of the strip where a neighbor shows (--edge-previous and --edge-next, measured by
+   carousel.js): a click moves one slide that way. While the pointer is on it, a chevron shows in that
+   strip, over the fade, centered on the slides. The card's links sit above the buttons, so the Open
+   link and any other still take their own clicks. */
+.home-findings .finding-card {
+  position: relative;
+}
+
+.home-findings .finding-card a {
+  position: relative;
+  z-index: 2;
+}
+
+button.period-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+button.period-edge[hidden] {
+  display: none;
+}
+
+button.period-edge-previous {
+  left: 0;
+  width: var(--edge-previous, var(--home-carousel-fade));
+}
+
+button.period-edge-next {
+  right: 0;
+  width: var(--edge-next, var(--home-carousel-fade));
+}
+
+.period-stage {
+  position: relative;
+}
+
+.period-chevron {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--home-carousel-fade);
+  color: var(--text-secondary);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-standard);
+}
+
+.period-chevron[hidden] {
+  display: none;
+}
+
+.period-chevron.is-shown {
+  opacity: 1;
+}
+
+.period-chevron-previous {
+  left: 0;
+}
+
+.period-chevron-next {
+  right: 0;
+}
+
+.period-chevron svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.period-track::-webkit-scrollbar {
+  display: none;
+}
+
+.period-track::after {
+  /* Keeps the row's end padding after the last slide too. */
+  content: '';
+  flex: 0 0 1px;
+}
+
+.period-track.at-start {
+  --fade-start: 0px;
+}
+
+.period-track.at-end {
+  --fade-end: 0px;
+}
+
+.period-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: center;
+}
+
+.period-label {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-family: var(--font-heading);
+  font-size: var(--home-period-label-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.period-note {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--home-period-note-size);
+  line-height: var(--leading-note);
+}
+
+.period-slide .finding-cities {
+  margin: 0;
+}
+
+/* One card a row: its cities side by side, as on the wide Map card. On a phone, one under another. */
+@media (max-width: 1000px) {
+  .home-lead-track .period-slide .finding-cities {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 24px;
+  }
+}
+
+.finding-card-wide .period-slide .finding-cities {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 16px 24px;
 }
 
-@media (max-width: 800px) {
-  .home-findings {
+/* The Map card's chart slide: a row a city, the area's name on the left and its chart across the rest. */
+.finding-card-wide .period-slide .area-charts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.area-charts .finding-city {
+  grid-template-columns: minmax(170px, 240px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  column-gap: 24px;
+}
+
+.area-charts .finding-city > :not(.year-chart-host) {
+  grid-column: 1;
+}
+
+.area-charts .year-chart-host {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  margin-top: 0;
+}
+
+@media (max-width: 600px) {
+  .home-lead-track .period-slide .finding-cities,
+  .finding-card-wide .period-slide .finding-cities {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* On a phone the chart goes under the area's name, the slide's full width. */
+  .area-charts .finding-city {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .area-charts .year-chart-host {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 4px;
+  }
+}
+
+/* Each dot is a 32 px target around a small mark; the current slide's mark is wider and accent blue. */
+.period-dots {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-xs);
+}
+
+button.period-dot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.period-dot::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: width var(--motion-select) var(--ease-standard), background-color var(--motion-select) var(--ease-standard);
+}
+
+button.period-dot[aria-current="true"]::before {
+  width: 22px;
+  background: var(--accent-stripe);
+}
+
+button.period-dot:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The chart of each full year (year-chart.js). Its box is as wide as its slide or row, and the chart is
+   drawn at the box's width in pixels, so its text keeps its size at every window width. */
+.year-chart-host {
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+.year-chart {
+  display: block;
+  overflow: visible;
+}
+
+.year-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.year-chart-axis {
+  fill: var(--text-muted);
+  font-family: var(--font-data);
+  font-size: var(--home-chart-axis-size);
+}
+
+.year-chart-end {
+  fill: var(--text);
+  font-family: var(--font-data);
+  font-size: var(--home-chart-label-size);
+  font-weight: 600;
+}
+
+.year-chart-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+/* The key under a chart: each city's name after a dot in its color. */
+.year-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--home-period-note-size);
+}
+
+.year-chart-key li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--city);
+}
+
+/* What every finding covers, said before the findings: a band the width of the cards below, with
+   the scope sentence on the left and the three figures on the right. */
+.home-scope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title scale" "text scale";
+  align-items: center;
+  gap: 4px 48px;
+  margin: 0 0 22px;
+  padding: 16px 18px;
+  border: 1px solid var(--card-border);
+  border-left: 4px solid var(--accent-stripe);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.home-scope h2 {
+  grid-area: title;
+  align-self: end;
+  margin: 0;
+}
+
+.home-next h2 {
+  margin: 0 0 6px;
+}
+
+.home-scope-text {
+  grid-area: text;
+  align-self: start;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--home-answer-size);
+  line-height: var(--leading-note);
+}
+
+.home-scale {
+  grid-area: scale;
+  display: flex;
+  margin: 0;
+}
+
+.home-scale div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 2px 28px;
+  border-left: 1px solid var(--border);
+}
+
+.home-scale div:last-child {
+  padding-right: 6px;
+}
+
+.home-scale dd {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: var(--card-title-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.home-scale dt {
+  color: var(--text-muted);
+  font-size: var(--home-city-detail-size);
+  white-space: nowrap;
+}
+
+/* Narrower: the figures go under the sentence, spread across the band. */
+@media (max-width: 1000px) {
+  .home-scope {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "text" "scale";
+    gap: 6px;
+  }
+
+  .home-scale {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .home-scale div {
+    flex: 1 1 0;
+    padding: 0 12px;
+  }
+
+  .home-scale div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+.home-census {
+  max-width: 110ch;
+}
+
+/* Where to go from the findings. */
+.home-next {
+  margin: 28px 0 8px;
+  padding: 0 4px;
+}
+
+.home-next ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-next li {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent-stripe);
+}
+
+.home-next a {
+  font-family: var(--font-heading);
+  font-size: var(--home-link-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.home-next a::after {
+  content: ' →';
+}
+
+.home-next a:hover {
+  text-decoration: underline;
+}
+
+.home-next a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.home-next span {
+  color: var(--text-muted);
+  font-size: var(--home-city-detail-size);
 }
 
 .home-findings .finding-card {
@@ -38,7 +482,7 @@
 .finding-answer {
   margin: 4px 0 16px;
   font-size: var(--home-answer-size);
-  line-height: 1.45;
+  line-height: var(--leading-note);
 }
 
 .finding-cities {
@@ -51,7 +495,7 @@
 
 .finding-city {
   display: grid;
-  gap: 2px;
+  gap: 5px;
   padding-left: 10px;
   border-left: 3px solid var(--city);
 }
@@ -74,7 +518,16 @@
 
 .finding-city-detail {
   font-size: var(--home-city-detail-size);
+  line-height: var(--leading-note);
   color: var(--text-muted);
+}
+
+/* The figures a detail line or note compares, set apart from the words around them. */
+.finding-figure {
+  color: var(--text);
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .finding-link {

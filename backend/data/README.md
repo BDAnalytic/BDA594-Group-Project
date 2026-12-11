@@ -20,14 +20,15 @@ Download the exports and save them with these names:
 
 ```
 raw/
-├─ la/LAPD_NIBRS_Victims_Dataset.csv
+├─ la/Crime_Data_from_2020_to_2024_<date>.csv
+├─ la/LAPD_NIBRS_Offenses_Dataset_<date>.csv
 ├─ sd/pd_nibrs_2020_datasd.csv … pd_nibrs_2026_datasd.csv
 └─ sf/Police_Department_Incident_Reports__2018_to_Present_<date>.csv
 ```
 
 | City | Dataset |
 |---|---|
-| Los Angeles | LAPD NIBRS Victims (data.lacity.org) |
+| Los Angeles | Both: Crime Data from 2020 to Present, saved as `Crime_Data_from_2020_to_2024_<date>.csv`, and the LAPD NIBRS Offenses Dataset (data.lacity.org). LAPD moved its reports to NIBRS during 2024, so each file holds part of that year. If there are several of either, the newest is used. |
 | San Diego | SDPD NIBRS crime offenses, one file per year (data.sandiego.gov) |
 | San Francisco | Police Department Incident Reports: 2018 to Present (data.sf.gov). If there are several files, the newest is used. |
 
@@ -39,7 +40,7 @@ Files kept in this folder and where they come from. Publishers, links and dates 
 
 | File or folder | Source | What it's used for |
 |---|---|---|
-| `raw/la/` | LAPD NIBRS Victims Dataset (data.lacity.org) | Los Angeles crimes |
+| `raw/la/` | LAPD Crime Data from 2020 to Present and LAPD NIBRS Offenses Dataset (data.lacity.org) | Los Angeles crimes, joined at LAPD's 2024 move to NIBRS |
 | `raw/sd/` | SDPD Police NIBRS crime offenses (data.sandiego.gov) | San Diego crimes |
 | `raw/sf/` | SFPD Incident Reports: 2018 to Present (DataSF) | San Francisco crimes |
 | `boundaries/sf/sfpd_districts_*.geojson` | SFPD district boundaries, 2015 to 2026 and current (DataSF `bj3n-hmgf`, `d4vc-q76h`) | Assigns SF crimes to a police district |

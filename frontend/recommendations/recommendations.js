@@ -8,6 +8,7 @@ import { fillPlaceholders, isLinkAddress, reportContentProblems, richText } from
 import { themeColors } from '../shared/display.js';
 import { addFigureDownloads } from '../shared/figure-export.js';
 import { setUpFooter } from '../shared/footer.js';
+import { setUpSectionNav } from '../shared/section-nav.js';
 
 const CITIES = [['LA', 'Los Angeles'], ['SD', 'San Diego'], ['SF', 'San Francisco']];
 const RATING_MARKS = { yes: '✓', partly: '~', no: '✗' };
@@ -86,16 +87,21 @@ function renderEventsTable() {
   document.getElementById('eventsHead').replaceChildren(...['date', 'who', 'event', 'sources'].map((key) => {
     const cell = element('th', null, headings[key]);
     cell.scope = 'col';
+    cell.setAttribute('role', 'columnheader');
     return cell;
   }));
   const rows = (text.timeline.events ?? []).map((event) => {
     const row = element('tr', `who-${event.city}`);
+    row.setAttribute('role', 'row');
     if (theme.cities[event.city]) row.style.setProperty('--who', theme.cities[event.city]);
     const who = element('td', 'event-who');
     who.append(element('span', 'who-dot'), text.timeline.who?.[event.city] ?? event.city);
     const sources = element('td');
     sources.append(...citations(event.sources));
     row.append(element('td', 'event-date', event.date), who, rich('td', event.text), sources);
+    // On a narrow screen the stylesheet stacks each row's cells, which drops the table's built-in
+    // roles in some browsers; stating them keeps the table a table for screen readers.
+    for (const cell of row.children) cell.setAttribute('role', 'cell');
     return row;
   });
   document.getElementById('eventsRows').replaceChildren(...rows);
@@ -106,6 +112,8 @@ function renderRecommendations() {
   const items = (text.recommendations.items ?? []).map((item) => {
     const entry = element('li');
     entry.append(element('strong', 'recommendation-title', item.title), ...richText(item.text));
+    // Where the dashboard shows the problem the recommendation answers. Only some have one.
+    if (item.evidence) entry.append(rich('span', item.evidence, 'recommendation-evidence'));
     return entry;
   });
   document.getElementById('recommendationList').replaceChildren(...items);
@@ -128,17 +136,24 @@ function renderScorecard(quality) {
   const head = [text.scorecard.question, ...CITIES.map(([, name]) => name)].map((label) => {
     const cell = element('th', null, label);
     cell.scope = 'col';
+    cell.setAttribute('role', 'columnheader');
     return cell;
   });
   document.getElementById('scorecardHead').replaceChildren(...head);
   const rows = (text.scorecard.rows ?? []).map((question) => {
     const row = element('tr');
+    row.setAttribute('role', 'row');
     const label = element('th', null, question.label);
     label.scope = 'row';
+    label.setAttribute('role', 'rowheader');
     row.append(label);
-    for (const [code] of CITIES) {
+    for (const [code, name] of CITIES) {
       const [rating, answer] = question[code] ?? [];
       const cell = element('td', `rating rating-${rating}`);
+      // On a narrow screen each question is a block and the stylesheet puts the city's name before
+      // its answer; the roles keep the table a table for screen readers there.
+      cell.dataset.city = name;
+      cell.setAttribute('role', 'cell');
       cell.append(element('span', 'rating-mark', RATING_MARKS[rating] ?? ''), ` ${fillPlaceholders(answer ?? '', quality[code])}`);
       row.append(cell);
     }
@@ -194,6 +209,10 @@ function sourceCard(code, name, sample) {
   table.tHead.append(head);
   table.tBodies[0].append(...body);
   const wrap = element('div', 'stats-table-wrap');
+  // A table wider than the page scrolls inside this box; the keyboard reaches it to scroll it.
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'region');
+  wrap.setAttribute('aria-label', `${name} raw rows, scrollable`);
   wrap.append(table);
 
   const list = element('ol', 'source-notes');
@@ -240,12 +259,17 @@ function eventMarker(event, index, theme) {
   badge.setAttribute('aria-expanded', 'false');
   badge.setAttribute('aria-controls', popId);
   badge.append(element('span', 'event-label', event.label), element('span', 'event-date', event.date));
-  const pop = element('div', 'event-pop');
+  // The story opens in a hover card (shared/hover-card.css): a header in the color of who it concerns.
+  const pop = element('div', 'event-pop hover-card');
   pop.id = popId;
   pop.style.width = `${POP_WIDTH}px`;
-  const sources = element('p', 'event-pop-sources');
+  const head = element('div', 'hover-card-head');
+  head.append(element('div', 'hover-card-title', event.date), element('div', 'hover-card-subtitle', text.timeline.who?.[event.city] ?? event.city));
+  const sources = element('p', 'event-pop-sources hover-card-note');
   sources.append(...citations(event.sources));
-  pop.append(element('p', 'event-pop-date', `${event.date} · ${text.timeline.who?.[event.city] ?? event.city}`), rich('p', event.text), sources);
+  const body = element('div', 'hover-card-body');
+  body.append(rich('p', event.text, 'hover-card-text'), sources);
+  pop.append(head, body);
   marker.append(element('div', 'event-tick'), badge, pop);
   badge.addEventListener('click', () => openEvent(marker));
   return marker;
@@ -295,12 +319,29 @@ function layoutEvents() {
     tick.style.left = `${center}px`;
     tick.style.top = `${side === 'above' ? top + BADGE_HEIGHT : AXIS_Y}px`;
     tick.style.height = `${side === 'above' ? AXIS_Y - top - BADGE_HEIGHT : top - AXIS_Y}px`;
-    // The pop-up opens toward the line, so it stays inside the chart.
     const pop = marker.querySelector('.event-pop');
     pop.style.left = `${Math.min(Math.max(left, 0), Math.max(width - POP_WIDTH, 0))}px`;
-    pop.style.top = side === 'above' ? `${top + BADGE_HEIGHT + 6}px` : '';
-    pop.style.bottom = side === 'below' ? `${CHART_HEIGHT - top + 6}px` : '';
+    pop.style.top = `${popTop(side, top, measuredHeight(pop))}px`;
   }
+}
+
+/**
+ * The pop-up's top, in px from the top of the chart. It opens toward the line, next to its badge, and
+ * slides along the chart's height as far as it must to stay inside: the chart scrolls sideways on
+ * narrow screens, so anything past its top or bottom edge would be cut off or add a scrollbar.
+ */
+export function popTop(side, badgeTop, popHeight) {
+  const preferred = side === 'above' ? badgeTop + BADGE_HEIGHT + 6 : badgeTop - 6 - popHeight;
+  return Math.max(0, Math.min(preferred, CHART_HEIGHT - popHeight));
+}
+
+/** A closed pop-up's height, measured while shown out of sight; 0 where the page has no layout. */
+function measuredHeight(pop) {
+  const { display, visibility } = pop.style;
+  Object.assign(pop.style, { display: 'block', visibility: 'hidden' });
+  const height = pop.getBoundingClientRect().height;
+  Object.assign(pop.style, { display, visibility });
+  return height;
 }
 
 /**
@@ -379,6 +420,35 @@ function watchPopups() {
   });
 }
 
+/**
+ * The table of contents and the section picker, one entry per section, named by the section's own
+ * heading from content.js. A section without a heading is left out.
+ */
+function setUpNavigation() {
+  const sections = [...document.querySelectorAll('.page-section')].filter((section) => section.querySelector('h2')?.textContent.trim());
+  const picker = document.getElementById('sectionPicker');
+  document.getElementById('pageTocList').replaceChildren(...sections.map((section) => {
+    const item = element('li');
+    const link = element('a', null, section.querySelector('h2').textContent);
+    link.href = `#${section.id}`;
+    item.append(link);
+    return item;
+  }));
+  picker.replaceChildren(...sections.map((section) => {
+    const option = element('option', null, section.querySelector('h2').textContent);
+    option.value = section.id;
+    return option;
+  }));
+  setUpSectionNav({
+    layout: document.getElementById('pageLayout'),
+    toc: document.getElementById('pageToc'),
+    picker,
+    sections,
+    sectionIds: sections.map((section) => section.id),
+    pickerBoxSelector: '.page-picker',
+  });
+}
+
 async function init() {
   reportContentProblems();
   const outlinesDrawn = setUpBanner({
@@ -389,6 +459,7 @@ async function init() {
   });
   setUpFooter();
   renderText();
+  setUpNavigation();
   renderEventsTable();
   renderRecommendations();
   renderTimeline();

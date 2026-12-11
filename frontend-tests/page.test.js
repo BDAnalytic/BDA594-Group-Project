@@ -127,7 +127,8 @@ describe('the page with all of Violent plus Burglary picked', () => {
       assert.equal(violent.line.color, '#c98500');
       assert.equal(burglary.line.color, '#d55181');
     }
-    assert.deepEqual(layout.annotations.map((label) => label.text), codes.map((code) => `<b>${CITY_NAMES[code]}</b>`));
+    // The panel headings, then the y title the stacked panels share.
+    assert.deepEqual(layout.annotations.map((label) => label.text), [...codes.map((code) => `<b>${CITY_NAMES[code]}</b>`), 'Offenses per day']);
     assert.match(note('trendNote'), /^Crimes shown: Violent \+ Burglary\./);
   });
 
@@ -163,8 +164,6 @@ describe('the page with all of Violent plus Burglary picked', () => {
       .map((row) => row.count));
     const [laHours] = drawn.compareHours.traces;
     assert.ok(Math.abs(sum(laHours.y) - laHourly / laDays) < 1e-6);
-    assert.equal(laHours.line.dash, 'solid');
-    assert.deepEqual(drawn.compareWeekdays.traces[0].marker.pattern.shape, Array(7).fill(''));
 
     // Each weekday bar is that weekday's picked offenses over the number of such days in the city's data window.
     const weekdays = drawn.compareWeekdays.traces;
@@ -196,7 +195,7 @@ describe('the page with all of Violent plus Burglary picked', () => {
     assert.equal(document.getElementById('filterNote').hidden, true);
   });
 
-  it('shades every map panel and fills its tooltips, headed by the area name, from the picked categories', () => {
+  it('shades every map panel and fills its hover cards, headed by the area name, from the picked categories', () => {
     openTab('map');
     // Every shaded feature on every panel, as { label, count, fill }, with its count from the raw files.
     const shaded = [];
@@ -212,9 +211,9 @@ describe('the page with all of Violent plus Burglary picked', () => {
       for (const { feature, tooltip, style } of features) {
         const label = `${code} ZIP ${feature.properties.ZIP_CODE}`;
         const count = counts[feature.properties.ZIP_CODE] ?? 0;
-        assert.match(tooltip, new RegExp(`Offenses: ${format(count)}<br>`), label);
+        assert.match(tooltip, new RegExp(`Offenses: ${format(count)}( · |$)`), label);
         // The heading names the area: a neighborhood inside the city, the town elsewhere on its map.
-        assert.ok(tooltip.startsWith(`<b>ZIP ${feature.properties.ZIP_CODE}</b> · `), label);
+        assert.ok(tooltip.startsWith(`ZIP ${feature.properties.ZIP_CODE} · `), label);
         shaded.push({ label, count, fill: style.fillColor });
       }
     }
@@ -230,7 +229,7 @@ describe('the page with all of Violent plus Burglary picked', () => {
     for (const { feature, tooltip, style } of areas) {
       const label = `LA area ${feature.properties.area_name}`;
       const count = areaCounts[feature.properties.area_name] ?? 0;
-      assert.match(tooltip, new RegExp(`Offenses: ${format(count)}<br>`), label);
+      assert.match(tooltip, new RegExp(`Offenses: ${format(count)}( · |$)`), label);
       shaded.push({ label, count, fill: style.fillColor });
     }
 
@@ -245,12 +244,14 @@ describe('the page with all of Violent plus Burglary picked', () => {
     const legendRows = [...document.querySelectorAll('#mapLegend div')];
     const expectedRanges = bounds.slice(0, -1).map((low, i) => `${format(low)} – ${format(bounds[i + 1])}`);
     assert.deepEqual(legendRows.map((row) => row.textContent), expectedRanges);
-    const swatches = legendRows.map((row) => row.querySelector('.legend-swatch').getAttribute('style').match(/--swatch:(#\w+)/)[1]);
-    assert.equal(new Set(swatches).size, swatches.length);
+    // Each row has a swatch per city; a city's shades are all different.
+    const swatchesOf = (city) => legendRows.map((row) => row.querySelector(`.legend-swatch[data-city="${city}"]`).getAttribute('style').match(/--swatch:(#\w+)/)[1]);
+    for (const city of ['LA', 'SD', 'SF']) assert.equal(new Set(swatchesOf(city)).size, legendRows.length, city);
 
     for (const { label, count, fill } of shaded) {
       const classIndex = breaks.filter((bound) => count >= bound).length;
-      assert.equal(fill, swatches[classIndex], `${label}: ${count}`);
+      // The label starts with the area's city, whose swatch its shade should match.
+      assert.equal(fill, swatchesOf(label.slice(0, 2))[classIndex], `${label}: ${count}`);
     }
   });
 
@@ -265,44 +266,11 @@ describe('the page with all of Violent plus Burglary picked', () => {
   });
 });
 
-describe('Crime mix boxed labels after a resize while Compare is hidden', () => {
-  it('refits the boxes when the cached Compare tab is shown again', () => {
-    // Society alone: LA's Society segments are striped, with boxed labels; Weapons is the narrow one.
-    clickPill(document, 'groupPills', 'All');
-    clickPill(document, 'groupPills', 'Society');
-    const laSociety = dailyCounts.filter((row) => row.city === 'LA' && groupOf[row.category] === 'Society');
-    const weaponsShare = (sum(laSociety.filter((row) => row.category === 'Weapons').map((row) => row.count)) * 100)
-      / sum(laSociety.map((row) => row.count));
-    const weaponsLabel = `${weaponsShare.toFixed(0)}%`;
-    assert.equal(weaponsLabel, '6%');
-    const boxedTexts = () => document.getElementById('compareMix').layout.annotations.map((label) => label.text);
-
-    mixWidth = 900;
-    openTab('compare');
-    assert.ok(boxedTexts().includes(weaponsLabel), boxedTexts().join(' '));
-
-    // Narrow the window while Trends shows: Compare's chart has no width, so nothing is refitted yet.
-    openTab('trends');
-    mixWidth = 270;
-    document.defaultView.dispatchEvent(new document.defaultView.Event('resize'));
-    assert.ok(document.getElementById('compareMix').layout.annotations.some((label) => label.text === weaponsLabel));
-
-    // Showing Compare again, with no filter change, refits the boxes to the narrow chart: the 6% box
-    // goes, while LA's widest segment still has room for its box.
-    openTab('compare');
-    assert.ok(!boxedTexts().includes(weaponsLabel), boxedTexts().join(' '));
-    assert.ok(boxedTexts().length >= 1);
-    const weapons = drawn.compareMix.traces.find((trace) => trace.name === 'Weapons' && trace.showlegend === false);
-    assert.ok(Math.abs(weapons.x[0] - weaponsShare) < 1e-9);
-    assert.match(weapons.hovertemplate, /^%\{y\}, Weapons: %\{x:\.1f\}%/);
-  });
-});
-
 describe('the download buttons', () => {
   const labels = (selector) => [...document.querySelectorAll(selector)].map((button) => button.getAttribute('aria-label'));
 
   it('sit beside every chart heading, named after the figure', () => {
-    assert.deepEqual(labels('[data-figure] + .figure-download'), [
+    assert.deepEqual(labels('[data-figure] + .figure-tools > .figure-download'), [
       'Download Offenses by category as PNG',
       'Download Crime mix as PNG',
       'Download Day of week as PNG',
@@ -311,6 +279,7 @@ describe('the download buttons', () => {
       'Download Cumulative concentration (Lorenz curve) as PNG',
       'Download Filtered offense records as PNG',
       'Download Offenses over time as PNG',
+      'Download Explore seasonal trends as PNG',
     ]);
   });
 

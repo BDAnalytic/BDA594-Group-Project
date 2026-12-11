@@ -59,6 +59,10 @@ function makeData() {
   };
 }
 
+// The hover card's text for a grid cell: `trace` is the city's panel, [row, column] the cell.
+const cellCard = (trace, row, column) => cardText(document.getElementById('compareWeekdays')
+  .hoverCardDescribe([{ curveNumber: trace, pointIndex: [row, column] }]));
+
 // compare.js imports filters.js by its plain path, so both load once against one page and share
 // one `filters` object; each test starts by pressing All.
 const { document } = loadPage();
@@ -84,10 +88,29 @@ globalThis.Plotly = {
 let mixWidth = 800;
 Object.defineProperty(document.getElementById('compareMix'), 'clientWidth', { get: () => mixWidth });
 const data = makeData();
+const display = await import(pathToFileURL(join(FRONTEND, 'shared/display.js')).href);
+const { cardText } = await import(pathToFileURL(join(FRONTEND, 'shared/hover-card.js')).href);
 const { setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
-const { renderCompare, setUpCompare, weekdayIndexes } = await import(pathToFileURL(join(FRONTEND, 'dashboard/compare.js')).href);
+const {
+  renderCompare, setUpCompare, sortedOrder, weekdayIndexes,
+} = await import(pathToFileURL(join(FRONTEND, 'dashboard/compare.js')).href);
+// jsdom lays nothing out, so the category chart's width is set here: unknown unless a test narrows it.
+let categoriesWidth = 0;
+Object.defineProperty(document.getElementById('compareCategories'), 'clientWidth', { get: () => categoriesWidth });
 setUpFilterBar(data, () => {});
 setUpCompare(data);
+
+/** The labels of the pressed pills in the group. */
+const pressedLabels = (id) => pillsIn(document, id).filter((pill) => pill.getAttribute('aria-pressed') === 'true').map((pill) => pill.textContent);
+
+/** Puts both figures' view controls back to their opening state: bars, horizontal, in display order. */
+function resetView() {
+  for (const prefix of ['compareCategories', 'compareMix']) {
+    clickPill(document, `${prefix}Show`, 'Bars');
+    clickPill(document, `${prefix}Direction`, 'Horizontal');
+    clickPill(document, `${prefix}Sort`, 'Display order');
+  }
+}
 
 /** Types a date into the filter bar's From or To box, as a user would. */
 function typeDate(page, id, value) {
@@ -99,6 +122,7 @@ function typeDate(page, id, value) {
 function setUp() {
   clickPill(document, 'groupPills', 'All');
   clickPill(document, 'compareWeekdayShow', 'Bars');
+  resetView();
   const render = () => renderCompare(data);
   const note = (id) => document.getElementById(id).textContent;
   render();
@@ -125,8 +149,8 @@ describe('Compare tab with a mixed selection', () => {
     // Violent, Property and Society count in full: 3 offenses an hour over 14 days.
     assert.equal(drawn.compareHours[0].y[0], 3 / 14);
     assert.match(note('compareHoursNote'), /shows all Property and Society offenses, not only the picked categories/);
-    assert.equal(drawn.compareHours[0].line.dash, 'dot');
-    assert.match(note('compareHoursNote'), /LA's line is dotted because its Society numbers undercount/);
+    assert.equal(drawn.compareHours[0].line.color, display.dimmed(display.themeColors().cities.LA));
+    assert.match(note('compareHoursNote'), /LA's line is dimmed because its Society numbers undercount/);
   });
 
   it('leaves out the hour note and LA marks when every picked group is whole and reliable', () => {
@@ -135,20 +159,23 @@ describe('Compare tab with a mixed selection', () => {
     clickPill(document, 'groupPills', 'Property');
     render();
     assert.doesNotMatch(note('compareHoursNote'), /not only the picked categories/);
-    assert.doesNotMatch(note('compareHoursNote'), /dotted/);
-    assert.equal(drawn.compareHours[0].line.dash, 'solid');
-    assert.deepEqual(drawn.compareWeekdays[0].marker.pattern.shape, ['', '', '', '', '', '', '']);
-    assert.doesNotMatch(note('compareWeekdaysNote'), /striped/);
+    assert.doesNotMatch(note('compareHoursNote'), /dimmed/);
+    assert.equal(drawn.compareHours[0].line.color, display.themeColors().cities.LA);
+    assert.equal(drawn.compareWeekdays[0].marker.color, display.themeColors().cities.LA);
+    assert.doesNotMatch(note('compareWeekdaysNote'), /dimmed/);
   });
 
-  it('stripes LA weekday bars and names the groups when Society or Other is picked', () => {
+  it('dims LA\'s weekday bars and hour line and names the groups when Society or Other is picked', () => {
     const { document, drawn, render, note } = setUp();
     clickPill(document, 'categoryPills', 'Weapons');
     clickPill(document, 'categoryPills', 'All Other');
     render();
-    assert.deepEqual(drawn.compareWeekdays[0].marker.pattern.shape, ['/', '/', '/', '/', '/', '/', '/']);
-    assert.deepEqual(drawn.compareWeekdays[1].marker.pattern.shape, ['', '', '', '', '', '', '']);
-    assert.match(note('compareWeekdaysNote'), /striped because its Society and Other numbers undercount/);
+    const { cities } = display.themeColors();
+    assert.equal(drawn.compareWeekdays[0].marker.color, display.dimmed(cities.LA));
+    assert.equal(drawn.compareWeekdays[1].marker.color, cities.SD);
+    assert.equal(drawn.compareHours[0].line.color, display.dimmed(cities.LA));
+    assert.equal(drawn.compareHours[0].line.dash, undefined);
+    assert.match(note('compareWeekdaysNote'), /dimmed because its Society and Other numbers undercount/);
   });
 
   it('notes a one-crime mix only when a single category is picked', () => {
@@ -160,10 +187,10 @@ describe('Compare tab with a mixed selection', () => {
     clickPill(document, 'categoryPills', 'Burglary');
     render();
     assert.doesNotMatch(note('compareMixNote'), /Every bar is all/);
-    assert.doesNotMatch(note('compareMixNote'), /striped/);
+    assert.doesNotMatch(note('compareMixNote'), /dimmed/);
     clickPill(document, 'categoryPills', 'Drugs');
     render();
-    assert.match(note('compareMixNote'), /segments are striped/);
+    assert.match(note('compareMixNote'), /segments are dimmed/);
   });
 
   it('names the selection in every chart note, in the header\'s wording', () => {
@@ -256,48 +283,35 @@ describe('Crime mix segments', () => {
     assert.match(note('compareMixNote'), /Every bar is all Theft\. Pick more crimes to compare the mix\./);
   });
 
-  it('stripes LA\'s segment for a Society item in an unlisted trace after the plain one', () => {
+  it('dims LA\'s segment for a Society item, in an unlisted trace after the plain one', () => {
     const { document, render, drawn } = setUp();
     clickPill(document, 'groupPills', 'Violent');
     clickPill(document, 'categoryPills', 'Drugs');
     render();
     assert.deepEqual(drawn.compareMix.map((trace) => trace.name), ['Violent', 'Drugs', 'Drugs']);
-    const [, plain, striped] = drawn.compareMix;
+    const [, plain, faded] = drawn.compareMix;
     assert.deepEqual(plain.x.map((share) => share === null), [true, false, false]);
-    assert.deepEqual(striped.x.map((share) => share === null), [false, true, true]);
-    assert.equal(striped.showlegend, false);
+    assert.deepEqual(faded.x.map((share) => share === null), [false, true, true]);
+    assert.equal(faded.showlegend, false);
+    assert.equal(faded.marker.color, display.dimmed(plain.marker.color));
   });
 
-  it('gives striped segments stripes that stand out at 3:1, and boxes their labels on the solid fill at 4.5:1', () => {
+  it('labels dimmed segments on the bar in bold white, with no stripes', () => {
     const { document, render, drawn, layouts } = setUp();
-    // Society alone splits into its categories, and LA's Society segments are all striped.
+    // Society alone splits into its categories, and LA's Society segments are all dimmed.
     clickPill(document, 'groupPills', 'Society');
     render();
-    const striped = drawn.compareMix.filter((trace) => trace.showlegend === false);
-    assert.deepEqual(striped.map((trace) => trace.name), ['Drugs', 'Weapons', 'Public Order']);
-    const labels = layouts.compareMix.annotations;
-    // One boxed label per striped LA segment, at the middle of each third of the bar.
-    assert.deepEqual(labels.map((label) => [label.text, label.y, label.x.toFixed(2)]), [
-      ['33%', 'Los Angeles', '16.67'], ['33%', 'Los Angeles', '50.00'], ['33%', 'Los Angeles', '83.33'],
-    ]);
-    striped.forEach((trace, i) => {
-      const fill = trace.marker.color;
-      const { fgcolor, fgopacity, shape } = trace.marker.pattern;
-      assert.equal(shape[0], '/');
-      // The label isn't drawn on the striped bar; its box has the segment's solid color behind it.
-      assert.deepEqual(trace.text, ['', '', '']);
-      assert.equal(labels[i].bgcolor, fill);
-      assert.ok(contrast(labels[i].font.color, fill) >= 4.5, `${trace.name} label on its box`);
-      // Plotly blends overlay stripes with the fill at fgopacity.
-      const seenStripe = composite(fgcolor, fill, fgopacity);
-      assert.ok(contrast(seenStripe, fill) >= 3, `${trace.name} stripes: ${contrast(seenStripe, fill).toFixed(2)}`);
-    });
-    // San Diego's and San Francisco's segments aren't striped and keep their labels on the bar.
-    const plain = drawn.compareMix.filter((trace) => trace.showlegend !== false);
-    assert.ok(plain.every((trace) => trace.text[0] === '' && trace.text[1] === '33%'));
+    const faded = drawn.compareMix.filter((trace) => trace.showlegend === false);
+    assert.deepEqual(faded.map((trace) => trace.name), ['Drugs', 'Weapons', 'Public Order']);
+    for (const trace of faded) {
+      assert.equal(trace.marker.pattern, undefined);
+      assert.equal(trace.text[0], '33%');
+      assert.deepEqual(trace.textfont, { color: '#ffffff', weight: 700 });
+    }
+    assert.equal(layouts.compareMix.annotations, undefined);
   });
 
-  it('makes the legend a static key, so a click can\'t restack the bars away from the boxed labels', () => {
+  it('makes the legend a static key, so a click can\'t hide only part of a segment', () => {
     const { document, render, layouts } = setUp();
     clickPill(document, 'groupPills', 'Violent');
     clickPill(document, 'groupPills', 'Society');
@@ -305,52 +319,16 @@ describe('Crime mix segments', () => {
     const { legend } = layouts.compareMix;
     assert.equal(legend.itemclick, false);
     assert.equal(legend.itemdoubleclick, false);
-    // The boxed LA Society label sits in the middle of 50-100, past the Violent segment a legend click could hide.
-    assert.equal(layouts.compareMix.annotations[0].x, 75);
   });
 
-  it('shows a boxed label only when it fits its segment, and refits it on resize', () => {
-    const { document, render, drawn, layouts } = setUp();
-    // Extra LA Drugs and Public Order make LA's Weapons segment 14 of 224 offenses: 6.25%.
-    data.dailyCounts.push(
-      { city: 'LA', date: '2025-01-06', category: 'Drugs', count: 91 },
-      { city: 'LA', date: '2025-01-06', category: 'Public Order', count: 91 },
-    );
-    clickPill(document, 'groupPills', 'Society');
-    mixWidth = 320;
-    render();
-    // At 320 px the plot is about 180 px wide, so 6.25% is about 11 px: too narrow for a 21 px "6%" box.
-    const texts = () => (document.getElementById('compareMix').layout.annotations ?? []).map((label) => label.text);
-    assert.deepEqual(layouts.compareMix.annotations.map((label) => label.text), ['47%', '47%']);
-    const weapons = drawn.compareMix.find((trace) => trace.name === 'Weapons' && trace.showlegend === false);
-    assert.equal(weapons.x[0], 6.25);
-    assert.match(weapons.hovertemplate, /%\{x:\.1f\}%/);
-
-    const before = relayouts.length;
-    mixWidth = 1200;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.deepEqual(texts(), ['47%', '6%', '47%']);
-    assert.equal(relayouts.length, before + 1);
-    // Another resize that keeps the same labels doesn't redraw them.
-    mixWidth = 1100;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.equal(relayouts.length, before + 1);
-    mixWidth = 320;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.deepEqual(texts(), ['47%', '47%']);
-
-    mixWidth = 800;
-    data.dailyCounts.splice(-2, 2);
-  });
-
-  it('names only the undercounted groups LA has a segment for in the striping note', () => {
+  it('names only the undercounted groups LA has a segment for in the dimming note', () => {
     const { document, render, note } = setUp();
     clickPill(document, 'groupPills', 'Society');
     render();
-    assert.match(note('compareMixNote'), /LA's Society segments are striped/);
+    assert.match(note('compareMixNote'), /LA's Society segments are dimmed/);
     clickPill(document, 'categoryPills', 'All Other');
     render();
-    assert.match(note('compareMixNote'), /LA's Society and Other segments are striped/);
+    assert.match(note('compareMixNote'), /LA's Society and Other segments are dimmed/);
 
     // Only Drugs, and LA has none on the one day in range: other cities have bars, LA doesn't.
     const allRows = data.dailyCounts;
@@ -361,15 +339,15 @@ describe('Crime mix segments', () => {
     typeDate(document, 'endDate', '2025-01-08');
     render();
     assert.match(note('compareMixNote'), /Every bar is all Drugs/);
-    assert.doesNotMatch(note('compareMixNote'), /striped/);
+    assert.doesNotMatch(note('compareMixNote'), /dimmed/);
     // The filter bar still warns about the Society pick while LA is on.
     assert.equal(document.getElementById('filterNote').hidden, false);
 
-    // No Drugs anywhere: no bars, and no striping note either.
+    // No Drugs anywhere: no bars, and no dimming note either.
     data.dailyCounts = allRows.filter((row) => !(row.category === 'Drugs' && row.date === '2025-01-08'));
     render();
     assert.match(note('compareMixNote'), /so there are no bars/);
-    assert.doesNotMatch(note('compareMixNote'), /striped/);
+    assert.doesNotMatch(note('compareMixNote'), /dimmed/);
 
     data.dailyCounts = allRows;
     clickPill(document, 'rangePills', 'All data');
@@ -395,7 +373,7 @@ describe('Crime mix segments', () => {
     clickPill(document, 'rangePills', 'All data');
     render();
     assert.match(note('compareMixNote'), /Every bar is all Theft\. Pick more crimes to compare the mix\./);
-    assert.deepEqual(layouts.compareMix.annotations, []);
+    assert.equal(layouts.compareMix.annotations, undefined);
   });
 });
 
@@ -428,9 +406,10 @@ describe('Day of week grid', () => {
     assert.deepEqual(la.z[3], Array(7).fill(100));
     assert.deepEqual(sd.z[0], Array(7).fill(100));
     assert.deepEqual(sd.customdata[3], Array(7).fill(1));
-    assert.equal(la.hovertemplate, '%{text}<extra></extra>');
-    assert.equal(la.text[0][0], 'Los Angeles · Violent, Monday: 9.0 offenses per day, 233% of its average day');
-    assert.equal(la.text[0][1], 'Los Angeles · Violent, Tuesday: 3.0 offenses per day, 78% of its average day');
+    assert.equal(cellCard(0, 0, 0),
+      'Los Angeles · Violent · Monday · 233% of its average day · 9.0 offenses per day');
+    assert.equal(cellCard(0, 0, 1),
+      'Los Angeles · Violent · Tuesday · 78% of its average day · 3.0 offenses per day');
     assert.match(note('compareWeekdaysNote'), /percentage of its average day/);
     data.dailyCounts.pop();
     clickPill(document, 'compareWeekdayShow', 'Bars');
@@ -450,12 +429,14 @@ describe('Day of week grid', () => {
     // Wednesday is the only weekday in range: Violent has an index there, Other has a zero average and none.
     assert.equal(la.z[0][2], 100);
     assert.equal(la.z[other][2], null);
-    assert.equal(la.text[other][2],
-      'Los Angeles · Other, Wednesday: 0.0 offenses per day. No index: this crime has no offenses in the date range, so its average day is 0.');
+    assert.equal(cellCard(0, other, 2),
+      'Los Angeles · Other · Wednesday · 0.0 offenses per day. No index: this crime has no offenses in the date range, so its average day is 0.');
     // The other six weekdays never fall in the range, for every row.
     assert.equal(la.z[0][0], null);
-    assert.equal(la.text[0][0], 'Los Angeles · Violent, Monday: no Mondays in the date range');
-    assert.equal(la.text[other][6], 'Los Angeles · Other, Sunday: no Sundays in the date range');
+    assert.equal(cellCard(0, 0, 0),
+      'Los Angeles · Violent · Monday · No Mondays in the date range.');
+    assert.equal(cellCard(0, other, 6),
+      'Los Angeles · Other · Sunday · No Sundays in the date range.');
 
     data.dailyCounts = allRows;
     clickPill(document, 'rangePills', 'All data');
@@ -472,10 +453,12 @@ describe('Day of week grid', () => {
     clickPill(document, 'compareWeekdayShow', 'Grid');
     const [la, sd] = drawn.compareWeekdays;
     assert.equal(la.z[0][0], null);
-    assert.equal(la.text[0][0],
-      'Los Angeles · Violent, Monday: no data. The date range\'s Mondays fall outside the Los Angeles data, which runs Jan 6, 2025 – Jan 10, 2025.');
-    assert.equal(la.text[0][1], 'Los Angeles · Violent, Tuesday: no Tuesdays in the date range');
-    assert.equal(sd.text[0][0], 'San Diego · Violent, Monday: 3.0 offenses per day, 100% of its average day');
+    assert.equal(cellCard(0, 0, 0),
+      'Los Angeles · Violent · Monday · No data. The date range\'s Mondays fall outside the Los Angeles data, which runs Jan 6, 2025 – Jan 10, 2025.');
+    assert.equal(cellCard(0, 0, 1),
+      'Los Angeles · Violent · Tuesday · No Tuesdays in the date range.');
+    assert.equal(cellCard(1, 0, 0),
+      'San Diego · Violent · Monday · 100% of its average day · 3.0 offenses per day');
 
     CITIES.LA.last_date = lastDate;
     clickPill(document, 'rangePills', 'All data');
@@ -502,8 +485,8 @@ describe('Day of week grid', () => {
       assert.ok(Math.abs((index - cmin) / (cmax - cmin) - 0.5) < 1e-9);
     }
     // In rate mode the hover names the rate's unit: one Burglary a day is 100,000 / 1,386,932, about 0.07.
-    assert.equal(drawn.compareWeekdays[1].text[0][2],
-      'San Diego · Burglary, Wednesday: 0.07 offenses per 100,000 residents per day, 100% of its average day');
+    assert.equal(cellCard(1, 0, 2),
+      'San Diego · Burglary · Wednesday · 100% of its average day · 0.07 offenses per 100,000 residents per day');
 
     data.populations = populations;
     clickPill(document, 'measurePills', 'Offense count');
@@ -525,8 +508,10 @@ describe('Day of week grid', () => {
     clickPill(document, 'compareWeekdayShow', 'Grid');
     const [, sd] = drawn.compareWeekdays;
     // Wednesday: 0.001 of an average day of 0.002 / 3, so 150%. Thursday: none at all, so 0.00 and 0%.
-    assert.equal(sd.text[0][2], 'San Diego · Burglary, Wednesday: <0.01 offenses per 100,000 residents per day, 150% of its average day');
-    assert.equal(sd.text[0][3], 'San Diego · Burglary, Thursday: 0.00 offenses per 100,000 residents per day, 0% of its average day');
+    assert.equal(cellCard(1, 0, 2),
+      'San Diego · Burglary · Wednesday · 150% of its average day · <0.01 offenses per 100,000 residents per day');
+    assert.equal(cellCard(1, 0, 3),
+      'San Diego · Burglary · Thursday · 0% of its average day · 0.00 offenses per 100,000 residents per day');
 
     data.populations = populations;
     data.dailyCounts = allRows;
@@ -645,5 +630,213 @@ describe('Day of week grid', () => {
     render();
     assert.deepEqual(drawn.compareWeekdays.map((trace) => trace.type), ['bar', 'bar', 'bar']);
     assert.deepEqual(pillsIn(document, 'compareWeekdayShow').map((pill) => pill.getAttribute('aria-pressed')), ['true', 'false']);
+  });
+});
+
+describe('Compare hover cards', () => {
+  const card = (id, curveNumber, pointIndex) => document.getElementById(id).hoverCardDescribe([{ curveNumber, pointIndex }]);
+
+  it('heads a category bar with its city in the bar\'s color and warns where LA undercounts', () => {
+    const { drawn } = setUp();
+    const categories = drawn.compareCategories[0].y;
+    const drugs = categories.indexOf('Drugs');
+    const la = card('compareCategories', 0, drugs);
+    assert.deepEqual([la.title, la.subtitle, la.value, la.unit], ['Los Angeles', 'Drugs', '14', 'offenses']);
+    assert.equal(la.color, drawn.compareCategories[0].marker.color[drugs]);
+    assert.equal(la.note, "Unreliable: LA's records before its 2024 NIBRS switch leave out most offenses without a victim");
+    assert.equal(card('compareCategories', 1, drugs).note, null);
+    assert.equal(card('compareCategories', 0, categories.indexOf('Robbery')).note, null);
+  });
+
+  it('gives a Crime mix segment its share and its count, headed by the segment', () => {
+    const { drawn } = setUp();
+    const first = drawn.compareMix[0];
+    const sd = card('compareMix', 0, 1);
+    assert.equal(sd.title, first.name);
+    assert.equal(sd.subtitle, 'San Diego');
+    assert.match(sd.value, /^\d+\.\d%$/);
+    assert.equal(sd.unit, 'of the city\'s offenses');
+    assert.deepEqual(sd.sections[0].rows.map((row) => row.label), ['Offenses']);
+  });
+
+  it('reads a weekday bar and an hour point as the city\'s average a day', () => {
+    setUp();
+    const monday = card('compareWeekdays', 1, 0);
+    assert.deepEqual([monday.title, monday.subtitle, monday.unit], ['San Diego', 'Monday', 'offenses a day']);
+    const hour = card('compareHours', 0, 13);
+    assert.deepEqual([hour.title, hour.subtitle, hour.unit], ['Los Angeles', '1 pm', 'offenses a day']);
+  });
+});
+
+describe('Compare view controls', () => {
+  const hidden = (id) => document.getElementById(id).hidden;
+  const card = (id, curveNumber, pointIndex) => document.getElementById(id).hoverCardDescribe([{ curveNumber, pointIndex }]);
+  const CITY_NAMES = ['Los Angeles', 'San Diego', 'San Francisco'];
+  // Extra offenses on the first day, so the cities rank their categories differently.
+  const EXTRA = [
+    { city: 'LA', date: '2025-01-06', category: 'Theft', count: 20 },
+    { city: 'SD', date: '2025-01-06', category: 'Robbery', count: 30 },
+  ];
+
+  it('puts the categories in order by value, keeping the display order between equal values', () => {
+    assert.deepEqual(sortedOrder([3, 1, 2, 1], 'display'), [0, 1, 2, 3]);
+    assert.deepEqual(sortedOrder([3, 1, 2, 1], 'ascending'), [1, 3, 2, 0]);
+    assert.deepEqual(sortedOrder([3, 1, 2, 1], 'descending'), [0, 2, 1, 3]);
+  });
+
+  it('opens both figures on bars, each with its own bar controls shown', () => {
+    setUp();
+    for (const prefix of ['compareCategories', 'compareMix']) {
+      assert.deepEqual(pressedLabels(`${prefix}Show`), ['Bars']);
+      assert.deepEqual([hidden(`${prefix}DirectionField`), hidden(`${prefix}SortField`)], [false, false]);
+      assert.deepEqual(pressedLabels(`${prefix}Direction`), ['Horizontal']);
+      assert.deepEqual(pressedLabels(`${prefix}Sort`), ['Display order']);
+    }
+  });
+
+  it('shows bars or pies, one at a time, for each figure on its own', () => {
+    const { note } = setUp();
+    clickPill(document, 'compareCategoriesShow', 'Pies');
+    assert.deepEqual(pressedLabels('compareCategoriesShow'), ['Pies']);
+    assert.deepEqual(drawn.compareCategories.map((trace) => trace.type), ['pie', 'pie', 'pie']);
+    assert.deepEqual([hidden('compareCategoriesDirectionField'), hidden('compareCategoriesSortField')], [true, true]);
+    // Crime mix keeps its bars and its controls.
+    assert.equal(drawn.compareMix[0].type, 'bar');
+    assert.equal(hidden('compareMixSortField'), false);
+    assert.match(note('compareCategoriesNote'), /Dimmed LA slices are Society and Other categories/);
+
+    clickPill(document, 'compareMixShow', 'Pies');
+    assert.deepEqual(drawn.compareMix.map((trace) => trace.name), CITY_NAMES);
+    assert.match(note('compareMixNote'), /Each pie is one city's selected offenses split by picked crime\./);
+    assert.match(note('compareMixNote'), /LA's Society and Other slices are dimmed/);
+    assert.doesNotMatch(note('compareMixNote'), /Each bar/);
+
+    clickPill(document, 'compareCategoriesShow', 'Bars');
+    assert.equal(drawn.compareCategories[0].type, 'bar');
+    assert.equal(hidden('compareCategoriesSortField'), false);
+  });
+
+  it('draws one pie per city of its offenses by category, in display order with colors that follow the crime', () => {
+    setUp();
+    clickPill(document, 'compareCategoriesShow', 'Pies');
+    const [la, sd, sf] = drawn.compareCategories;
+    assert.deepEqual([la, sd, sf].map((pie) => pie.title.text), CITY_NAMES);
+    const names = CATEGORIES.filter((entry) => entry.group !== 'Non-Crime').map((entry) => entry.category);
+    for (const pie of [la, sd, sf]) {
+      assert.deepEqual(pie.labels, names);
+      assert.deepEqual(pie.values, Array(names.length).fill(14));
+      assert.equal(pie.sort, false);
+      assert.equal(pie.text[0], '10%');
+    }
+    assert.deepEqual(sd.marker.colors, sf.marker.colors);
+    // LA's Society and Other slices are dimmed; its Violent slices are not.
+    const drugs = names.indexOf('Drugs');
+    assert.equal(la.marker.colors[drugs], display.dimmed(sd.marker.colors[drugs]));
+    assert.equal(la.marker.colors[0], sd.marker.colors[0]);
+    // A label takes the ink that stands out on its slice.
+    assert.deepEqual(la.textfont.color, la.marker.colors.map(display.inkOn));
+    const robbery = card('compareCategories', 1, 0);
+    assert.deepEqual([robbery.title, robbery.subtitle, robbery.value, robbery.unit],
+      ['Robbery', 'San Diego', '10.0%', 'of the city\'s offenses shown']);
+    assert.equal(card('compareCategories', 0, drugs).note, "Unreliable: LA's records before its 2024 NIBRS switch leave out most offenses without a victim");
+  });
+
+  it('draws one Crime mix pie per city, with a slice per picked crime', () => {
+    setUp();
+    clickPill(document, 'groupPills', 'Violent');
+    clickPill(document, 'categoryPills', 'Burglary');
+    clickPill(document, 'compareMixShow', 'Pies');
+    const pies = drawn.compareMix;
+    assert.equal(pies.length, 3);
+    for (const pie of pies) {
+      assert.deepEqual(pie.labels, ['Violent', 'Burglary']);
+      // Three Violent categories and one Burglary, at 14 offenses each.
+      assert.deepEqual(pie.values, [42, 14]);
+      assert.deepEqual(pie.text, ['75%', '25%']);
+    }
+    const sd = card('compareMix', 1, 0);
+    assert.deepEqual([sd.title, sd.subtitle, sd.value], ['Violent', 'San Diego', '75.0%']);
+  });
+
+  it('wraps the pies onto another row when three would not fit across, with room for the key', () => {
+    const { layouts } = setUp();
+    categoriesWidth = 390;
+    clickPill(document, 'compareCategoriesShow', 'Pies');
+    const rows = drawn.compareCategories.map((pie) => pie.domain.y.join());
+    assert.equal(rows[0], rows[1]);
+    assert.notEqual(rows[1], rows[2]);
+    // Two names of the key fit on a line at this width, so its ten names take five lines, each given room.
+    assert.ok(layouts.compareCategories.margin.t >= 5 * 22);
+    categoriesWidth = 0;
+  });
+
+  it('sorts each city\'s bars in a panel of its own, least or greatest first', () => {
+    const { layouts, note } = setUp();
+    data.dailyCounts.push(...EXTRA);
+    clickPill(document, 'compareCategoriesSort', 'Greatest first');
+    const [la, sd, sf] = drawn.compareCategories;
+    assert.deepEqual([la.yaxis, sd.yaxis, sf.yaxis], ['y', 'y2', 'y3']);
+    assert.equal(la.y[0], 'Theft');
+    assert.equal(la.x[0], 34);
+    assert.equal(sd.y[0], 'Robbery');
+    // San Francisco's categories are all equal, so they keep the display order.
+    assert.deepEqual(sf.y, CATEGORIES.filter((entry) => entry.group !== 'Non-Crime').map((entry) => entry.category));
+    assert.deepEqual(layouts.compareCategories.yaxis.categoryarray, la.y);
+    assert.deepEqual(layouts.compareCategories.yaxis2.categoryarray, sd.y);
+    assert.deepEqual(layouts.compareCategories.annotations.map((label) => label.text), CITY_NAMES.map((name) => `<b>${name}</b>`));
+    // Colors follow the crime, so Theft has one color in every panel.
+    assert.equal(la.marker.color[0], sf.marker.color[sf.y.indexOf('Theft')]);
+    assert.match(note('compareCategoriesNote'), /own panel with its categories greatest first/);
+    assert.doesNotMatch(note('compareCategoriesNote'), /shared display order/);
+    const theft = card('compareCategories', 0, 0);
+    assert.deepEqual([theft.title, theft.subtitle, theft.value], ['Los Angeles', 'Theft', '34']);
+    // The Crime mix keeps its own sort: still stacked.
+    assert.equal(drawn.compareMix[0].orientation, 'h');
+    assert.equal(document.getElementById('compareMix').classList.contains('is-stacked'), true);
+
+    // Sorted, the Crime mix ranks its shares per city too, without the stacked bars' larger corners.
+    clickPill(document, 'compareMixSort', 'Greatest first');
+    const [laMix] = drawn.compareMix;
+    assert.equal(laMix.y[0], 'Property');
+    assert.ok(laMix.x[0] > laMix.x[1]);
+    assert.equal(document.getElementById('compareMix').classList.contains('is-stacked'), false);
+    assert.match(note('compareMixNote'), /as shares greatest first, so each panel has its own order/);
+
+    clickPill(document, 'compareCategoriesSort', 'Least first');
+    assert.equal(drawn.compareCategories[0].y.at(-1), 'Theft');
+    assert.equal(drawn.compareCategories[1].y.at(-1), 'Robbery');
+    data.dailyCounts.splice(-EXTRA.length);
+    clickPill(document, 'compareMixSort', 'Display order');
+    assert.equal(document.getElementById('compareMix').classList.contains('is-stacked'), true);
+  });
+
+  it('stands each figure\'s bars up when its Vertical is picked, sorted or not', () => {
+    const { layouts } = setUp();
+    clickPill(document, 'compareCategoriesDirection', 'Vertical');
+    const [la] = drawn.compareCategories;
+    assert.equal(la.orientation, 'v');
+    assert.equal(la.x[0], 'Robbery');
+    assert.equal(la.y[0], 14);
+    assert.equal(drawn.compareMix[0].orientation, 'h');
+
+    clickPill(document, 'compareMixDirection', 'Vertical');
+    const [violent] = drawn.compareMix;
+    assert.equal(violent.orientation, 'v');
+    assert.deepEqual(violent.x, CITY_NAMES);
+    assert.equal(violent.textangle, 0);
+    assert.deepEqual(layouts.compareMix.yaxis.range, [0, 100]);
+
+    clickPill(document, 'compareCategoriesSort', 'Greatest first');
+    const panels = drawn.compareCategories;
+    assert.deepEqual(panels.map((trace) => [trace.orientation, trace.xaxis, trace.yaxis]),
+      [['v', 'x', 'y'], ['v', 'x2', 'y2'], ['v', 'x3', 'y3']]);
+    assert.equal(layouts.compareCategories.xaxis2.anchor, 'y2');
+    // Every panel shares one value scale.
+    assert.deepEqual(layouts.compareCategories.yaxis.range, layouts.compareCategories.yaxis3.range);
+  });
+
+  it('picks white ink for a dark fill and near-black for a pale one', () => {
+    assert.equal(display.inkOn('#0d366b'), '#ffffff');
+    assert.equal(display.inkOn('#f5f0e0'), '#111827');
   });
 });

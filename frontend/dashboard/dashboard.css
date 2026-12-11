@@ -1,5 +1,11 @@
 /* Dashboard page only: its tabs, the shared filter bar, charts, maps and the Statistics tab. */
 
+/* While the data loads, each chart's place is held by a quiet block of its eventual size. */
+.dashboard-page[aria-busy="true"] .chart:empty {
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
 .chart { width: 100%; min-height: 430px; }
 .map-chart { min-height: 650px; }
 /* leaflet.css loads after this file and sets its own font, so match its specificity plus one class. */
@@ -11,7 +17,7 @@
   margin: 0;
   padding: 6px;
   background: var(--surface-sunken);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   width: fit-content;
 }
 
@@ -22,7 +28,7 @@
   color: var(--text-secondary);
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-heading);
   font-size: var(--dashboard-tab-size);
   font-weight: 600;
@@ -92,6 +98,13 @@
   }
 }
 
+/* Trends: Explore seasonal trends, a section of its own under the chart of offenses over time. */
+.trend-seasons {
+  margin-top: 32px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
 /* Crime dashboard: map note and legend */
 #mapNote {
   margin-bottom: 12px;
@@ -104,11 +117,11 @@
   gap: 4px 16px;
   padding: 10px 14px;
   margin-bottom: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text);
   font-size: var(--dashboard-map-legend-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .map-legend:empty {
@@ -133,6 +146,11 @@
   background: var(--map-no-data);
 }
 
+/* A legend shared by several cities has their swatches side by side before each range. */
+.legend-swatch:has(+ .legend-swatch) {
+  margin-right: 2px;
+}
+
 .map-grid {
   display: grid;
   grid-template-columns: repeat(var(--cities, 1), minmax(0, 1fr));
@@ -145,10 +163,12 @@
   }
 }
 
-/* Each panel spans three shared rows (title, note, map), so the maps line up whatever the note length. */
+/* Each panel spans five shared rows (title, note, its own legend, map, area reader), so the maps line
+   up whatever the note or legend length. Each part keeps its row, so an empty legend leaves its row
+   empty rather than pulling the map up into it. */
 .map-city {
   display: grid;
-  grid-row: span 3;
+  grid-row: span 5;
   grid-template-rows: subgrid;
   row-gap: 6px;
   margin-bottom: 16px;
@@ -157,6 +177,18 @@
 
 .map-city[hidden] {
   display: none;
+}
+
+.map-city > .figure-head { grid-row: 1; }
+.map-city > .map-city-note { grid-row: 2; }
+.map-city > .map-city-legend { grid-row: 3; }
+.map-city > .map-chart { grid-row: 4; }
+.map-city > .map-area-reader { grid-row: 5; }
+
+/* A panel's own legend, under Per-city scale: the shared legend's look, without its space below. */
+.map-city-legend {
+  margin-bottom: 0;
+  align-self: start;
 }
 
 .map-city-title {
@@ -174,6 +206,21 @@
   margin: 0;
 }
 
+/* A dot in the city's color beside its name, as its map and legend swatches are shaded. */
+.map-city[data-city="LA"] { --city: var(--city-la); }
+.map-city[data-city="SD"] { --city: var(--city-sd); }
+.map-city[data-city="SF"] { --city: var(--city-sf); }
+
+.map-city-title::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--city);
+  content: "";
+}
+
 /* Beats .section-card h3, so panel titles read as headings rather than subheadings. */
 .section-card .map-city-title {
   font-family: var(--font-heading);
@@ -186,7 +233,7 @@
   margin: 0;
   font-size: var(--dashboard-map-panel-note-size);
   color: var(--text-muted);
-  line-height: 1.45;
+  line-height: var(--leading-note);
 }
 
 /* A per-crime row: its own title and legend above a grid of city panels. */
@@ -209,17 +256,202 @@
 
 /* The dashboard's live summary of the selection, first in the filter card. */
 .filter-summary {
+  flex: 1 1 280px;
+  min-width: 0;
   margin: 0;
+}
+
+/* The dock keeps the filter bar's place in the page; toolbar.js gives it the bar's height while the
+   bar is docked at the top of the window, so nothing below moves. */
+.filter-dock {
+  margin-bottom: 16px;
+}
+
+/* The bar's first line: the selection, then the count of changed filters and the bar's buttons. */
+.filter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.filter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+button.filter-toggle,
+button.filter-follow {
+  width: auto;
+  min-height: 0;
+  padding: 6px var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: var(--reset-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+button.filter-toggle:focus-visible,
+button.filter-follow:focus-visible,
+button.disclosure:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+button.filter-follow[hidden],
+button.filter-reset[hidden] {
+  display: none;
+}
+
+/* A reset beside one setting is smaller than the one for the whole bar. */
+button.filter-reset {
+  padding: 4px 10px;
+}
+
+.filter-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.filter-panel[hidden] {
+  display: none;
+}
+
+/* Closed: one line. The selection is cut short with an ellipsis, and its full text is still read out. */
+.filter-bar.is-collapsed .filter-head {
+  flex-wrap: nowrap;
+}
+
+.filter-bar.is-collapsed .filter-summary {
+  flex: 1 1 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-bar.is-collapsed .filter-tools {
+  flex-wrap: nowrap;
+}
+
+.filter-bar.is-collapsed .filter-reset-all {
+  display: none;
+}
+
+/* Docked: fixed under the page links, across the page's own width (toolbar.js sets both properties).
+   Open, it lies over the page and scrolls inside itself when it is taller than the window. */
+.filter-bar.is-docked {
+  position: fixed;
+  top: var(--site-nav-height);
+  left: var(--filter-dock-left);
+  z-index: 20;
+  width: var(--filter-dock-width);
+  max-height: calc(100vh - var(--site-nav-height));
+  overflow-y: auto;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  box-shadow: var(--shadow-banner);
+  animation: layer-in var(--motion-panel) var(--ease-standard);
+}
+
+.filter-bar.is-docked.is-collapsed {
+  gap: 6px;
+  padding-block: 8px;
+}
+
+/* The docked line carries the LA warning in its short form; everywhere else the full sentence shows. */
+.filter-note-short {
+  display: none;
+}
+
+.filter-bar.is-docked.is-collapsed .filter-note {
+  display: none;
+}
+
+.filter-bar.is-docked.is-collapsed .filter-note-short:not([hidden]) {
+  display: block;
+  padding: 3px 10px;
+}
+
+/* Grid items are as wide as their longest line unless told otherwise, which would push the bar's
+   buttons out of a narrow window. */
+.filter-bar > * {
+  min-width: 0;
+}
+
+.filter-row .filter-field:first-child .disclosure .field-label {
+  flex: none;
+  width: auto;
+}
+
+@media (max-width: 800px) {
+  /* Two lines keep the offense count in view on a phone. */
+  .filter-bar.is-collapsed .filter-summary {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+/* The categories fold away under a button that names how many are picked. */
+button.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 0;
+  padding: 4px 8px 4px 0;
+  color: var(--text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+}
+
+.filter-field:only-child .disclosure .field-label {
+  padding-top: 0;
+  text-align: left;
+}
+
+.disclosure-summary {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.disclosure-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--motion-panel) var(--ease-standard);
+}
+
+.disclosure[aria-expanded="true"] .disclosure-icon {
+  transform: rotate(180deg);
+}
+
+.filter-field:only-child .disclosure + .pill-group {
+  flex: 1 1 100%;
+}
+
+.pill-group[hidden] {
+  display: none;
 }
 
 .filter-bar {
   display: grid;
   gap: 12px;
-  margin-bottom: 16px;
   padding: 16px 18px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -277,7 +509,7 @@
 .date-range input[type="date"] {
   width: auto;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: var(--dashboard-date-size);
   font-weight: 400;
 }
@@ -288,6 +520,11 @@
   align-items: center;
   gap: 12px 32px;
   margin: 10px 0 14px;
+}
+
+/* A Compare view control that does not apply, such as Sort while pies are shown. */
+.panel-controls .filter-field[hidden] {
+  display: none;
 }
 
 .pill-group {
@@ -306,9 +543,10 @@ button.pill {
   padding: 6px 13px;
   color: var(--text-secondary);
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-pill);
   font-size: var(--dashboard-pill-size);
+  transition-duration: var(--motion-select);
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
@@ -343,7 +581,7 @@ button.pill[aria-pressed="mixed"]:hover {
 }
 
 button.pill:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -384,11 +622,11 @@ button.pill:disabled:hover {
 
 .segmented button.pill:first-child {
   margin-left: 0;
-  border-radius: 999px 0 0 999px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 
 .segmented button.pill:last-child {
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 
 .segmented button.pill:hover,
@@ -401,7 +639,7 @@ button.pill:disabled:hover {
 button.pill.city-toggle[aria-pressed="true"] {
   color: var(--text);
   background: var(--surface-raised);
-  border-color: var(--line);
+  border-color: var(--control-edge-on);
 }
 
 button.pill.city-toggle[aria-pressed="true"]:hover {
@@ -430,14 +668,41 @@ button.pill.city-toggle[aria-pressed="false"] {
   margin: 0;
   padding: 8px 12px;
   border: 1px solid var(--notice-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--notice-text);
   background: var(--notice-bg);
   font-size: var(--dashboard-filter-note-size);
 }
 
+/* The tabs stay in reach: they stick under the page links and the docked filter bar, whose closed
+   height toolbar.js measures. */
 .tab-bar {
+  position: sticky;
+  top: calc(var(--site-nav-height) + var(--filter-dock-height, 0px));
+  z-index: 10;
+  max-width: 100%;
   margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+/* A short window, such as a phone on its side: the docked filter line stays, and the tabs scroll
+   away with the page, so the sticky layers leave most of the window to the charts. */
+@media (max-height: 560px) {
+  .tab-bar {
+    position: static;
+  }
+}
+
+/* While stuck, a strip of the page's color runs the window's width behind the tabs, so the charts
+   pass under it and not beside it. */
+.filters-docked .tab-bar {
+  box-shadow: 0 0 0 100vmax var(--page-bg);
+  clip-path: inset(0 -100vmax -8px -100vmax);
+}
+
+/* Each tab's charts and maps stack among themselves, below the layers that stick to the top. */
+.tab-panel {
+  isolation: isolate;
 }
 
 .chart-note {
@@ -480,14 +745,16 @@ button.pill.city-toggle[aria-pressed="false"] {
   min-width: 0;
 }
 
-/* Pushed right, with the download button beside it. */
-.correlation-reset {
+/* The tools sit at the right end: Reset zoom, with the download button beside it. */
+.correlation-head .figure-tools {
   flex: none;
   margin-left: auto;
 }
 
-/* The Trends Counts button only applies with a rolling average, so it leaves the row otherwise. */
-#trendCounts[hidden] {
+/* A pill's display rule would show it through the hidden attribute. The Trends Counts button, for one,
+   only applies with a rolling average, so it leaves the row otherwise. Reset zoom is the exception:
+   it keeps its space while hidden (below). */
+button.pill[hidden]:not(.correlation-reset) {
   display: none;
 }
 
@@ -495,6 +762,14 @@ button.pill.city-toggle[aria-pressed="false"] {
 .correlation-reset[hidden] {
   display: inline-flex;
   visibility: hidden;
+}
+
+/* On a phone the reserved space would push the chart's heading onto a third line, so the button
+   takes its place only once there is a zoom to reset. */
+@media (max-width: 520px) {
+  .correlation-reset[hidden] {
+    display: none;
+  }
 }
 
 @media (max-width: 800px) {
@@ -537,7 +812,7 @@ button.pill.city-toggle[aria-pressed="false"] {
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: 3px solid var(--city);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -572,8 +847,9 @@ button.pill.city-toggle[aria-pressed="false"] {
   line-height: 1.2;
 }
 
+/* Small text: the city color only reaches 3:1, enough for the large figure beside it, not for this. */
 .stats-kpi-unit {
-  color: inherit;
+  color: var(--text-secondary);
   font-family: var(--font-body);
   font-size: var(--dashboard-stats-card-unit-size);
   font-weight: 500;
@@ -589,7 +865,7 @@ button.pill.city-toggle[aria-pressed="false"] {
 }
 
 .stats-kpi-peak {
-  color: var(--peak);
+  color: var(--danger);
 }
 
 .stats-kpi-rows {
@@ -615,7 +891,7 @@ button.pill.city-toggle[aria-pressed="false"] {
 .stats-threshold-card {
   background: var(--wash);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 16px;
 }
 
@@ -631,23 +907,287 @@ button.pill.city-toggle[aria-pressed="false"] {
   margin-top: 8px;
 }
 
-.stats-threshold-text {
+/* The card's title is the question itself, with the slider's number in it. */
+.stats-threshold-card > .stats-threshold-question {
+  margin-top: 0;
+  font-size: var(--dashboard-threshold-question-size);
+  line-height: 1.35;
+}
+
+.stats-threshold-question output {
+  display: inline-block;
+  min-width: 3.5ch;
+  color: var(--accent-text);
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The slider between its two ends, wide enough to set a number to the step. */
+.stats-threshold-slider {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  color: var(--text-secondary);
+  font-family: var(--font-data);
   font-size: var(--dashboard-threshold-size);
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slider: a rounded bar filled in --accent up to the knob (--fill on its wrapper), and a tall
+   rounded knob ringed in the card's wash so it stands off the bar. Sizes are tokens in tokens.css. */
+.stats-threshold-track {
+  --fill: 0;                       /* 0 to 100: how far along the knob is, set by statistics.js */
+  --knob-w: var(--dashboard-threshold-knob-width);
+  --knob-h: var(--dashboard-threshold-knob-height);
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The number above the knob while it is dragged. The knob's centre runs from half its width in from
+   one end to half its width in from the other, so the bubble follows that span. */
+.stats-threshold-bubble {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: calc(var(--knob-w) / 2 + (100% - var(--knob-w)) * var(--fill) / 100);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  box-shadow: var(--shadow-raised);
+  color: var(--text-on-accent);
+  font-family: var(--font-data);
+  font-size: var(--dashboard-threshold-bubble-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity .12s ease, transform .12s ease;
+}
+
+/* Its point, aimed at the knob. */
+.stats-threshold-bubble::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 5px solid transparent;
+  border-top-color: var(--accent);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.stats-threshold-track.is-dragging .stats-threshold-bubble {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.stats-threshold-range {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--knob-h) + 6px);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.stats-threshold-range:focus-visible {
+  outline: none;
+}
+
+.stats-threshold-range::-webkit-slider-runnable-track {
+  height: var(--dashboard-threshold-track-height);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) calc(var(--fill) * 1%), var(--accent-tint) calc(var(--fill) * 1%));
+}
+
+.stats-threshold-range::-moz-range-track {
+  height: var(--dashboard-threshold-track-height);
+  border-radius: 999px;
+  background: var(--accent-tint);
+}
+
+.stats-threshold-range::-moz-range-progress {
+  height: var(--dashboard-threshold-track-height);
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.stats-threshold-range::-webkit-slider-thumb {
+  width: var(--knob-w);
+  height: var(--knob-h);
+  /* Centred on the track, which the thumb sits on top of in WebKit. */
+  margin-top: calc((var(--dashboard-threshold-track-height) - var(--knob-h)) / 2);
+  border: 2px solid var(--wash);
+  border-radius: var(--dashboard-threshold-knob-radius);
+  background: var(--accent);
+  box-shadow: var(--shadow-tab);
+  transition: background-color .15s ease, box-shadow .15s ease;
+  -webkit-appearance: none;
+}
+
+.stats-threshold-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--knob-w);
+  height: var(--knob-h);
+  border: 2px solid var(--wash);
+  border-radius: var(--dashboard-threshold-knob-radius);
+  background: var(--accent);
+  box-shadow: var(--shadow-tab);
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.stats-threshold-range:hover::-webkit-slider-thumb,
+.stats-threshold-range:active::-webkit-slider-thumb {
+  background: var(--accent-hover);
+}
+
+.stats-threshold-range:hover::-moz-range-thumb,
+.stats-threshold-range:active::-moz-range-thumb {
+  background: var(--accent-hover);
+}
+
+.stats-threshold-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--wash), 0 0 0 4px var(--focus-ring);
+}
+
+.stats-threshold-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--wash), 0 0 0 4px var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stats-threshold-range::-webkit-slider-thumb { transition: none; }
+  .stats-threshold-range::-moz-range-thumb { transition: none; }
+  .stats-threshold-bubble { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .stats-threshold-range { appearance: auto; -webkit-appearance: auto; }
+}
+
+/* "Show only these days in the records". */
+.stats-threshold-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: var(--dashboard-threshold-size);
+  cursor: pointer;
+}
+
+.stats-threshold-switch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.stats-threshold-output {
+  margin-top: 14px;
+  font-size: var(--dashboard-threshold-size);
+}
+
+.stats-threshold-output p {
+  margin: 0;
+}
+
+/* A row per city, its columns lined up down the list: name, days, a bar of the share of days, that
+   share, and the share of offenses those days hold. */
+.stats-threshold-list {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(80px, 1fr) max-content max-content;
+  gap: 10px 18px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-threshold-city {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.stats-threshold-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.stats-threshold-days,
+.stats-threshold-share {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-threshold-share {
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.stats-threshold-volume,
+.stats-threshold-none {
+  color: var(--text-secondary);
+}
+
+.stats-threshold-none {
+  grid-column: 2 / -1;
+}
+
+/* A meter: the city's color on a pale track of the same hue. */
+.stats-threshold-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--city) 22%, var(--surface));
+}
+
+.stats-threshold-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--city);
+}
+
+/* Narrow: each city stacks its name and days, then its bar and share, then the share of offenses. */
+@media (max-width: 700px) {
+  .stats-threshold-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .stats-threshold-city {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas: "name days" "meter share" "volume volume";
+    gap: 4px 12px;
+  }
+
+  .stats-threshold-name { grid-area: name; }
+  .stats-threshold-days { grid-area: days; }
+  .stats-threshold-meter { grid-area: meter; }
+  .stats-threshold-share { grid-area: share; }
+  .stats-threshold-volume { grid-area: volume; }
+  .stats-threshold-none { grid-area: days; }
 }
 
 .stats-input {
   padding: 6px 14px;
   color: var(--text);
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--dashboard-threshold-input-size);
-}
-
-.stats-input-number {
-  width: 140px;
 }
 
 .stats-records {
@@ -681,7 +1221,7 @@ button.pill.city-toggle[aria-pressed="false"] {
 .stats-group-tag {
   padding: 2px 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--dashboard-records-group-size);
 }
 
@@ -701,4 +1241,184 @@ button.pill.city-toggle[aria-pressed="false"] {
 .stats-pager {
   display: flex;
   gap: 8px;
+}
+
+/* A tab's own settings: the count of those changed and their reset, at the end of the tab's controls. */
+.settings-slot {
+  margin-left: auto;
+}
+
+.settings-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Why the Measure switch is fixed while the Correlation tab is open. */
+.filter-lock-note {
+  margin: -4px 0 0;
+  color: var(--text-muted);
+  font-size: var(--dashboard-filter-note-size);
+  text-align: right;
+}
+
+.filter-lock-note[hidden] {
+  display: none;
+}
+
+/* A longer explanation of a term or method, folded under its question. */
+.explain {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--dashboard-chart-note-size);
+  line-height: var(--leading-note);
+}
+
+.explain summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.explain summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.explain p,
+.explain dl {
+  max-width: 80ch;
+  margin: 8px 0 0;
+}
+
+.explain dt {
+  margin-top: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.explain dd {
+  margin: 2px 0 0;
+}
+
+@media (max-width: 800px) {
+  .settings-slot {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .filter-lock-note {
+    text-align: left;
+  }
+}
+
+/* The line naming the area marked on the Map and Correlation tabs. */
+.selection-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: var(--space-sm) 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--text);
+  border-radius: var(--radius-sm);
+  font-size: var(--dashboard-chart-note-size);
+}
+
+.selection-line[hidden] {
+  display: none;
+}
+
+.selection-line > span {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.tab-next {
+  margin-top: var(--space-md);
+}
+
+/* A button that reads as a link, for a move within the page. */
+.link-button {
+  display: inline-block;
+  width: auto;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  line-height: 24px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A sortable column heading is a button, so the keyboard can sort too; it looks like the heading. */
+.sort-button {
+  display: inline-block;
+  width: auto;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.sort-button:focus-visible,
+.stats-table-wrap:focus-visible,
+.map-area-reader select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Under each map: the same values a hover shows, for the keyboard, touch and screen readers. */
+.map-area-reader {
+  display: grid;
+  /* The row is as tall as the longest panel's values; the picker keeps its own height at the top. */
+  align-content: start;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.map-area-reader select {
+  width: 100%;
+  max-width: 26rem;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.map-area-values {
+  margin: 0;
+  font-size: var(--dashboard-map-panel-note-size);
+  line-height: var(--leading-note);
+}
+
+.map-area-values:empty {
+  display: none;
+}
+
+/* Rounds all four corners of every bar; Plotly itself rounds only the far end. Saved images get the
+   same rule from figure-export.js. */
+.barlayer .point > path {
+  clip-path: inset(0 round 5px) fill-box;
+}
+
+/* The stacked Crime mix bars are thicker, so they take a larger radius; its sorted panels do not. */
+#compareMix.is-stacked .barlayer .point > path {
+  clip-path: inset(0 round 12px) fill-box;
 }

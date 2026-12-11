@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>California City Crime Dashboard</title>
+  <script src="shared/theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600;700&display=swap" crossorigin>
   <link rel="stylesheet" href="shared/tokens.css">
   <link rel="stylesheet" href="shared/base.css">
+  <link rel="stylesheet" href="shared/hover-card.css">
   <link rel="stylesheet" href="dashboard/dashboard.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
   <script src="https://cdn.plot.ly/plotly-3.1.0.min.js"></script>
@@ -17,8 +19,14 @@
   <main class="dashboard-container dashboard-page">
     <header id="siteBanner" data-page="dashboard"></header>
 
-    <section class="filter-bar" aria-label="Filters">
-      <p id="dashboardMeta" class="meta filter-summary"></p>
+    <!-- The dock keeps the filter bar's place in the page while the bar itself stays at the top of the window. -->
+    <div id="filterDock" class="filter-dock">
+    <section id="filterBar" class="filter-bar" aria-label="Filters">
+      <div class="filter-head">
+        <p id="dashboardMeta" class="meta filter-summary"></p>
+        <div id="filterTools" class="filter-tools"></div>
+      </div>
+      <div id="filterPanel" class="filter-panel">
       <div class="filter-row">
         <div class="filter-field">
           <span class="field-label" id="citiesLabel">Cities</span>
@@ -26,9 +34,10 @@
         </div>
         <div class="filter-field">
           <span class="field-label" id="measureLabel">Measure</span>
-          <div id="measurePills" class="pill-group segmented" role="group" aria-labelledby="measureLabel"></div>
+          <div id="measurePills" class="pill-group segmented" role="group" aria-labelledby="measureLabel" aria-describedby="measureLockNote"></div>
         </div>
       </div>
+      <p id="measureLockNote" class="filter-lock-note" hidden></p>
       <div class="filter-row">
         <div class="filter-field">
           <span class="field-label" id="datesLabel">Dates</span>
@@ -47,12 +56,20 @@
       </div>
       <div class="filter-row">
         <div class="filter-field">
-          <span class="field-label" id="categoryLabel">Category</span>
-          <div id="categoryPills" class="pill-group" role="group" aria-labelledby="categoryLabel"></div>
+          <button id="categoryToggle" class="disclosure" type="button" aria-expanded="false" aria-controls="categoryPills">
+            <span class="field-label" id="categoryLabel">Category</span>
+            <span id="categorySummary" class="disclosure-summary"></span>
+            <svg class="disclosure-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="categoryPills" class="pill-group" role="group" aria-labelledby="categoryLabel" hidden></div>
         </div>
       </div>
+      </div>
       <p id="filterNote" class="filter-note" hidden></p>
+      <!-- The same warning in fewer words, for the one-line bar that stays at the top of the window. -->
+      <p id="filterNoteShort" class="filter-note filter-note-short" hidden></p>
     </section>
+    </div>
 
     <div id="tabBar" class="dashboard-tabs tab-bar" role="tablist" aria-label="Dashboards">
       <button class="dashboard-tab active" type="button" role="tab" data-tab="compare" aria-selected="true" aria-controls="comparePanel">Compare</button>
@@ -64,14 +81,42 @@
 
     <section id="comparePanel" class="section-card tab-panel" role="tabpanel" aria-label="Compare">
       <h2>Compare cities</h2>
-      <p class="subtle">How the selected cities differ in volume, crime mix and timing. Hover a bar or point for its value.</p>
+      <p class="subtle">How the selected cities differ in volume, crime mix and timing. Hover a bar, slice or point for its value.</p>
 
       <h3 data-figure="compareCategories">Offenses by category</h3>
+      <div class="panel-controls">
+        <div class="filter-field">
+          <span class="field-label" id="compareCategoriesShowLabel">Show</span>
+          <div id="compareCategoriesShow" class="pill-group segmented" role="group" aria-labelledby="compareCategoriesShowLabel"></div>
+        </div>
+        <div class="filter-field" id="compareCategoriesDirectionField">
+          <span class="field-label" id="compareCategoriesDirectionLabel">Bars</span>
+          <div id="compareCategoriesDirection" class="pill-group segmented" role="group" aria-labelledby="compareCategoriesDirectionLabel"></div>
+        </div>
+        <div class="filter-field" id="compareCategoriesSortField">
+          <span class="field-label" id="compareCategoriesSortLabel">Sort</span>
+          <div id="compareCategoriesSort" class="pill-group segmented" role="group" aria-labelledby="compareCategoriesSortLabel"></div>
+        </div>
+      </div>
       <div id="compareCategories" class="chart"></div>
       <p id="compareCategoriesNote" class="subtle chart-note"></p>
 
       <h3 data-figure="compareMix">Crime mix</h3>
-      <div id="compareMix" class="chart"></div>
+      <div class="panel-controls">
+        <div class="filter-field">
+          <span class="field-label" id="compareMixShowLabel">Show</span>
+          <div id="compareMixShow" class="pill-group segmented" role="group" aria-labelledby="compareMixShowLabel"></div>
+        </div>
+        <div class="filter-field" id="compareMixDirectionField">
+          <span class="field-label" id="compareMixDirectionLabel">Bars</span>
+          <div id="compareMixDirection" class="pill-group segmented" role="group" aria-labelledby="compareMixDirectionLabel"></div>
+        </div>
+        <div class="filter-field" id="compareMixSortField">
+          <span class="field-label" id="compareMixSortLabel">Sort</span>
+          <div id="compareMixSort" class="pill-group segmented" role="group" aria-labelledby="compareMixSortLabel"></div>
+        </div>
+      </div>
+      <div id="compareMix" class="chart is-stacked"></div>
       <p id="compareMixNote" class="subtle chart-note"></p>
 
       <div class="compare-grid">
@@ -92,38 +137,99 @@
           <p id="compareHoursNote" class="subtle chart-note"></p>
         </div>
       </div>
+      <p class="subtle chart-note tab-next">To see how this selection changes over time, <button type="button" class="link-button" data-open-tab="trends">open Trends</button>.</p>
     </section>
 
     <section id="statisticsPanel" class="section-card tab-panel" role="tabpanel" aria-label="Statistics" hidden>
       <h2>Descriptive statistics &amp; distribution</h2>
       <p class="subtle">Summary metrics, daily dispersion box plots, concentration curves, and raw offense records.</p>
+      <div class="panel-controls">
+        <div id="statsSettings" class="settings-slot"></div>
+      </div>
 
       <!-- KPI Summary Cards -->
       <div id="statsKpiGrid" class="stats-kpi-grid"></div>
+      <details class="explain">
+        <summary>How to read these measures</summary>
+        <dl>
+          <dt>Days</dt>
+          <dd>Each city's cards and charts use one value per day: its offenses that day, or its offenses per 100,000 residents when Measure is set to that. Days inside both the selected dates and the city's own data count, and a day with no offense counts as 0.</dd>
+          <dt>Mean and median</dt>
+          <dd>The mean is the total divided by the days. The median is the middle day: half the days had more and half had fewer. A few very busy days pull the mean up and leave the median nearly where it was.</dd>
+          <dt>Standard deviation and CV</dt>
+          <dd>The standard deviation is the typical distance of a day from the mean, in the same unit. The coefficient of variation (CV) is the standard deviation divided by the mean, as a percentage, so cities of different sizes can be compared: a higher CV means the days vary more relative to the usual day. With a mean of 0 it cannot be worked out and shows as 0%.</dd>
+          <dt>Interquartile range (IQR)</dt>
+          <dd>The middle half of the days fall between these two values: a quarter of the days are below the first and a quarter above the second.</dd>
+          <dt>Gini coefficient</dt>
+          <dd>How unevenly the offenses are spread across the days, from 0 to 1. At 0 every day has the same number. Near 1 a few days hold nearly all of them. It describes the days in this selection only; it is not a measure of inequality between people or places.</dd>
+        </dl>
+        <p>These describe what was reported. They are not tests of whether cities differ. <a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+      </details>
 
       <!-- Charts Row -->
       <div class="compare-grid stats-block">
         <div>
           <h3 data-figure="statsBoxChart">Daily offense distribution</h3>
-          <p class="subtle">Box-and-whisker plot of daily offense volumes (showing median, quartiles, and outliers).</p>
+          <p class="subtle">Box-and-whisker plot of daily offense volumes.</p>
           <div id="statsBoxChart" class="chart"></div>
+          <details class="explain">
+            <summary>How to read the box plot</summary>
+            <dl>
+              <dt>What it shows</dt>
+              <dd>Each box is one city's days in the selected dates and crimes, stood up by how many offenses each day had (per 100,000 residents in rate mode). It shows what a typical day looks like and how far the days stray from it.</dd>
+              <dt>The box</dt>
+              <dd>The line inside the box is the median: half the city's days fall below it, half above. The box runs from the lower quartile to the upper quartile, so it holds the middle half of the days. A short box means most days are alike; a tall one means they vary a lot.</dd>
+              <dt>The whiskers and dots</dt>
+              <dd>The whiskers reach out to the lowest and highest days that sit within one and a half box-heights of the box. Each dot beyond them is a single unusual day, an outlier. Hover over a dot to see its date; a lone very low day can be a gap in the reports rather than a quiet day.</dd>
+              <dt>Comparing cities</dt>
+              <dd>Compare the median lines for a typical day and the box heights for how much the days swing. In raw counts a bigger city sits higher just by being bigger; switch the measure to rate to compare cities of different sizes. The dashed line is the number chosen in the question below.</dd>
+            </dl>
+          </details>
         </div>
         <div>
           <h3 data-figure="statsLorenzChart">Cumulative concentration (Lorenz curve)</h3>
-          <p class="subtle">Gini inequality and share of total offenses concentrated across days.</p>
+          <p class="subtle">How evenly each city's offenses are spread across its days. The Gini in the key sums it up in one number.</p>
           <div id="statsLorenzChart" class="chart"></div>
+          <details class="explain">
+            <summary>How to read the Lorenz curve and Gini</summary>
+            <dl>
+              <dt>What it measures</dt>
+              <dd>Whether a city's offenses arrive steadily, day after day, or bunch up on a few busy days. It compares the city's days with each other, not one city with another.</dd>
+              <dt>Reading the curve</dt>
+              <dd>Each city's days are lined up from quietest to busiest. Pick a point on the bottom axis and read up: at 50, the curve's height is the share of all the city's offenses that fell on its quieter half of days. If every day were the same, the quieter half would hold exactly half, and the curve would sit on the dashed line. The further a curve sags below the dashed line, the more the offenses are bunched on the busiest days.</dd>
+              <dt>Reading the Gini</dt>
+              <dd>The Gini puts the sag in one number, from 0 to 1: it is twice the area between the dashed line and the curve. At 0 every day is equal; near 1 a few days hold almost everything. A Gini of 0.10 means two days picked at random differ by about 20% of an average day; 0.05 means about 10%. Daily crime in a large city is fairly steady, so values here are small: 0.06 against 0.11 means the second city's days swing nearly twice as much, relative to its average day.</dd>
+              <dt>What moves it</dt>
+              <dd>It describes the days in the selected dates and crimes only. Seasons, a long-term rise or fall, holidays, and a reporting change inside the range all spread the days and raise it; rare crimes, with many days at 0, raise it a lot. It does not measure inequality between people or neighborhoods.</dd>
+            </dl>
+          </details>
         </div>
       </div>
 
       <!-- Threshold Query Card -->
       <div class="stats-threshold-card stats-block">
-        <h3>Threshold query</h3>
-        <p class="subtle">Calculate how frequently daily offenses exceed a given volume threshold.</p>
+        <h3 id="statsThresholdQuestion" class="stats-threshold-question">How many days <span id="statsThresholdPeriod">since 2020</span> did each city record at least <output id="statsThresholdValue" for="statsThresholdInput">400</output> <span id="statsThresholdUnit">offenses</span>?</h3>
+        <p class="subtle">Slide to change the number. The box plot above marks it with a dashed line.</p>
         <div class="stats-threshold-row">
-          <label id="statsThresholdLabel" class="stats-threshold-text" for="statsThresholdInput">Threshold (offenses per day):</label>
-          <input type="number" id="statsThresholdInput" class="stats-input stats-input-number" placeholder="e.g. 100" min="0" step="any">
-          <span id="statsThresholdOutput" class="subtle stats-threshold-text">Enter a threshold to view exceedance probability.</span>
+          <div class="stats-threshold-slider">
+            <span id="statsThresholdMin" class="stats-threshold-end" aria-hidden="true">100</span>
+            <span id="statsThresholdTrack" class="stats-threshold-track">
+              <input type="range" id="statsThresholdInput" class="stats-threshold-range" min="100" max="1000" step="10" value="400" aria-labelledby="statsThresholdQuestion">
+              <span id="statsThresholdBubble" class="stats-threshold-bubble" aria-hidden="true">400</span>
+            </span>
+            <span id="statsThresholdMax" class="stats-threshold-end" aria-hidden="true">1,000</span>
+          </div>
+          <label class="stats-threshold-switch">
+            <input type="checkbox" id="statsThresholdRecords">
+            Show only these days in the records
+          </label>
         </div>
+        <div id="statsThresholdOutput" class="stats-threshold-output" aria-live="polite"></div>
+        <details class="explain">
+          <summary>What this counts</summary>
+          <p>For each city it counts the days whose value reached the chosen number, so a day exactly at it counts. The slider runs from 100 to 1,000 offenses a day, or from 1 to 70 offenses per 100,000 residents in rate mode, where it starts again at 20. A day's value is the city's total of the picked crimes that day, in the measure shown. The bar and percentage are those days out of all the city's days in the selection, days with no offense included. The last figure is the share of the city's offenses that fall on those days, counted in offenses in both measures. It is the share seen in this data, not a forecast of future days.</p>
+          <p>"Show only these days in the records" narrows the records table, and its CSV download, to the rows that make up those city-days: one row per category on each such day.</p>
+        </details>
       </div>
 
       <!-- Sortable Data Table -->
@@ -138,7 +244,7 @@
             <button id="statsExportCsv" class="pill secondary" type="button">&darr; Download CSV</button>
           </div>
         </div>
-        <div class="stats-table-wrap">
+        <div class="stats-table-wrap" tabindex="0" role="region" aria-label="Filtered offense records, scrollable">
           <table id="statsDataTable" class="stats-table">
             <thead>
               <tr>
@@ -175,17 +281,28 @@
           <span class="field-label" id="correlationScaleLabel">Vertical scale</span>
           <div id="correlationScale" class="pill-group segmented" role="group" aria-labelledby="correlationScaleLabel"></div>
         </div>
+        <div id="correlationSettings" class="settings-slot"></div>
       </div>
       <p id="correlationNote" class="subtle chart-note"></p>
+      <p class="subtle chart-note">Click a point to mark that place here and on the Map tab. Marking a place changes no number.</p>
+      <div id="correlationSelection" hidden></div>
+      <details class="explain">
+        <summary>How to read Spearman's ρ</summary>
+        <p>Spearman's ρ (rho) ranks the places by the factor and by the crime rate, then measures how well the two rankings agree. It runs from -1 to 1: near 1, places higher on the factor tend to have higher rates; near -1, lower rates; near 0, no steady pattern. It does not say how steep the relationship is.</p>
+        <p>Read it with care. It is a pattern across places, not across people, and it does not show that the factor causes crime. No significance test is run here, and with few points (n is beside each ρ) a single place can move it a good deal. Each city has its own ρ because the places are different kinds of area: ZIP codes in San Diego and San Francisco, LAPD areas in Los Angeles.</p>
+        <p><a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+      </details>
       <div id="correlationCharts" class="correlation-grid"></div>
     </section>
 
     <section id="mapPanel" class="section-card tab-panel" role="tabpanel" aria-label="Map" hidden>
       <h2>Offenses by area</h2>
       <div class="panel-controls">
-        <button id="mapRowsToggle" class="pill" type="button" aria-pressed="false">Per-crime rows</button>
+        <button id="mapScaleToggle" class="pill" type="button" aria-pressed="false" data-tip="Shade each city on its own scale, to see where crime concentrates within it">Per-city scale</button>
       </div>
       <div id="mapNote" class="subtle"></div>
+      <p class="subtle chart-note">Click an area to mark it here and on the Correlation tab. Marking an area changes no number.</p>
+      <div id="mapSelection" hidden></div>
       <div id="mapLegend" class="map-legend"></div>
       <div id="mapGrid" class="map-grid"></div>
       <div id="mapRows"></div>
@@ -206,14 +323,62 @@
           <span class="field-label" id="trendRollingLabel">Rolling average</span>
           <div id="trendRolling" class="pill-group" role="group" aria-labelledby="trendRollingLabel"></div>
         </div>
-        <button id="trendCounts" class="pill" type="button" aria-pressed="false" title="Click to switch the daily counts between dimmed, hidden and emphasized" hidden>Counts: Dimmed</button>
+        <button id="trendCounts" class="pill" type="button" aria-pressed="false" data-tip="Click to switch the daily counts between dimmed, hidden and emphasized" hidden>Counts: Dimmed</button>
         <button id="trendIndexed" class="pill" type="button" aria-pressed="false">Index to 100 at the start</button>
+        <div id="trendSettings" class="settings-slot"></div>
       </div>
       <div id="trendChart" class="chart"></div>
       <p id="trendNote" class="subtle chart-note"></p>
+      <details class="explain">
+        <summary>What Period, Rolling average and Index do</summary>
+        <dl>
+          <dt>Period</dt>
+          <dd>Day plots each day's value. Week (Monday to Sunday) and Month add the days up, and a week or month only partly inside the dates or the city's data is left out, so a short period never looks like a drop.</dd>
+          <dt>Rolling average</dt>
+          <dd>Each point is the mean of that day and the 6 or 27 days before it, which smooths out the weekly rhythm. It is offered on the Day period only. The average uses days before the selected start date where the data has them.</dd>
+          <dt>Index to 100</dt>
+          <dd>Each line is divided by its own first value and multiplied by 100, so 120 means 20% above where that line started. It compares change, not level: two lines at 100 can stand for very different numbers of offenses.</dd>
+        </dl>
+        <p>The bar under the chart zooms the picture only. It does not change the Dates filter, the other tabs or the numbers behind any line. <a href="about.html#methodology">How the data was prepared, in About</a>.</p>
+      </details>
+
+      <div class="trend-seasons">
+        <h2 data-figure="seasonChart">Explore seasonal trends</h2>
+        <p class="subtle">Every year overlaid, January to December, to see when crime runs high or low.</p>
+        <div class="panel-controls">
+          <div class="filter-field" id="trendYearCrimesField" hidden>
+            <span class="field-label" id="trendYearCrimesLabel">Crimes</span>
+            <div id="trendYearCrimes" class="pill-group" role="group" aria-labelledby="trendYearCrimesLabel"></div>
+          </div>
+          <div class="filter-field">
+            <span class="field-label" id="trendYearScaleLabel">Y axis</span>
+            <div id="trendYearScale" class="pill-group" role="group" aria-labelledby="trendYearScaleLabel"></div>
+          </div>
+          <div class="filter-field">
+            <span class="field-label" id="trendYearRollingLabel">Rolling average</span>
+            <div id="trendYearRolling" class="pill-group" role="group" aria-labelledby="trendYearRollingLabel"></div>
+          </div>
+          <div id="seasonSettings" class="settings-slot"></div>
+        </div>
+        <div id="seasonChart" class="chart"></div>
+        <p id="seasonNote" class="subtle chart-note"></p>
+        <details class="explain">
+          <summary>How to read the seasonal trends</summary>
+          <dl>
+            <dt>The lines</dt>
+            <dd>Each line is one year, drawn from January to December, so the same weeks of different years sit above each other. A rise or fall that most years share at the same time of year is a seasonal pattern; one that a single year shows is something that happened that year.</dd>
+            <dt>Crimes</dt>
+            <dd>With 2 or 3 crimes picked, they can be added together or given a panel each.</dd>
+            <dt>Y axis</dt>
+            <dd>Offenses shows the numbers themselves. % of year's average measures each year against its own average day, which sets aside how years differ overall, so their seasonal shapes line up.</dd>
+            <dt>Rolling average</dt>
+            <dd>Each point is the average of that day and the 6 or 27 days before it. The last 30 days of data are dotted, as late reports may still be missing from them.</dd>
+          </dl>
+        </details>
+      </div>
     </section>
 
-    <div id="status" class="status">Loading data…</div>
+    <div id="status" class="status" role="status">Loading data…</div>
     <footer id="siteFooter"></footer>
   </main>
   <script type="module" src="dashboard/app.js"></script>

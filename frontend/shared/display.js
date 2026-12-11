@@ -1,5 +1,7 @@
 // Colors, number and date formats, and the Plotly settings every chart shares.
 
+import { attachChartCards, hideCard } from './hover-card.js';
+
 // One color per city on every chart: the first three categorical palette slots,
 // stepped separately for the light and dark surfaces. Crime groups take the next five
 // slots, so a group never shares a color with a city. Categories take shades of their
@@ -8,22 +10,19 @@
 // shades that move only away from the surface (`line.toward`), up to `line.spread` further.
 // The Day of week grid runs from `weekdayScale.low` through the surface to `weekdayScale.high`;
 // its endpoints keep the cell values in `weekdayScale.ink` at 4.5:1 or more along the whole scale.
-// Per-crime map rows take the `mapRows` hues in turn: purple, green and amber, none of them the
-// combined row's blue, each stepped into a light-to-dark ramp by mapRowRamp.
-// `hoverBox` is the opaque fill and border of the Trends hover box, set off from the card behind it.
+// The maps shade each city in its own color, stepped into a light-to-dark ramp by cityRamp.
 export const THEMES = {
   light: {
-    cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#1baf7a' },
+    cities: { LA: '#2a78d6', SD: '#eb6834', SF: '#24a474' },
     groups: { Violent: '#eda100', Property: '#e87ba4', Vehicle: '#008300', Society: '#6250d6', Other: '#e34948' },
     shade: { lighten: 0.55, darken: 0.45 },
     line: { toward: '#000000', spread: 0.55 },
     weekdayScale: { low: '#6fada8', high: '#d2986b', ink: '#0b0b0b' },
-    mapRows: ['#7c3aed', '#15803d', '#b45309'],
     surface: '#ffffff',
-    hoverBox: { fill: '#ffffff', border: '#9ca3af' },
     text: '#374151',
     grid: '#e5e7eb',
     outline: '#4b5563',
+    reference: '#9ca3af',
     tiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
   },
   dark: {
@@ -32,13 +31,43 @@ export const THEMES = {
     shade: { lighten: 0.6, darken: 0.25 },
     line: { toward: '#ffffff', spread: 0.6 },
     weekdayScale: { low: '#0f766e', high: '#b45309', ink: '#ffffff' },
-    mapRows: ['#8b5cf6', '#22a35a', '#d97706'],
     surface: '#111827',
-    hoverBox: { fill: '#030712', border: '#6b7280' },
     text: '#e5e7eb',
     grid: '#374151',
     outline: '#d1d5db',
+    reference: '#4b5563',
     tiles: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  },
+};
+
+// The gray of a map area with no residents or no population data, the same in light and dark mode.
+export const NO_DATA_COLOR = '#d1d5db';
+
+// The token in shared/tokens.css that each color above mirrors. The stylesheet writes them in OKLCH;
+// Plotly, Leaflet and the saved images need sRGB hex, so the hex values live here and
+// frontend-tests/palette.test.js fails when a token and its hex differ. `themed` names a path into
+// THEMES.light and THEMES.dark; `fixed` gives one hex for both themes.
+export const COLOR_TOKENS = {
+  themed: {
+    '--city-la': 'cities.LA',
+    '--city-sd': 'cities.SD',
+    '--city-sf': 'cities.SF',
+    '--group-violent': 'groups.Violent',
+    '--group-property': 'groups.Property',
+    '--group-vehicle': 'groups.Vehicle',
+    '--group-society': 'groups.Society',
+    '--group-other': 'groups.Other',
+    '--diverging-low': 'weekdayScale.low',
+    '--diverging-high': 'weekdayScale.high',
+    '--diverging-ink': 'weekdayScale.ink',
+    '--chart-surface': 'surface',
+    '--chart-text': 'text',
+    '--chart-grid': 'grid',
+    '--chart-outline': 'outline',
+    '--chart-reference': 'reference',
+  },
+  fixed: {
+    '--map-no-data': NO_DATA_COLOR,
   },
 };
 
@@ -50,10 +79,113 @@ const PLOT_CONFIG = { responsive: true, displayModeBar: false };
  * and the stylesheet's placeholder min-height would leave a gap under a short chart.
  * `config` adds to the shared Plotly settings for one chart.
  */
-export function drawChart(element, traces, layout, config = {}) {
+// Chart text sizes, in px: tick labels, legends, headings and labels on the marks; and axis titles.
+export const CHART_FONT_SIZE = 14;
+export const AXIS_TITLE_SIZE = 16;
+
+// The space, in px, between a plot and every label that stands outside it: its legend, its axis
+// titles, panel headings and the color bar. Tick labels sit closer, since they belong to their axis.
+export const LABEL_GAP = 18;
+// What Plotly puts between a label and the plot by itself, measured in the browser: legend text
+// above a legend anchored on the plot's top edge, heading text above its anchor, and an x axis title
+// below the tick labels.
+const LEGEND_INSET = 5;
+const HEADING_INSET = 2;
+const X_TITLE_INSET = 1;
+// The height of a heading's line of text, for stacking a legend above it.
+export const HEADING_HEIGHT = 20;
+// Where a legend keeps its distance from the plot, in px, for drawChart to hold after drawing.
+const LEGEND_OFFSET = Symbol('legend offset');
+
+/**
+ * A horizontal legend whose text sits LABEL_GAP above the plot, and `over` px higher still to clear a
+ * heading. `plotHeight` is the plot's expected height in px; drawChart corrects the position once the
+ * chart is drawn and its real height is known. `extra` adds legend settings.
+ */
+export function legendAbove(plotHeight, extra = {}, over = 0) {
+  const offset = LABEL_GAP + over - LEGEND_INSET;
+  const legend = { orientation: 'h', x: 0, xanchor: 'left', yanchor: 'bottom', y: 1 + offset / plotHeight, ...extra };
+  Object.defineProperty(legend, LEGEND_OFFSET, { value: offset });
+  return legend;
+}
+
+/** A panel heading whose text sits LABEL_GAP above the paper height `top`. */
+export function headingAbove(text, top, color) {
+  return {
+    text: `<b>${text}</b>`, xref: 'paper', yref: 'paper', x: 0, y: top, xanchor: 'left', yanchor: 'bottom',
+    yshift: LABEL_GAP - HEADING_INSET, showarrow: false, font: { color },
+  };
+}
+
+/**
+ * Gives every axis title the title size and starts it LABEL_GAP past its tick labels (holdLabelGaps
+ * fine-tunes it); Plotly needs automargin for the standoff.
+ */
+function spaceAxisTitles(layout) {
+  for (const [key, axis] of Object.entries(layout)) {
+    if (!/^[xy]axis\d*$/.test(key) || !axis?.title?.text) continue;
+    axis.title.font = { size: AXIS_TITLE_SIZE, ...axis.title.font };
+    axis.title.standoff ??= LABEL_GAP - (key.startsWith('x') ? X_TITLE_INSET : 0);
+    axis.automargin ??= true;
+  }
+}
+
+/**
+ * After a draw, moves each label outside the plot to LABEL_GAP from it, as drawn: a legend made by
+ * legendAbove, now the plot's height is known, and every axis title, whose standoff Plotly counts from
+ * an estimate of the tick labels' size rather than the labels themselves. Skipped for a chart that
+ * isn't showing, which has nothing to measure.
+ */
+function holdLabelGaps(element, layout, tries = 2) {
+  const full = element._fullLayout;
+  if (!full?._size?.h || typeof Plotly.relayout !== 'function' || !element.querySelector) return;
+  const box = (node) => node?.getBoundingClientRect();
+  if (!box(element.querySelector('.nsewdrag'))?.width) return;
+  const update = {};
+  const offset = layout.legend?.[LEGEND_OFFSET];
+  if (offset !== undefined && full.showlegend) {
+    const y = 1 + offset / full._size.h;
+    if (Math.abs(y - full.legend.y) * full._size.h >= 0.5) update['legend.y'] = y;
+  }
+  for (const key of Object.keys(layout).filter((name) => /^[xy]axis\d*$/.test(name) && layout[name]?.title?.text)) {
+    const axis = key.replace('axis', '');
+    const title = box(element.querySelector(`.g-${axis}title text`));
+    const ticks = [...element.querySelectorAll(`.${axis}tick text`)].map(box).filter((tick) => tick.width > 0);
+    if (!title?.width || !ticks.length || !full[key]?.title) continue;
+    const gap = axis.startsWith('x')
+      ? title.top - Math.max(...ticks.map((tick) => tick.bottom))
+      : Math.min(...ticks.map((tick) => tick.left)) - title.right;
+    if (Math.abs(LABEL_GAP - gap) >= 1) update[`${key}.title.standoff`] = Math.max(0, full[key].title.standoff + LABEL_GAP - gap);
+  }
+  if (!Object.keys(update).length) return;
+  // Moving a label can change the margins, and so the plot: check again after.
+  const moved = Plotly.relayout(element, update);
+  if (tries > 1) moved?.then?.(() => holdLabelGaps(element, layout, tries - 1));
+}
+
+/**
+ * Draws a Plotly chart. With `describe(points)`, the chart's hover popups are hover cards
+ * (shared/hover-card.js): `describe` turns Plotly's hover points into a card model, or null for none.
+ * Plotly's own hover box is turned off for every trace that hovers at all.
+ */
+export function drawChart(element, traces, layout, config = {}, describe = null) {
   element.style.height = `${layout.height}px`;
   element.style.minHeight = '0';
-  Plotly.react(element, traces, layout, { ...PLOT_CONFIG, ...config });
+  if (describe) {
+    hideCard();
+    for (const trace of traces) {
+      if (trace.hoverinfo === 'skip') continue;
+      trace.hoverinfo = 'none';
+      delete trace.hovertemplate;
+    }
+  }
+  spaceAxisTitles(layout);
+  const drawn = Plotly.react(element, traces, layout, { ...PLOT_CONFIG, ...config });
+  drawn?.then?.(() => holdLabelGaps(element, layout));
+  if (!describe) return;
+  attachChartCards(element, describe);
+  // A chart's first draw may finish later; its hover events exist only then.
+  if (typeof element.on !== 'function') drawn?.then?.(() => attachChartCards(element, describe));
 }
 
 export function currentTheme() {
@@ -72,6 +204,29 @@ function hexToRgb(hex) {
 function mixHex(from, to, fraction) {
   const channels = hexToRgb(from).map((value, i) => Math.round(value + (hexToRgb(to)[i] - value) * fraction));
   return `#${channels.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+// A year's shade runs from this far toward the surface (the oldest year), through the color itself
+// at YEAR_BASE_AT, to this far toward the theme's line.toward (the newest).
+const YEAR_FADE = 0.65;
+const YEAR_BASE_AT = 0.65;
+const YEAR_DEEPEN = 0.5;
+
+/**
+ * The shade of `base` for a year `position` of the way from the oldest (0) to the newest (1): older
+ * years fade into the surface and newer ones stand out from it, in both themes.
+ */
+export function yearShade(base, position, theme = themeColors()) {
+  if (position < YEAR_BASE_AT) return mixHex(base, theme.surface, ((YEAR_BASE_AT - position) / YEAR_BASE_AT) * YEAR_FADE);
+  return mixHex(base, theme.line.toward, ((position - YEAR_BASE_AT) / (1 - YEAR_BASE_AT)) * YEAR_DEEPEN);
+}
+
+// How far a dimmed mark's color moves toward the surface behind it.
+const DIM_FRACTION = 0.5;
+
+/** A faded version of a color, for marks whose numbers are unreliable. */
+export function dimmed(color) {
+  return mixHex(color, themeColors().surface, DIM_FRACTION);
 }
 
 /**
@@ -94,8 +249,6 @@ export function itemColor(data, item) {
   return categoryShade(item.group, siblings.indexOf(item.name), siblings.length);
 }
 
-const DARK_INK = '#0b0b0b';
-const LIGHT_INK = '#ffffff';
 // Trends lines need this contrast against the plot surface to be seen (WCAG non-text contrast).
 const LINE_CONTRAST = 3;
 
@@ -114,9 +267,13 @@ function contrastRatio(first, second) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** Near-black or white label ink, whichever has the higher contrast against a fill of this hex color. */
-export function inkFor(hex) {
-  return contrastRatio(DARK_INK, hex) >= contrastRatio(LIGHT_INK, hex) ? DARK_INK : LIGHT_INK;
+// The two inks a label printed on a filled mark can take.
+const LIGHT_INK = '#ffffff';
+const DARK_INK = '#111827';
+
+/** The ink, white or near-black, that stands out more on the hex fill `color`, for a label printed on it. */
+export function inkOn(color) {
+  return contrastRatio(LIGHT_INK, color) >= contrastRatio(DARK_INK, color) ? LIGHT_INK : DARK_INK;
 }
 
 /**
@@ -157,9 +314,9 @@ export function sequentialRamp(base) {
   });
 }
 
-/** The color ramp for the per-crime map row at `index`, in that row's own hue for the theme. */
-export function mapRowRamp(index) {
-  return sequentialRamp(themeColors().mapRows[index]);
+/** The map's shades for a city, light (few offenses) to dark (many), in the city's color for the theme. */
+export function cityRamp(city) {
+  return sequentialRamp(themeColors().cities[city]);
 }
 
 /** A selection item's Trends line color: the group's line color, or the category's line shade of it. */
@@ -176,7 +333,7 @@ export function baseLayout() {
   return {
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { family: bodyFont || undefined, color: theme.text },
+    font: { family: bodyFont || undefined, color: theme.text, size: CHART_FONT_SIZE },
   };
 }
 
@@ -190,6 +347,27 @@ export function escapeHtml(value) {
 
 export function formatNumber(value, digits = 0) {
   return value.toLocaleString('en-US', { maximumFractionDigits: digits });
+}
+
+/**
+ * A hover-card describer for drawChart from card models made ahead: `cards[trace][point]`, or
+ * `cards[trace][row][column]` for a heatmap. Points without a card show none.
+ */
+export function cardsFor(cards) {
+  return ([point]) => {
+    const trace = point ? cards[point.curveNumber] : null;
+    if (!trace) return null;
+    const index = point.pointIndex ?? point.pointNumber;
+    return (Array.isArray(index) ? trace[index[0]]?.[index[1]] : trace[index]) ?? null;
+  };
+}
+
+/** A number in a Plotly-style format: ',.1f' (grouped, one decimal) or '.0f' (ungrouped, none). */
+export function formatSpec(value, spec) {
+  const [, grouped, digits] = spec.match(/^(,?)\.(\d+)f$/) ?? [null, ',', '0'];
+  return value.toLocaleString('en-US', {
+    minimumFractionDigits: Number(digits), maximumFractionDigits: Number(digits), useGrouping: grouped === ',',
+  });
 }
 
 export function formatRate(value) {

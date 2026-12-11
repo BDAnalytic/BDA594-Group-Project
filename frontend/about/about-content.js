@@ -15,10 +15,10 @@
 //   link to an unknown step or back to its own source is left out whole.
 // frontend/README.md ("Editing the content") lists the rules in full.
 
-// Comparable offenses since 2025-01-01 per city: the "out of N" totals in
+// Comparable offenses since 2020-01-01 per city: the "out of N" totals in
 // frontend/data/compatibility_report.md, written by `crime-pipeline export`. The statistics and the
 // dataset cards both read these, so update them here after the next export.
-const COMPARABLE_OFFENSES = { LA: 348184, SD: 140803, SF: 132652 };
+const COMPARABLE_OFFENSES = { LA: 1547665, SD: 566584, SF: 625757 };
 
 // Every dashboard tab reads the shared category list, through data.js, to pick and group crimes.
 const SHARED_CATEGORIES_INPUT = 'crime_categories.json: the 17 shared categories and their groups, used to pick crimes and group them';
@@ -29,8 +29,8 @@ export const content = {
     // The browser tab title. about.html's own <title> is a generic "About" until this is set.
     pageTitle: 'About · California City Crime Dashboard',
     title: 'Reported crimes across three California cities with one shared scale.',
-    subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2025, built for a graduate big-data course.',
-    description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto catorgorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
+    subtitle: 'An open-data dashboard comparing Los Angeles, San Diego and San Francisco since January 2020, built for a graduate big-data course.',
+    description: 'Each city publishes independent crime reports in its own format. This project cleans, standardizes, and combines them. Mapping every offense onto categorized sets of crime, joined with Census city population estimates, ZIP-level socioeconomic data and boundary files. All served as an interactive dashboard.',
   },
 
   // The total is the sum of the three city totals in the report; update it with the counts above.
@@ -38,7 +38,7 @@ export const content = {
   // the counts here, the coverage dates in data/metadata.json and the number of datasets below.
   stats: {
     figures: {
-      offenses: { label: 'Comparable offenses', unit: 'Processed counts since 2025-01-01, all three cities' },
+      offenses: { label: 'Comparable offenses', unit: 'Processed counts since 2020-01-01, all three cities' },
       cities: { label: 'Cities compared', unit: 'Each publishes incident-level crime data' },
       coverage: { label: 'Coverage', unit: 'Shared start date to the latest exported date' },
       datasets: { label: 'Datasets described', unit: 'Source, reference and project-built, listed below' },
@@ -49,7 +49,7 @@ export const content = {
       { city: 'SD', name: 'San Diego', offenses: COMPARABLE_OFFENSES.SD },
       { city: 'SF', name: 'San Francisco', offenses: COMPARABLE_OFFENSES.SF },
     ],
-    total: 621639,
+    total: 2740006,
   },
 
   narratives: {
@@ -93,10 +93,10 @@ export const content = {
         id: 'source-crime',
         kind: 'source',
         title: 'City crime data',
-        short: 'Three open-data exports: LAPD NIBRS Victims, SDPD Police NIBRS, SFPD Incident Reports.',
-        description: 'Each city publishes incident-level crime reports on its open data portal. Los Angeles publishes one row per victim, San Diego one row per NIBRS offense, and San Francisco one row per offense code on a report.',
+        short: 'Four open-data exports: two from LAPD, SDPD Police NIBRS, SFPD Incident Reports.',
+        description: 'Each city publishes incident-level crime reports on its open data portal. Los Angeles publishes one row per report with up to four crime codes through 2024 and one row per NIBRS offense from March 2024, San Diego one row per NIBRS offense, and San Francisco one row per offense code on a report.',
         technologies: ['CSV exports from data.lacity.org, data.sandiego.gov and data.sf.gov'],
-        inputs: ['LAPD_NIBRS_Victims_Dataset.csv', 'pd_nibrs_2020_datasd.csv to pd_nibrs_2026_datasd.csv', 'Police_Department_Incident_Reports__2018_to_Present_<date>.csv, ending in its download date; the pipeline uses the newest'],
+        inputs: ['Crime_Data_from_2020_to_2024_<date>.csv and LAPD_NIBRS_Offenses_Dataset_<date>.csv', 'pd_nibrs_2020_datasd.csv to pd_nibrs_2026_datasd.csv', 'Police_Department_Incident_Reports__2018_to_Present_<date>.csv, ending in its download date; the pipeline uses the newest'],
         outputs: ['backend/data/raw/ (not in git)'],
         limitations: ['The three files use different columns, codes and units of counting.'],
       },
@@ -129,7 +129,7 @@ export const content = {
         short: 'Editable CSV mappings: NIBRS codes, SFPD categories, LAPD codes and areas.',
         description: 'Plain CSV files map each city\'s own codes onto the 17 shared crime categories, and record LAPD area numbers, bureaus and center points.',
         technologies: ['CSV files in backend/pipeline/crime_pipeline/lookups/'],
-        inputs: ['FBI NIBRS offense definitions', 'LAPD bureau and area pages', 'LAPD Crime Data from 2020 to Present'],
+        inputs: ['FBI NIBRS offense definitions', 'LAPD crime codes in Crime Data from 2020 to Present', 'LAPD bureau and area pages'],
         outputs: ['crime_categories.csv', 'nibrs_offenses.csv', 'sf_category_map.csv', 'la_local_codes.csv', 'lapd_areas.csv'],
         limitations: ['Changing a mapping requires rerunning standardize, check and load.'],
       },
@@ -138,10 +138,10 @@ export const content = {
         kind: 'pipeline',
         title: 'Clean',
         short: 'Each city parsed and typed into a schema of its own; cities are not yet combined.',
-        description: 'The crime-pipeline clean command reads each raw export and parses and types its dates, times, codes and coordinates into columns specific to that city. The shared layout comes later, in Standardize. San Diego and San Francisco get one cleaned file each. Los Angeles gets two: one row per case and offense, and one row per victim.',
+        description: 'The crime-pipeline clean command reads each raw export and parses and types its dates, times, codes and coordinates into columns specific to that city. The shared layout comes later, in Standardize. San Diego and San Francisco get one cleaned file each. Los Angeles gets one from its two files: one row per offense, with each report\'s crime codes from the older file and each NIBRS offense from the newer one.',
         technologies: ['Python 3.11+', 'pandas'],
         inputs: ['backend/data/raw/'],
-        outputs: ['backend/data/cleaned/', 'la_offenses.csv and la_victims.csv for Los Angeles'],
+        outputs: ['backend/data/cleaned/', 'la_offenses.csv, sd_offenses.csv and sf_offenses.csv'],
         limitations: ['Nothing is reconciled between cities yet.'],
       },
       {
@@ -153,7 +153,7 @@ export const content = {
         technologies: ['Python', 'pandas', 'Shapely'],
         inputs: ['backend/data/cleaned/', 'Reference lookups', 'SF boundary files'],
         outputs: ['backend/data/standardized/'],
-        limitations: ['Los Angeles rows have no coordinates, so they get area center points marked approximate.', 'San Francisco rows without coordinates get neither district nor ZIP.'],
+        limitations: ['Los Angeles rows are placed by LAPD area, so they get area center points marked approximate.', 'San Francisco rows without coordinates get neither district nor ZIP.'],
       },
       {
         id: 'check',
@@ -171,10 +171,10 @@ export const content = {
         kind: 'pipeline',
         title: 'Load',
         short: 'SQLite crime.db with indexes, summary tables and lookup tables.',
-        description: 'The crime-pipeline load command builds backend/data/crime.db from scratch: an offenses table, pre-aggregated daily_counts, crime_categories, lapd_areas, la_victims, nibrs_offenses and metadata, plus the comparable_offenses view.',
+        description: 'The crime-pipeline load command builds backend/data/crime.db from scratch: an offenses table, pre-aggregated daily_counts, crime_categories, lapd_areas, nibrs_offenses and metadata, plus the comparable_offenses view.',
         technologies: ['SQLite'],
         inputs: ['backend/data/standardized/', 'Reference lookups'],
-        outputs: ['backend/data/crime.db (about 1.3 GB, not in git)'],
+        outputs: ['backend/data/crime.db (about 1.8 GB, not in git)'],
         limitations: ['The database is rebuilt in full on every load.'],
       },
       {
@@ -185,7 +185,7 @@ export const content = {
         description: 'The crime-pipeline export command writes the small files in frontend/data/: daily, hourly, monthly ZIP and monthly division counts, city populations, lookups, ZIP socioeconomic rows and map shapes. It calculates project-derived socioeconomic estimates for each LAPD area from the ZIP-level socioeconomic data of the ZIP polygons that overlap it. Population and below-poverty counts are split by the share of each ZIP\'s area inside the LAPD area. Median income and home value are averages of the ZIP medians, weighted by the population each ZIP contributes. The poverty rate divides the below-poverty count by the population, over ZIPs that have both. Export also writes a report on how the crime data joins to the boundary and socioeconomic files.',
         technologies: ['Python', 'Shapely'],
         inputs: ['backend/data/crime.db', 'Boundary files', 'Census and population data'],
-        outputs: ['frontend/data/ (about 8.5 MB)', 'frontend/data/compatibility_report.md'],
+        outputs: ['frontend/data/ (about 22 MB, about 3 MB compressed)', 'frontend/data/compatibility_report.md'],
         limitations: ['Every count covers comparable offenses only.', 'LAPD area estimates assume people are spread evenly across each ZIP.'],
       },
       {
@@ -219,7 +219,7 @@ export const content = {
         kind: 'dashboard',
         title: 'Map tab',
         short: 'Quantile shading by ZIP and LAPD area, with SFPD district outlines.',
-        description: 'One panel per city with a shared quantile color scale. San Diego and San Francisco are shaded by ZIP, and San Francisco also shows its police districts as unfilled dashed outlines. Los Angeles is shaded by its 21 LAPD areas, because the LAPD NIBRS Victims dataset used for comparisons has no addresses or coordinates. Map rates use ZIP populations and LAPD area population estimates.',
+        description: 'One panel per city with a shared quantile color scale. San Diego and San Francisco are shaded by ZIP, and San Francisco also shows its police districts as unfilled dashed outlines. Los Angeles is shaded by its 21 LAPD areas, because the pipeline places Los Angeles crimes by area, not by their published coordinates. Map rates use ZIP populations and LAPD area population estimates.',
         technologies: ['Leaflet 1.9.4', 'Esri Canvas basemaps'],
         inputs: [
           'zip_monthly.json', 'division_monthly.json', 'zip_codes.geojson', 'sfpd_districts.geojson', 'lapd_divisions.geojson',
@@ -229,6 +229,20 @@ export const content = {
         ],
         outputs: ['Interactive choropleth maps with socioeconomic tooltips'],
         limitations: ['An LAPD area is a much larger unit than a ZIP, so raw counts are not comparable across panels.'],
+      },
+      {
+        id: 'correlation',
+        kind: 'dashboard',
+        title: 'Correlation tab',
+        short: 'Offense rate against poverty, income or home value, by ZIP and LAPD area.',
+        description: 'One scatterplot per city: offenses per 100,000 residents against poverty rate, median household income or median home value, one point per ZIP code in San Diego and San Francisco and per LAPD area in Los Angeles. Each chart has a least-squares trend line and its Spearman rank correlation.',
+        technologies: ['Plotly.js 3.1.0'],
+        inputs: [
+          'zip_monthly.json', 'division_monthly.json', 'zip_codes.geojson', 'socioeconomic.csv', 'lapd_area_socioeconomic.json',
+          SHARED_CATEGORIES_INPUT,
+        ],
+        outputs: ['Interactive scatterplots with a rank correlation per city'],
+        limitations: ['Places with under 1,000 residents or no value for the factor are left off.', 'A rank correlation across areas describes; it does not test a hypothesis or show a cause.'],
       },
       {
         id: 'statistics',
@@ -281,7 +295,12 @@ export const content = {
       { from: 'export', to: 'trends' },
       { from: 'export', to: 'compare' },
       { from: 'export', to: 'map' },
+      { from: 'export', to: 'correlation' },
       { from: 'export', to: 'statistics' },
+      // export.py also reads the raw exports (source_samples.json, for the Recommendations page) and
+      // the lookups (city populations and ZIP names).
+      { from: 'source-crime', to: 'export' },
+      { from: 'source-lookups', to: 'export' },
     ],
   },
 
@@ -289,26 +308,44 @@ export const content = {
   // 'project' (built by the pipeline). Only the fields present are shown.
   datasets: [
     {
-      id: 'lapd-nibrs-victims',
+      id: 'lapd-nibrs-offenses',
+      rawRowsOf: 'LA',
       group: 'original',
-      name: 'LAPD NIBRS Victims Dataset',
+      name: 'LAPD NIBRS Offenses Dataset',
       provider: 'Los Angeles Police Department, via the City of Los Angeles open data portal',
-      description: 'One row per victim, combined into offenses by the pipeline.',
-      url: 'https://data.lacity.org/d/gqf2-vm2j',
-      geographicCoverage: 'City of Los Angeles, by LAPD area',
-      timeCoverage: 'March 2024 to present; full volume from January 2025',
+      description: 'One row per offense from LAPD\'s NIBRS records system, joined by the pipeline to its older Crime Data file.',
+      url: 'https://data.lacity.org/d/y8y3-fqfu',
+      geographicCoverage: 'City of Los Angeles, with LAPD area, block address and coordinates',
+      timeCoverage: 'March 2024 to present; complete from January 2025',
       records: COMPARABLE_OFFENSES.LA,
-      recordsLabel: 'comparable offenses since 2025-01-01, from frontend/data/compatibility_report.md',
+      recordsLabel: 'comparable offenses since 2020-01-01 from both LAPD files, from frontend/data/compatibility_report.md',
       format: 'CSV',
       updateFrequency: 'Not recorded',
-      variables: ['Occurrence and report dates', 'NIBRS offense codes', 'LAPD area', 'Victim count and victim shot flag'],
-      usage: 'Los Angeles offense counts in every chart and the LA map.',
-      processing: 'Victim rows are combined into offenses. Each row gets the area\'s center point as an approximate location.',
-      limitations: ['Only offenses with a victim are included.', 'No address, coordinates or ZIP.'],
+      variables: ['Occurrence and report dates and times', 'NIBRS offense codes', 'LAPD area', 'Address and coordinates', 'Victim count and victim shot flag'],
+      usage: 'Los Angeles offense counts from LAPD\'s 2024 move to NIBRS on, in every chart and the LA map.',
+      processing: 'Mapped to the shared categories by NIBRS code. A case also in the Crime Data file is kept from that file only. Each row gets its area\'s center point as an approximate location.',
+      limitations: ['Holds only part of 2024, the year LAPD moved its reports to NIBRS.', 'The pipeline places rows by LAPD area, not by their coordinates.'],
+      license: null,
+    },
+    {
+      id: 'lapd-crime-2020',
+      group: 'original',
+      name: 'Crime Data from 2020 to Present',
+      provider: 'Los Angeles Police Department, via the City of Los Angeles open data portal',
+      description: 'One row per report from LAPD\'s older records system, with up to four LAPD crime codes; frozen since LAPD\'s move to NIBRS.',
+      url: 'https://data.lacity.org/d/2nrs-mtv8',
+      geographicCoverage: 'City of Los Angeles, with LAPD area, block address and coordinates',
+      timeCoverage: '2020 to 2024; thinning out over 2024 as LAPD moved reports to NIBRS',
+      format: 'CSV',
+      variables: ['Occurrence and report dates and times', 'LAPD crime codes', 'LAPD area', 'Address and coordinates', 'Victim age, sex and descent'],
+      usage: 'Los Angeles offense counts from 2020 until LAPD\'s move to NIBRS, and the center point of each LAPD area, as the mean of its crime locations.',
+      processing: 'Each crime code on a report becomes one offense, mapped to the shared categories by lookups/la_local_codes.csv.',
+      limitations: ['Leaves out most offenses without a victim, such as drug offenses.', 'Its crime codes are not NIBRS; 97 of the code mappings are drafted and await review.'],
       license: null,
     },
     {
       id: 'sdpd-nibrs',
+      rawRowsOf: 'SD',
       group: 'original',
       name: 'Police NIBRS crime offenses',
       provider: 'San Diego Police Department, via the City of San Diego open data portal',
@@ -317,7 +354,7 @@ export const content = {
       geographicCoverage: 'City of San Diego, with address ZIP, coordinates and police division',
       timeCoverage: '2020 to present',
       records: COMPARABLE_OFFENSES.SD,
-      recordsLabel: 'comparable offenses since 2025-01-01, from frontend/data/compatibility_report.md',
+      recordsLabel: 'comparable offenses since 2020-01-01, from frontend/data/compatibility_report.md',
       format: 'CSV, one file per year',
       updateFrequency: 'Not recorded',
       variables: ['Occurrence date', 'NIBRS offense codes', 'ZIP, coordinates, division, service area and beat', 'Neighborhood'],
@@ -328,6 +365,7 @@ export const content = {
     },
     {
       id: 'sfpd-incidents',
+      rawRowsOf: 'SF',
       group: 'original',
       name: 'Police Department Incident Reports: 2018 to Present',
       provider: 'San Francisco Police Department, via DataSF',
@@ -336,7 +374,7 @@ export const content = {
       geographicCoverage: 'City and County of San Francisco, with coordinates',
       timeCoverage: '2018 to present',
       records: COMPARABLE_OFFENSES.SF,
-      recordsLabel: 'comparable offenses since 2025-01-01, from frontend/data/compatibility_report.md',
+      recordsLabel: 'comparable offenses since 2020-01-01, from frontend/data/compatibility_report.md',
       format: 'CSV',
       updateFrequency: 'Not recorded',
       variables: ['Occurrence and report dates and times', 'SFPD category and subcategory', 'Coordinates and neighborhood', 'Case status'],
@@ -400,19 +438,6 @@ export const content = {
       license: null,
     },
     {
-      id: 'lapd-crime-2020',
-      group: 'reference',
-      name: 'Crime Data from 2020 to Present',
-      provider: 'Los Angeles Police Department, via the City of Los Angeles open data portal',
-      description: '2020 to 2024 crimes with coordinates; frozen since LAPD\'s move to NIBRS.',
-      url: 'https://data.lacity.org/d/2nrs-mtv8',
-      geographicCoverage: 'City of Los Angeles',
-      timeCoverage: '2020 to 2024',
-      format: 'CSV',
-      usage: 'Center point of each LAPD area, as the mean of its crime locations.',
-      license: null,
-    },
-    {
       id: 'lapd-online',
       group: 'reference',
       name: 'LAPD bureau and area pages',
@@ -452,12 +477,25 @@ export const content = {
       license: null,
     },
     {
+      id: 'census-counties',
+      group: 'reference',
+      name: 'Generalized county boundaries, 1:5,000,000',
+      provider: 'U.S. Census Bureau, TIGERweb',
+      description: 'Cartographic county outlines that follow the shoreline.',
+      url: 'https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/12',
+      geographicCoverage: 'California\'s 58 counties',
+      timeCoverage: 'ACS 2025 vintage; downloaded 2026-12-02',
+      format: 'ArcGIS REST layer, saved as GeoJSON',
+      usage: 'The county outlines behind the home page banner, simplified to about 1 km.',
+      license: null,
+    },
+    {
       id: 'ca-zip-polygons',
       group: 'reference',
       name: 'California ZIP code polygons (ca_zip_codes.geojson)',
       provider: 'Likely: California Department of Technology (unverified)',
       sourceStatus: 'Likely: CA Zip Code Boundaries, California Department of Technology, derived from Esri\'s USA ZIP Code Boundaries (unverified; field names match).',
-      description: 'ZIP polygons for the whole state; only ZIPs in the SD and SF data are exported.',
+      description: 'ZIP polygons for the whole state; only ZIPs in the SD and SF data that fall on a city\'s map are exported.',
       url: 'https://data.ca.gov/dataset/ca-zip-code-boundaries',
       geographicCoverage: 'California',
       timeCoverage: 'Not recorded',
@@ -490,11 +528,11 @@ export const content = {
       description: 'One SQLite database with every city\'s offenses in a shared layout, built from scratch by crime-pipeline load.',
       geographicCoverage: 'Los Angeles, San Diego and San Francisco',
       timeCoverage: 'The dates in the source exports used for each build; the metadata table records which files they were',
-      size: 'About 1.3 GB; not in git',
+      size: 'About 1.8 GB; not in git',
       format: 'SQLite',
-      variables: ['offenses', 'daily_counts', 'comparable_offenses (view)', 'crime_categories', 'lapd_areas', 'la_victims', 'nibrs_offenses', 'metadata'],
+      variables: ['offenses', 'daily_counts', 'comparable_offenses (view)', 'crime_categories', 'lapd_areas', 'nibrs_offenses', 'metadata'],
       usage: 'The source of the web export and of PerCapitaRates.ipynb. The website never opens it.',
-      processing: 'Schema and conventions are documented in backend/DATA_CONTRACT.md. City comparisons use only offenses from 2025-01-01 onward, the shared start date.',
+      processing: 'Schema and conventions are documented in backend/DATA_CONTRACT.md. City comparisons use only offenses from 2020-01-01 onward, the shared start date.',
       license: null,
     },
     {
@@ -504,8 +542,8 @@ export const content = {
       provider: 'This project (processed data)',
       description: 'Small pre-aggregated JSON, GeoJSON and CSV files the dashboard reads, committed to git.',
       geographicCoverage: 'Los Angeles, San Diego and San Francisco',
-      timeCoverage: 'Comparable offenses since 2025-01-01',
-      size: 'About 8.5 MB',
+      timeCoverage: 'Comparable offenses since 2020-01-01',
+      size: 'About 22 MB; about 3 MB compressed as served',
       format: 'JSON, GeoJSON, CSV and one Markdown report',
       updateFrequency: 'After each crime-pipeline export',
       variables: ['daily_counts.json', 'hourly_counts.json', 'zip_monthly.json', 'division_monthly.json', 'city_population.json', 'crime_categories.json', 'lapd_areas.json', 'metadata.json', 'socioeconomic.csv', 'zip_codes.geojson', 'sfpd_districts.geojson', 'lapd_divisions.geojson', 'lapd_area_socioeconomic.json', 'compatibility_report.md'],
@@ -519,6 +557,7 @@ export const content = {
   limitations: [
     {
       id: 'data-quality',
+      views: [{ label: "San Francisco's map, where rows without coordinates cannot be placed", href: 'dashboard.html?cities=SF#map' }, { label: 'Hour of day on the Compare tab, which has no San Diego line', href: 'dashboard.html#compare' }],
       title: 'Data quality',
       icon: 'quality',
       prose: [
@@ -526,19 +565,20 @@ export const content = {
       ],
       documented: [
         { text: 'About 5% of San Francisco rows have no coordinates, so they have neither district nor ZIP.', source: 'backend/DATA_CONTRACT.md' },
-        { text: '158 Los Angeles rows have occurrence dates before 2000. The shared window excludes them.', source: 'backend/DATA_CONTRACT.md' },
+        { text: '175 Los Angeles rows have occurrence dates before 2000. The shared window excludes them.', source: 'backend/DATA_CONTRACT.md' },
         { text: 'San Diego records no time of day, so hour-of-day charts cover only Los Angeles and San Francisco.', source: 'backend/DATA_CONTRACT.md' },
       ],
     },
     {
       id: 'reporting-bias',
+      views: [{ label: "Society crimes on the Compare tab, with the Los Angeles undercount warning", href: 'dashboard.html?crimes=Society#compare' }],
       title: 'Reporting bias',
       icon: 'reporting',
       prose: [
         'Each police department decides what it records, how it classifies it and what it publishes. A difference between cities can therefore be a difference in reporting practice rather than in what happened.',
       ],
       documented: [
-        { text: 'The Los Angeles source is a victims dataset, so offenses with no direct victim are largely missing. Society and Other comparisons involving LA are unreliable.', source: 'backend/DATA_CONTRACT.md' },
+        { text: 'Los Angeles\'s 2020 to 2024 file leaves out most offenses without a victim, and its NIBRS file from 2024 on still gives them a much smaller share of offenses than San Diego does. Society and Other comparisons involving LA are unreliable.', source: 'backend/DATA_CONTRACT.md' },
         { text: 'San Francisco records very few sex offenses.', source: 'backend/DATA_CONTRACT.md' },
         { text: 'Cities record and classify offenses differently, so per-capita rates are fairer than raw counts.', source: 'backend/DATA_CONTRACT.md' },
         { text: 'San Francisco is not NIBRS-coded; it is compared through the shared categories only.', source: 'backend/DATA_CONTRACT.md' },
@@ -546,10 +586,11 @@ export const content = {
     },
     {
       id: 'statistical-interpretation',
+      views: [{ label: "The Correlation tab", href: 'dashboard.html#correlation' }, { label: "The Statistics tab", href: 'dashboard.html#statistics' }],
       title: 'Statistical interpretation',
       icon: 'statistics',
       prose: [
-        'The dashboard shows descriptive statistics only. Rates depend on population estimates, area estimates depend on simplifying assumptions, and no chart on the site tests a hypothesis or support any causation.',
+        'The dashboard shows descriptive statistics only. Rates depend on population estimates, area estimates depend on simplifying assumptions, and no chart on the site tests a hypothesis or supports any causation.',
       ],
       documented: [
         { text: 'Citywide rates over dates divide each day by the Census city population for its year; there is no 2026 estimate, so 2026 uses 2025.', source: 'backend/DATA_CONTRACT.md' },
@@ -559,13 +600,14 @@ export const content = {
     },
     {
       id: 'spatial-limitations',
+      views: [{ label: "The Map tab", href: 'dashboard.html#map' }],
       title: 'Spatial limitations',
       icon: 'spatial',
       prose: [
-        'The three cities locate crime at different resolutions. The Los Angeles victims dataset used for comparisons gives only the LAPD area, San Diego publishes block-level addresses with coordinates, and San Francisco publishes coordinates. The current maps therefore shade Los Angeles by its 21 LAPD areas and San Diego and San Francisco by ZIP code, so their panels do not share one spatial unit, although all three can still be compared at the city level.',
+        'The three cities locate crime at different resolutions. Los Angeles publishes block addresses with coordinates, but this project places its crimes by LAPD area only; San Diego publishes block-level addresses with coordinates, and San Francisco publishes coordinates. The current maps therefore shade Los Angeles by its 21 LAPD areas and San Diego and San Francisco by ZIP code, so their panels do not share one spatial unit, although all three can still be compared at the city level.',
       ],
       documented: [
-        { text: 'Los Angeles locations are area-level only; coordinates are area center points.', source: 'backend/DATA_CONTRACT.md' },
+        { text: 'Los Angeles crimes are placed by LAPD area only; their coordinates are area center points, not the published locations.', source: 'backend/DATA_CONTRACT.md' },
         { text: 'The 21 LAPD area population estimates, from 2024 ZIP data, add up to 5.2% below the Census city estimate for 2024.', source: 'frontend/data/compatibility_report.md' },
         { text: 'Some San Diego ZIPs in the crime data have no polygon; the report lists each one with its offense count.', source: 'frontend/data/compatibility_report.md' },
         { text: 'Those unmatched San Diego ZIPs are PO boxes and out-of-area addresses.', source: 'backend/DATA_CONTRACT.md' },

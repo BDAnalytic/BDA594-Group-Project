@@ -2,10 +2,13 @@
 // socioeconomic factor. SD and SF have a point per ZIP code; LA has one per LAPD area, because
 // LAPD reports where crimes happened by area only.
 
-import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, themeColors } from '../shared/display.js';
+import { baseLayout, currentTheme, drawChart, formatMonth, formatNumber, formatSpec, themeColors } from '../shared/display.js';
 import { downloadButton } from '../shared/figure-export.js';
 import { categoryMatches, filters } from './filters.js';
+import { settingsSummary } from '../shared/controls.js';
 import { createPills } from './pills.js';
+import { isSelected, selectArea, selectedArea, selectionLine } from './selection.js';
+import { showSelectedArea } from './map.js';
 
 const PER_RESIDENTS = 100000;
 // A rate over a handful of residents swings wildly (a business district with 500 residents can
@@ -16,32 +19,34 @@ const CHART_CONFIG = { showTips: false };
 
 /**
  * The socioeconomic factors on the x-axis. `zipField` is the column in socioeconomic.csv and
- * `areaField` the key in lapd_area_socioeconomic.json; hover is the Plotly format for the x value.
+ * `areaField` the key in lapd_area_socioeconomic.json; `format` writes an x value for a hover card.
  */
 const FACTORS = {
   poverty: {
     label: 'Poverty rate', axis: 'Poverty rate', short: 'poverty rate',
     zipField: 'Poverty_Rate', areaField: 'poverty_rate',
-    axisFormat: { tickformat: '.0f', ticksuffix: '%' }, hover: '%{x:.1f}%',
+    axisFormat: { tickformat: '.0f', ticksuffix: '%' }, format: (x) => `${formatSpec(x, '.1f')}%`,
   },
   income: {
     label: 'Median household income', axis: 'Median household income', short: 'median household income',
     zipField: 'Median_Household_Income', areaField: 'median_household_income',
-    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, hover: '$%{x:,.0f}',
+    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, format: (x) => `$${formatSpec(x, ',.0f')}`,
   },
   homeValue: {
     label: 'Median home price', axis: 'Median home price (Census median home value)', short: 'median home value',
     zipField: 'Median_Home_Value', areaField: 'median_home_value',
-    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, hover: '$%{x:,.0f}',
+    axisFormat: { tickformat: ',.0f', tickprefix: '$' }, format: (x) => `$${formatSpec(x, ',.0f')}`,
   },
 };
 
 const elements = Object.fromEntries([
-  'correlationFactor', 'correlationScale', 'correlationNote', 'correlationCharts',
+  'correlationFactor', 'correlationScale', 'correlationNote', 'correlationCharts', 'correlationSettings', 'correlationSelection',
 ].map((id) => [id, document.getElementById(id)]));
 
 let factorPills = null;
 let scalePills = null;
+let settings = null;
+let selectionUpdate = null;
 // What the charts on screen were drawn from. The tab ignores the Measure filter, so a Measure
 // change leaves this the same and the charts are left alone.
 let drawnKey = null;
@@ -72,6 +77,7 @@ function zipPoints(data, city, months, factor) {
       const zip = feature.properties.ZIP_CODE;
       const socio = data.socio[zip];
       return {
+        id: zip,
         label: `ZIP ${zip} · ${feature.properties.PO_NAME}`,
         count: counts[zip],
         population: socio?.Total_Population ?? null,
@@ -89,6 +95,7 @@ function areaPoints(data, months, factor) {
     }
   }
   return Object.entries(data.areaSocio).map(([name, estimate]) => ({
+    id: name,
     label: `${name} area`,
     count: counts[name],
     population: estimate.population ?? null,
@@ -195,14 +202,17 @@ function blockFor(city, name) {
     reset.textContent = 'Reset zoom';
     reset.setAttribute('aria-label', `Reset zoom: ${name}`);
     reset.hidden = true;
-    head.append(title, reset);
     const chart = document.createElement('div');
     chart.className = 'chart';
-    head.append(downloadButton(() => name, [chart]));
+    // The same tools group as every figure head: this chart's Reset zoom, then its download button.
+    const tools = document.createElement('div');
+    tools.className = 'figure-tools';
+    tools.append(reset, downloadButton(() => name, [chart]));
+    head.append(title, tools);
     const note = document.createElement('p');
     note.className = 'subtle chart-note';
     wrapper.append(head, chart, note);
-    const block = { wrapper, stat, chart, note, reset, plotted: false, drawnYRange: null };
+    const block = { city, ids: [], wrapper, stat, chart, note, reset, plotted: false, drawnYRange: null };
     reset.addEventListener('click', () => resetZoom(block));
     blocks.set(city, block);
   }
@@ -224,6 +234,11 @@ function syncReset(block) {
 /** Called right after a draw, when the chart has just been purged or drawn for the first time and has no listener. */
 function watchZoom(block) {
   block.chart.on('plotly_relayout', () => syncReset(block));
+  // A click on a place's point selects that place (selection.js); the trend line is not a place.
+  block.chart.on('plotly_click', (event) => {
+    const point = event.points.find((candidate) => candidate.curveNumber === 0);
+    if (point) selectArea(block.city, block.ids[point.pointNumber]);
+  });
 }
 
 /** Sends what a double-click sends. Plotly keeps the array it is given and changes it on the next drag, so it gets a copy. */
@@ -279,6 +294,22 @@ function showStat(stat, rho, count) {
   stat.replaceChildren(' · Spearman ', unbroken(`ρ = ${rho.toFixed(2)}`), ' ', unbroken(`(n = ${count})`));
 }
 
+/** The hover card for one place: its rate, then the factor and the numbers behind the rate. */
+export function pointCard(point, cityName, color, factor) {
+  return {
+    color,
+    title: point.label,
+    subtitle: cityName,
+    value: formatSpec(point.y, ',.0f'),
+    unit: 'offenses per 100,000',
+    sections: [{ rows: [
+      { label: factor.label, value: factor.format(point.x) },
+      { label: 'Offenses', value: formatSpec(point.count, ',.0f') },
+      { label: 'Population', value: formatSpec(point.population, ',.0f') },
+    ] }],
+  };
+}
+
 function drawCity(data, city, factor, theme, scale) {
   const block = blockFor(city, data.cities[city].name);
   const log = scale === 'log';
@@ -318,11 +349,7 @@ function drawCity(data, city, factor, theme, scale) {
     mode: 'markers',
     x: xs,
     y: ys,
-    text: shown.map((point) => point.label),
-    customdata: shown.map((point) => [point.count, point.population]),
     marker: { color: theme.cities[city], size: 10, opacity: 0.8, line: { color: theme.surface, width: 1 } },
-    hovertemplate: `<b>%{text}</b><br>${factor.label}: ${factor.hover}`
-      + '<br>Offenses per 100,000: %{y:,.0f}<br>Offenses: %{customdata[0]:,.0f}<br>Population: %{customdata[1]:,.0f}<extra></extra>',
   }];
   // On the log scale the line is fitted to log10(rate), so it is straight on the chart.
   const fit = linearFit(xs, log ? ys.map(Math.log10) : ys);
@@ -340,21 +367,51 @@ function drawCity(data, city, factor, theme, scale) {
       hoverinfo: 'skip',
     });
   }
+  // The selected place gets a ring around its point. Nothing else about the chart changes: the
+  // points, the line and ρ are worked out from every place, selected or not.
+  block.ids = shown.map((point) => point.id);
+  const picked = shown.find((point) => isSelected(city, point.id));
+  if (picked) {
+    traces.push({
+      type: 'scatter',
+      mode: 'markers',
+      x: [picked.x],
+      y: [picked.y],
+      marker: { symbol: 'circle-open', size: 22, color: theme.text, line: { color: theme.text, width: 3 } },
+      hoverinfo: 'skip',
+    });
+  }
   const layout = scatterLayout(theme, factor, log, top);
   // A copy: Plotly changes the layout's own range array when the chart is zoomed.
   block.drawnYRange = layout.yaxis.range ? [...layout.yaxis.range] : null;
-  drawChart(block.chart, traces, layout, CHART_CONFIG);
+  const describe = ([hovered]) => {
+    const point = hovered?.curveNumber === 0 ? shown[hovered.pointIndex ?? hovered.pointNumber] : null;
+    return point ? pointCard(point, data.cities[city].name, theme.cities[city], factor) : null;
+  };
+  drawChart(block.chart, traces, layout, CHART_CONFIG, describe);
   block.plotted = true;
   watchZoom(block);
   syncReset(block);
 }
 
-function panelNotes(scale) {
+/** What every chart on the tab is drawn from, whatever the Dates and Measure filters say. */
+function monthsNote() {
   const months = selectedMonths();
+  return `Offenses use whole months, ${formatMonth(months.start)} – ${formatMonth(months.end)}, over each place's most recent population estimate.`;
+}
+
+/** Sentences a saved Correlation chart carries, since the tab's note stands apart from each chart. */
+export function correlationContext() {
+  const lines = [monthsNote(), 'The dashed line is a least-squares fit. Spearman\'s ρ compares ranks; no significance test is run.'];
+  if (scalePills?.value === 'log') lines.push('Places with no offenses are not drawn on the log scale and still count in ρ.');
+  return lines;
+}
+
+function panelNotes(scale) {
   const notes = [
     'Each point is a ZIP code (San Diego, San Francisco) or an LAPD area (Los Angeles). Each chart has its own vertical scale.',
     'Drag a box on a chart to zoom in; Reset zoom, or a double-click, brings it back.',
-    `Offenses use whole months, ${formatMonth(months.start)} – ${formatMonth(months.end)}, over each place's most recent population estimate.`,
+    monthsNote(),
     'The Measure filter does not apply here: the vertical axis is always offenses per 100,000 residents.',
     scale === 'log'
       ? 'The vertical axis is a log scale, so each gridline is ten times the last and low and high rates are equally easy to see. The dashed line is a least-squares fit to the log of the rate, so it is straight on the chart.'
@@ -369,7 +426,7 @@ function panelNotes(scale) {
 
 /** Everything the drawn charts depend on. Measure is not part of it: the tab is always per 100,000. */
 function drawKey(factorKey, scale) {
-  return JSON.stringify([factorKey, scale, filters.cities, filters.categories, filters.start, filters.end, currentTheme()]);
+  return JSON.stringify([factorKey, scale, filters.cities, filters.categories, filters.start, filters.end, currentTheme(), selectedArea()]);
 }
 
 /** Draws one scatterplot per selected city from the shared filters and the tab's own factor. */
@@ -384,6 +441,27 @@ export function renderCorrelation(data) {
       [{ value: 'linear', label: 'Linear' }, { value: 'log', label: 'Log' }], 'linear',
       () => renderCorrelation(data));
   }
+  if (!settings) {
+    // The tab's two settings, counted and reset together. A chart's zoom has its own Reset zoom.
+    settings = settingsSummary('Correlation',
+      () => [factorPills.value !== 'poverty', scalePills.value !== 'linear'].filter(Boolean).length,
+      () => {
+        factorPills.select('poverty');
+        scalePills.select('linear');
+        renderCorrelation(data);
+      });
+    elements.correlationSettings.replaceChildren(settings.element);
+  }
+  settings.update();
+  selectionUpdate ??= selectionLine(elements.correlationSelection, data, {
+    link: { label: 'Show on map', tab: 'map', then: showSelectedArea },
+    detail: (area) => {
+      if (!filters.cities.includes(area.city)) return 'Its city is switched off in the filters';
+      const plotted = correlationPoints(data, area.city, factorPills.value).points.some((point) => point.id === area.id);
+      return plotted ? '' : `It is not plotted here: it has under ${formatNumber(MIN_POPULATION)} residents, no population data, or no value for this factor`;
+    },
+  });
+  selectionUpdate();
   const scale = scalePills.value;
   const key = drawKey(factorPills.value, scale);
   if (key === drawnKey) {

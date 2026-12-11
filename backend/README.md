@@ -32,7 +32,7 @@ Then put the raw exports in `data/raw/` (see [data/README.md](data/README.md)).
 ## Running
 
 ```bash
-crime-pipeline all      # clean → standardize → check → load → export (~2.5 minutes)
+crime-pipeline all      # clean → standardize → check → load → export (~6 minutes)
 ```
 
 | Command | What it does |
@@ -55,7 +55,7 @@ The shared categories are plain CSV files in `pipeline/crime_pipeline/lookups/`:
 | `crime_categories.csv` | The 17 shared categories and their group (Violent, Property, Vehicle, Society, Other, Non-Crime) |
 | `nibrs_offenses.csv` | Each NIBRS code (LA and SD) → shared category |
 | `sf_category_map.csv` | SFPD category + subcategory → shared category (`*` = any subcategory) |
-| `la_local_codes.csv` | Old LAPD crime codes → shared category |
+| `la_local_codes.csv` | Old LAPD crime codes → shared category. Rows marked `needs_review` were drafted for the 2020–2024 file and await a reviewer. |
 | `lapd_areas.csv` | LAPD area numbers, bureaus and map center points |
 | `city_population.csv` | City population per year (used by `export` only, not a category mapping) |
 | `zip_names.csv` | Neighborhood names for the ZIPs inside San Diego and San Francisco, shown beside ZIP codes on the site (used by `export` only). Drafted by an AI assistant; the team still needs to check them. |
@@ -76,11 +76,11 @@ Each SF crime is matched against the district map in effect on the date it occur
 
 ## LAPD division polygons
 
-LAPD reports each crime's area only, with no address or coordinates. For the website's LA map, `fetch-boundaries` downloads LAPD's reporting districts (about 1,135) from the City of Los Angeles LAPD map service and merges them by area number into `data/boundaries/la/lapd_divisions.geojson`. That file has 21 areas, named as in `lapd_areas.csv`. The service returns at most about 1,000 features per request, so the districts are fetched in pages.
+The pipeline places each LA crime by its LAPD area only, although both LAPD files also publish coordinates. For the website's LA map, `fetch-boundaries` downloads LAPD's reporting districts (about 1,135) from the City of Los Angeles LAPD map service and merges them by area number into `data/boundaries/la/lapd_divisions.geojson`. That file has 21 areas, named as in `lapd_areas.csv`. The service returns at most about 1,000 features per request, so the districts are fetched in pages.
 
 ## Website data bundle
 
-`crime-pipeline export` writes small pre-aggregated files to `frontend/data/`, so the website never opens `crime.db`. Run it after `load`, then commit `frontend/data/` so the site deploys without a rebuild. The files and their fields are listed in [DATA_CONTRACT.md](DATA_CONTRACT.md#web-export-frontenddata). The whole folder is about 8.5 MB; keep it under 10 MB.
+`crime-pipeline export` writes small pre-aggregated files to `frontend/data/`, so the website never opens `crime.db`. Run it after `load`, then commit `frontend/data/` so the site deploys without a rebuild. The files and their fields are listed in [DATA_CONTRACT.md](DATA_CONTRACT.md#web-export-frontenddata). The whole folder is about 22 MB (about 3 MB compressed, as GitHub Pages serves it); keep it under 25 MB.
 
 | Output | Contents |
 |---|---|
@@ -115,7 +115,8 @@ Datasets and services the pipeline and notebooks read. Publishers, links and dat
 
 | Source | What the backend uses it for |
 |---|---|
-| LAPD NIBRS Victims Dataset (data.lacity.org) | Los Angeles crimes: one row per victim, combined into offenses |
+| LAPD Crime Data from 2020 to Present (data.lacity.org) | Los Angeles crimes from 2020 until LAPD's 2024 move to NIBRS: one row per report, each of up to four crime codes an offense |
+| LAPD NIBRS Offenses Dataset (data.lacity.org) | Los Angeles crimes from LAPD's 2024 move to NIBRS on: one row per offense. A case in both files is kept from the older one. |
 | SDPD Police NIBRS crime offenses (data.sandiego.gov) | San Diego crimes, with address ZIP, coordinates and police division |
 | SFPD Incident Reports: 2018 to Present (DataSF) | San Francisco crimes, with coordinates for district and ZIP matching |
 | SFPD district boundaries, 2015 to 2026 and current (DataSF `bj3n-hmgf`, `d4vc-q76h`) | Assigns SF crimes to the district map in effect on their date; `fetch-boundaries` downloads them |

@@ -3,20 +3,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { composite, contrast } from './helpers/contrast.js';
+import { contrast } from './helpers/contrast.js';
 import { importFrontend, loadPage } from './helpers/page.js';
 import { FRONTEND } from './helpers/paths.js';
 
 const CATEGORIES = JSON.parse(readFileSync(join(FRONTEND, 'data', 'crime_categories.json'), 'utf8'))
   .filter((entry) => entry.group !== 'Non-Crime');
 const GROUPS = [...new Set(CATEGORIES.map((entry) => entry.group))];
-const INKS = ['#0b0b0b', '#ffffff'];
 
 const { document } = loadPage();
 const display = await importFrontend('shared/display.js');
-const { MIX_STRIPE_OPACITY } = await importFrontend('dashboard/compare.js');
 
-/** Every fill a Crime mix label can sit on in a theme: each group color and each category shade. */
+/** Every Crime mix fill in a theme: each group color and each category shade. */
 function fills(theme) {
   document.documentElement.dataset.theme = theme;
   const groupFills = GROUPS.map((group) => ({ name: group, color: display.THEMES[theme].groups[group] }));
@@ -26,40 +24,6 @@ function fills(theme) {
   });
   return [...groupFills, ...shadeFills];
 }
-
-describe('inkFor', () => {
-  for (const theme of ['light', 'dark']) {
-    it(`picks the higher-contrast ink on every group color and category shade in the ${theme} theme, reaching 4.5:1`, () => {
-      for (const { name, color } of fills(theme)) {
-        const ink = display.inkFor(color);
-        const other = INKS.find((candidate) => candidate !== ink);
-        assert.ok(contrast(ink, color) >= contrast(other, color), `${name} ${color}: ${ink}`);
-        assert.ok(contrast(ink, color) >= 4.5, `${name} ${color}: ${contrast(ink, color).toFixed(2)}`);
-      }
-    });
-  }
-
-  it('gives the light Aggravated Assault shade dark ink, which a luminance cutoff of 0.4 made white', () => {
-    const shade = fills('light').find((fill) => fill.name === 'Aggravated Assault').color;
-    assert.equal(shade, '#d89300');
-    assert.equal(display.inkFor(shade), '#0b0b0b');
-    assert.ok(contrast('#0b0b0b', shade) > 7);
-  });
-
-  for (const theme of ['light', 'dark']) {
-    it(`makes Crime mix stripes in the label ink stand out from every fill at 3:1 once composited, in the ${theme} theme`, () => {
-      for (const { name, color } of fills(theme)) {
-        const stripe = composite(display.inkFor(color), color, MIX_STRIPE_OPACITY);
-        assert.ok(contrast(stripe, color) >= 3, `${name} ${color}: ${contrast(stripe, color).toFixed(2)}`);
-      }
-    });
-  }
-
-  it('keeps white on dark fills and dark ink on light ones', () => {
-    assert.equal(display.inkFor('#008300'), '#ffffff');
-    assert.equal(display.inkFor('#eda100'), '#0b0b0b');
-  });
-});
 
 describe('categoryShade', () => {
   for (const theme of ['light', 'dark']) {

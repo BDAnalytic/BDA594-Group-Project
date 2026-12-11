@@ -4,54 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>California City Crime Dashboard</title>
+  <script src="shared/theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@400;600&display=swap">
   <link rel="stylesheet" href="shared/tokens.css">
   <link rel="stylesheet" href="shared/base.css">
+  <link rel="stylesheet" href="shared/hover-card.css">
   <link rel="stylesheet" href="home/home.css">
 </head>
 <body>
   <main class="dashboard-container home-page">
     <header id="siteBanner" data-page="home"></header>
 
-    <div class="home-findings">
-      <section class="section-card finding-card" aria-labelledby="compareTitle" data-card="compare">
-        <div class="finding-kicker"></div>
-        <h2 id="compareTitle"></h2>
-        <p id="compareAnswer" class="finding-answer"></p>
-        <ul id="compareCities" class="finding-cities"></ul>
-        <a class="finding-link" href="dashboard.html#compare"></a>
-      </section>
+    <section class="home-scope" aria-labelledby="scopeTitle">
+      <h2 id="scopeTitle" class="finding-kicker"></h2>
+      <p id="findingsScope" class="home-scope-text"></p>
+      <dl id="homeScale" class="home-scale"></dl>
+    </section>
 
-      <section class="section-card finding-card" aria-labelledby="statisticsTitle" data-card="statistics">
-        <div class="finding-kicker"></div>
-        <h2 id="statisticsTitle"></h2>
-        <p id="statisticsAnswer" class="finding-answer"></p>
-        <ul id="statisticsCities" class="finding-cities"></ul>
-        <a class="finding-link" href="dashboard.html#statistics"></a>
-      </section>
+    <div class="home-findings">
+      <!-- The three short findings share a row; each card's figures are slides by period (carousel.js). -->
+      <div id="homeLead" class="home-lead">
+        <div id="homeLeadTrack" class="home-lead-track">
+          <section class="section-card finding-card" aria-labelledby="compareTitle" data-card="compare">
+            <div class="finding-kicker"></div>
+            <h2 id="compareTitle"></h2>
+            <p id="compareAnswer" class="finding-answer"></p>
+            <div id="compareCities" class="period-carousel"></div>
+            <a class="finding-link" href="dashboard.html#compare"></a>
+          </section>
+
+          <section class="section-card finding-card" aria-labelledby="statisticsTitle" data-card="statistics">
+            <div class="finding-kicker"></div>
+            <h2 id="statisticsTitle"></h2>
+            <p id="statisticsAnswer" class="finding-answer"></p>
+            <div id="statisticsCities" class="period-carousel"></div>
+            <a class="finding-link" href="dashboard.html#statistics"></a>
+          </section>
+
+          <section class="section-card finding-card" aria-labelledby="povertyTitle" data-card="poverty">
+            <div class="finding-kicker"></div>
+            <h2 id="povertyTitle"></h2>
+            <p id="povertyAnswer" class="finding-answer"></p>
+            <div id="povertyCities" class="period-carousel"></div>
+            <a class="finding-link" href="dashboard.html#correlation"></a>
+          </section>
+        </div>
+      </div>
 
       <section class="section-card finding-card finding-card-wide" aria-labelledby="mapTitle" data-card="map">
         <div class="finding-kicker"></div>
         <h2 id="mapTitle"></h2>
         <p id="mapAnswer" class="finding-answer"></p>
-        <ul id="mapCities" class="finding-cities"></ul>
-        <a class="finding-link" href="dashboard.html#map"></a>
-      </section>
-
-      <section class="section-card finding-card finding-card-wide" aria-labelledby="povertyTitle" data-card="poverty">
-        <div class="finding-kicker"></div>
-        <h2 id="povertyTitle"></h2>
-        <p id="povertyAnswer" class="finding-answer"></p>
-        <ul id="povertyCities" class="finding-cities"></ul>
+        <div id="mapCities" class="period-carousel"></div>
         <a class="finding-link" href="dashboard.html#map"></a>
       </section>
     </div>
 
-    <p id="findingsScope" class="subtle"></p>
-    <p id="censusScope" class="subtle"></p>
-    <div id="status" class="status">Loading data…</div>
+    <p id="censusScope" class="subtle home-census"></p>
+
+    <nav id="homeNext" class="home-next" aria-labelledby="homeNextTitle">
+      <h2 id="homeNextTitle" class="finding-kicker"></h2>
+      <ul id="homeNextLinks"></ul>
+    </nav>
+
+    <div id="status" class="status" role="status">Loading data…</div>
     <footer id="siteFooter"></footer>
   </main>
   <script type="module" src="home/home.js"></script>

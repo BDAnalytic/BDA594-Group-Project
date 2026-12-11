@@ -4,7 +4,7 @@
 .opinion p {
   margin: 0 0 14px;
   font-size: var(--recommendations-opinion-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .team-signature {
@@ -66,7 +66,7 @@
   bottom: 1px;
   width: 48px;
   pointer-events: none;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: linear-gradient(90deg, transparent, var(--surface));
 }
 
@@ -257,7 +257,7 @@
   padding: 4px 10px;
   border: 1px solid var(--who);
   border-left-width: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   background: var(--surface);
   text-align: left;
@@ -271,7 +271,7 @@
 }
 
 .event-badge:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -288,19 +288,13 @@
   color: var(--text-soft);
 }
 
-/* The full story opens on a click, tap or Enter, and on hover where the device can hover. */
-.event-pop {
+/* The full story opens on a click, tap or Enter, and on hover where the device can hover. It is a
+   hover card (shared/hover-card.css) headed in the color of who it concerns. */
+.event-pop.hover-card {
+  --tip-color: var(--who);
   z-index: 10;
   display: none;
-  padding: 10px 12px;
-  border: 1px solid var(--who);
-  border-radius: 10px;
   font-size: var(--recommendations-timeline-popup-size);
-  line-height: 1.45;
-  white-space: normal;
-  color: var(--text);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-popup);
 }
 
 .event.open .event-pop {
@@ -313,18 +307,8 @@
   }
 }
 
-.event-pop p {
-  margin: 0 0 6px;
-}
-
-.event-pop p:last-child {
-  margin-bottom: 0;
-}
-
-.event-pop-date {
-  font-family: var(--font-label);
-  font-size: var(--recommendations-timeline-popup-date-size);
-  color: var(--text-soft);
+.event-pop .hover-card-note {
+  font-style: normal;
 }
 
 .nibrs-legend {
@@ -405,7 +389,7 @@
 .recommendation-list li {
   margin-bottom: 12px;
   font-size: var(--recommendations-list-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 /* Each recommendation's bold title on its own line, its explanation underneath. */
@@ -417,7 +401,7 @@
   margin: 0;
   padding-left: 24px;
   font-size: var(--recommendations-sources-size);
-  line-height: 1.6;
+  line-height: var(--leading-body);
 }
 
 .recommendations-page .section-card a {
@@ -437,5 +421,133 @@
 
   .event-timeline {
     min-width: 760px;
+  }
+}
+
+/* Where the dashboard shows what a recommendation answers. */
+.recommendation-evidence {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--recommendations-sources-size);
+}
+
+/* Narrow screens: the events table becomes a vertical timeline. Each event is a block on a line
+   down the left, in date order, with its date and who on top, then the full sentence and sources.
+   Nothing is left out; the chart above still scrolls sideways for the cities' stripes. */
+@media (max-width: 640px) {
+  .events-table,
+  .events-table tbody,
+  .events-table tr,
+  .events-table td {
+    display: block;
+  }
+
+  .events-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .events-table tr {
+    position: relative;
+    margin-left: 14px;
+    padding: 10px 12px 12px 18px;
+    border-left: 2px solid var(--border-strong);
+  }
+
+  .events-table tr::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: -7px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--who, var(--border-strong));
+  }
+
+  .events-table td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .events-table td:nth-child(3) {
+    min-width: 0;
+    margin: 4px 0;
+  }
+
+  .events-table .event-date,
+  .events-table .event-who {
+    display: inline-block;
+    margin-right: 10px;
+  }
+
+  .events-table .who-dot {
+    display: none;
+  }
+
+  .events-table tr:hover td {
+    background: none;
+  }
+}
+
+/* Citation links are short ("[1]"); each gets a 24 px box so neighbors are separate touch targets. */
+.events-table td:last-child a {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.stats-table-wrap:focus-visible,
+.timeline-scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Narrow screens: the scorecard's four columns do not fit, so each question becomes a block with
+   one line per city, the city's name before its answer. */
+@media (max-width: 640px) {
+  .scorecard,
+  .scorecard tbody,
+  .scorecard tr,
+  .scorecard th[scope="row"],
+  .scorecard td {
+    display: block;
+  }
+
+  .scorecard thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .scorecard tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .scorecard th[scope="row"],
+  .scorecard td {
+    width: auto;
+    padding: 2px 0;
+    border-bottom: 0;
+    background: none;
+  }
+
+  .scorecard td::before {
+    content: attr(data-city) ": ";
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .scorecard tr:hover td {
+    background: none;
   }
 }

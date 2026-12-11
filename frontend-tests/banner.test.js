@@ -32,6 +32,28 @@ describe('the shared banner', () => {
     }
   });
 
+  it('keeps the page links in a slim row for the top of the window, hidden until the banner scrolls away', async () => {
+    const pages = [['Home', 'index.html'], ['Dashboard', 'dashboard.html'], ['Lessons & Recommendations', 'recommendations.html'], ['About us', 'about.html']];
+    for (const [, file] of pages) {
+      const { document, banner } = await bannerOn(file);
+      const nav = document.getElementById('siteNav');
+      assert.equal(document.querySelectorAll('#siteNav').length, 1, file);
+      assert.equal(nav.hidden, true, `${file}: out of sight, the tab order and the reading order while the banner shows`);
+      assert.equal(nav.getAttribute('aria-label'), 'Pages');
+      assert.deepEqual([...nav.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')]),
+        buttonsOf(banner), `${file}: the same links, in the same order, with the same page marked`);
+
+      // The banner leaves through the top of the window, then comes back.
+      const { window } = document.defaultView;
+      banner.getBoundingClientRect = () => ({ height: 300, bottom: -20 });
+      window.dispatchEvent(new window.Event('scroll'));
+      assert.equal(nav.hidden, false, file);
+      banner.getBoundingClientRect = () => ({ height: 300, bottom: 120 });
+      window.dispatchEvent(new window.Event('scroll'));
+      assert.equal(nav.hidden, true, file);
+    }
+  });
+
   it('shows the same title, intro and emblems on every page, and each page has only the one banner', async () => {
     const texts = [];
     for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
@@ -70,11 +92,53 @@ describe('the shared banner', () => {
     const toggle = document.getElementById('themeToggle');
     assert.equal(document.documentElement.dataset.theme, 'dark');
     assert.equal(toggle.textContent.trim(), 'Light mode');
-    assert.equal(toggle.title, 'Switch to light mode');
+    assert.equal(toggle.dataset.tip, 'Switch to light mode');
     toggle.click();
     assert.equal(document.documentElement.dataset.theme, 'light');
     assert.equal(toggle.textContent.trim(), 'Dark mode');
-    assert.equal(toggle.title, 'Switch to dark mode');
+    assert.equal(toggle.dataset.tip, 'Switch to dark mode');
     assert.deepEqual(themeChanges, ['light']);
+  });
+
+  it('saves the theme, and only the theme, when the reader switches it', async () => {
+    const { document } = await bannerOn('dashboard.html');
+    const storage = document.defaultView.localStorage;
+    assert.equal(storage.length, 0, 'nothing is stored until the reader switches the theme');
+    document.getElementById('themeToggle').click();
+    assert.equal(storage.getItem('bda594-theme'), 'light');
+    document.getElementById('themeToggle').click();
+    assert.equal(storage.getItem('bda594-theme'), 'dark');
+    assert.equal(storage.length, 1);
+    assert.equal(document.defaultView.sessionStorage.length, 0);
+    assert.equal(document.cookie, '');
+  });
+
+  it('opens in the saved theme: theme.js applies it in the <head> and the toggle offers the other one', async () => {
+    const source = readFileSync(join(FRONTEND, 'shared/theme.js'), 'utf8');
+    for (const [saved, expected] of [['light', 'light'], ['dark', 'dark'], ['purple', 'dark'], [null, 'dark']]) {
+      const { window, document } = loadPage('index.html');
+      if (saved) window.localStorage.setItem('bda594-theme', saved);
+      new Function('window', 'document', source)(window, document);
+      assert.equal(document.documentElement.dataset.theme, expected, `saved ${saved}`);
+      const { setUpBanner } = await importFrontend('shared/banner.js');
+      await setUpBanner();
+      assert.equal(document.getElementById('themeToggle').dataset.tip, expected === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
+    }
+  });
+
+  it('keeps its default when storage is blocked, as in an embedded page', () => {
+    const source = readFileSync(join(FRONTEND, 'shared/theme.js'), 'utf8');
+    const { document } = loadPage('index.html');
+    const blocked = { get localStorage() { throw new Error('blocked'); } };
+    assert.doesNotThrow(() => new Function('window', 'document', source)(blocked, document));
+    assert.equal(document.documentElement.dataset.theme, 'dark');
+  });
+
+  it('loads theme.js first in every page, before the stylesheets', () => {
+    for (const file of ['index.html', 'dashboard.html', 'recommendations.html', 'about.html']) {
+      const head = readFileSync(join(FRONTEND, file), 'utf8').split('</head>')[0];
+      assert.ok(head.includes('<script src="shared/theme.js"></script>'), file);
+      assert.ok(head.indexOf('shared/theme.js') < head.indexOf('rel="stylesheet"'), `: before the first stylesheet`);
+    }
   });
 });

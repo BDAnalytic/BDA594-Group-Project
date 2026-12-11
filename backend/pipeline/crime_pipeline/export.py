@@ -13,8 +13,8 @@ boundary files in the data folder, and writes small pre-aggregated files to Path
     lapd_areas.json           LAPD areas with map center points
     metadata.json             build dates, shared window, each city's date range and map box
     socioeconomic.csv         rows of the ZIP socioeconomic CSV for ZIPs in the SD or SF data
-    zip_codes.geojson         statewide ZIP polygons for ZIPs in the SD or SF data, each tagged
-                              with the city whose map box it overlaps (properties.city) and an
+    zip_codes.geojson         statewide ZIP polygons for ZIPs in the SD or SF data that overlap a
+                              city's map box, each tagged with that city (properties.city) and an
                               area name (properties.name)
     sfpd_districts.geojson    current SFPD districts, copied unchanged
     lapd_divisions.geojson    LAPD's 21 areas, simplified for the web
@@ -474,7 +474,7 @@ def run(paths):
 
     data_zips = {row["zip"] for row in geography if row["zip"]}
     socio = pd.read_csv(paths.census_dir / SOCIOECONOMIC_FILE, **READ_AS_TEXT)
-    socio[socio["Zip_Code"].isin(data_zips)].to_csv(out / "socioeconomic.csv", index=False)
+    socio[socio["Zip_Code"].isin(data_zips)].to_csv(out / "socioeconomic.csv", index=False, lineterminator="\n")
 
     # SF ZIPs come from Census ZCTA polygons; fill any the statewide file lacks from those.
     statewide = json.loads(paths.ca_zip_boundaries.read_text())
@@ -484,7 +484,9 @@ def run(paths):
     zcta = json.loads((geo.sf_boundary_dir(paths) / geo.SF_ZCTA_FILE).read_text())
     filled = zcta_polygons(zcta, sf_zips - statewide_zips)
     zip_polygons["features"] = name_zips(tag_map_city(zip_polygons["features"] + filled))
-    write_json(out / "zip_codes.geojson", zip_polygons)
+    # The maps draw only ZIPs inside a city's box; out-of-area addresses would add megabytes nothing reads.
+    write_json(out / "zip_codes.geojson", {**zip_polygons, "features": [
+        feature for feature in zip_polygons["features"] if feature["properties"]["city"]]})
 
     districts_file = geo.sf_boundary_dir(paths) / CURRENT_SF_DISTRICTS
     shutil.copyfile(districts_file, out / "sfpd_districts.geojson")
@@ -524,7 +526,7 @@ def run(paths):
         f"## Result\n\n{result}",
         sections,
     ]
-    (out / "compatibility_report.md").write_text("\n\n".join(report) + "\n")
+    (out / "compatibility_report.md").write_text("\n\n".join(report) + "\n", encoding="utf-8", newline="\n")
 
     files = sorted(path for path in out.iterdir() if path.is_file())
     for path in files:

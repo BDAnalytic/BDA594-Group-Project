@@ -3,7 +3,8 @@
 The data folder defaults to backend/data/. Point it somewhere else with the
 CRIME_DATA_DIR environment variable or the CLI's --data-dir option. Layout:
 
-    raw/la/LAPD_NIBRS_Victims_Dataset.csv
+    raw/la/Crime_Data_from_2020_to_2024*.csv         (LAPD's old records system; newest file is used)
+    raw/la/LAPD_NIBRS_Offenses_Dataset*.csv          (LAPD NIBRS, from March 2024; newest file is used)
     raw/sd/pd_nibrs_<year>_datasd.csv               (one per year)
     raw/sf/Police_Department_Incident_Reports*.csv  (newest file is used)
     boundaries/sf/*.geojson                          (from `fetch-boundaries`)
@@ -60,9 +61,22 @@ class Paths:
     def database(self):
         return self.data_dir / "crime.db"
 
+    def newest(self, folder, pattern):
+        """The newest matching export in raw/<folder>/ (file names end in the download date)."""
+        exports = sorted((self.raw_dir / folder).glob(pattern))
+        if not exports:
+            raise FileNotFoundError(f"No {pattern} file found in {self.raw_dir / folder}")
+        return exports[-1]
+
     @property
-    def la_raw(self):
-        return self.raw_dir / "la" / "LAPD_NIBRS_Victims_Dataset.csv"
+    def la_old(self):
+        """LAPD's Crime Data export from its old records system (2020 to 2024)."""
+        return self.newest("la", "Crime_Data_from_2020_to_2024*.csv")
+
+    @property
+    def la_nibrs(self):
+        """LAPD's NIBRS Offenses export (March 2024 on)."""
+        return self.newest("la", "LAPD_NIBRS_Offenses_Dataset*.csv")
 
     @property
     def sd_yearly(self):
@@ -71,10 +85,7 @@ class Paths:
     @property
     def sf_raw(self):
         """The newest SF export (file names end in the download date)."""
-        exports = sorted((self.raw_dir / "sf").glob("Police_Department_Incident_Reports*.csv"))
-        if not exports:
-            raise FileNotFoundError(f"No SF export found in {self.raw_dir / 'sf'}")
-        return exports[-1]
+        return self.newest("sf", "Police_Department_Incident_Reports*.csv")
 
     def cleaned(self, name):
         return self.cleaned_dir / name

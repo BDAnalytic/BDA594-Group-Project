@@ -55,16 +55,6 @@ CREATE TABLE offenses (
     any_victim_shot            INTEGER
 );
 
--- LA only: one row per victim. Joins to offenses on (city, case_id).
-CREATE TABLE la_victims (
-    city                TEXT NOT NULL,
-    case_id             TEXT NOT NULL,
-    victim_id           TEXT PRIMARY KEY,
-    victim_age          INTEGER,
-    victim_shot         INTEGER,
-    victim_offense_list TEXT
-);
-
 -- The lookup tables below are copies of src/crime_pipeline/lookups/*.csv.
 
 -- Shared crime categories, in display order.

@@ -7,23 +7,151 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; font-size: var(--page-text-size); }
-.subtle, .status { color: var(--text-muted); line-height: 1.45; }
+.subtle, .status { color: var(--text-muted); line-height: var(--leading-note); }
 .subtle { font-size: var(--note-size); }
 .eyebrow { font-family: var(--font-heading); font-size: var(--banner-eyebrow-size); letter-spacing: .02em; color: var(--accent); font-weight: 600; }
-button, input[type="date"] { width: 100%; border-radius: 9px; border: 1px solid var(--border-strong); padding: 10px 11px; font: inherit; background: var(--surface-raised); }
+button, input[type="date"] { width: 100%; border-radius: var(--radius-control); border: 1px solid var(--border-strong); padding: 10px 11px; font: inherit; background: var(--surface-raised); }
 button { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); font-weight: 700; cursor: pointer; }
-button.secondary { background: var(--surface-raised); color: var(--text); border-color: var(--border-strong); }
+button.secondary { background: var(--surface-raised); color: var(--text); border-color: var(--control-edge); }
 button.secondary:hover { background: var(--surface-hover); }
-input[type="date"] { color: var(--text); }
+/* A control answers a hover or a press at once and settles within the motion tokens' times. */
+button, .banner-cta {
+  transition: background-color var(--motion-hover) var(--ease-standard), border-color var(--motion-hover) var(--ease-standard),
+    color var(--motion-hover) var(--ease-standard), box-shadow var(--motion-hover) var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* A field to type in is found by its edge, so the edge reaches 3:1 against the surface. */
+input[type="date"] { color: var(--text); border-color: var(--control-border); }
+/* Every field and picker shows the same focus ring as the buttons. A date field is focused part by
+   part, so the ring follows focus anywhere inside it. */
+input:focus-visible, select:focus-visible, input[type="date"]:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .status { margin-top: 18px; font-size: var(--status-size); }
-.dashboard-container { min-width: 0; max-width: 1500px; width: 100%; margin: 0 auto; padding: 24px; }
-.header-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; border: 1px solid var(--accent-tint); border-radius: 16px; padding: 22px 24px; margin-bottom: 22px; background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 70%); box-shadow: var(--shadow-banner); }
-.meta { color: var(--text-secondary); font-size: var(--meta-size); line-height: 1.6; }
-.section-card { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 22px; box-shadow: var(--shadow-card); }
+.dashboard-container { min-width: 0; max-width: 1500px; width: 100%; margin: 0 auto; padding: var(--space-lg); }
+.header-card { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-md); border: 1px solid var(--card-border); border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 22px; background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface) 70%); box-shadow: var(--shadow-banner); }
+.meta { color: var(--text-secondary); font-size: var(--meta-size); line-height: var(--leading-body); }
+.section-card { color: var(--text); background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius-card); padding: 18px; margin-bottom: 22px; box-shadow: var(--shadow-card); }
 .section-card h2 { margin: 0 0 6px; font-family: var(--font-heading); font-size: var(--card-title-size); font-weight: 600; letter-spacing: .03em; }
 .section-card h3 { margin: 22px 0 10px; font-family: var(--font-label); font-size: var(--card-subtitle-size); font-weight: 500; letter-spacing: .02em; }
 
-.error { color: var(--error-text); background: var(--error-bg); border: 1px solid var(--error-border); border-radius: 8px; padding: 10px; }
+/* State messages (feedback.js): loading, nothing to show, missing or partial data, and failures.
+   One line of text, an optional quieter line and an optional button. */
+.state-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--status-size);
+  line-height: var(--leading-note);
+}
+
+.state-message p {
+  margin: 0;
+}
+
+.state-text {
+  font-weight: 600;
+}
+
+.state-detail {
+  flex: 1 1 24ch;
+}
+
+.state-action {
+  width: auto;
+  margin-left: auto;
+  padding: 6px var(--space-sm);
+}
+
+.state-info,
+.state-loading {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-text);
+}
+
+.state-partial {
+  border-color: var(--notice-border);
+  background: var(--notice-bg);
+  color: var(--notice-text);
+}
+
+.state-error {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+
+/* The count of settings changed from their defaults (controls.js), beside the label it belongs to.
+   It carries a number and a hidden sentence, so it does not rely on its color. */
+.modified-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-family: var(--font-data);
+  font-size: var(--badge-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.modified-badge[hidden] {
+  display: none;
+}
+
+/* A button that resets one named scope (controls.js). */
+button.reset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 0;
+  padding: 6px var(--space-sm);
+  border-radius: var(--radius-pill);
+  font-size: var(--reset-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+button.reset-button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+button.reset-button:focus-visible,
+.state-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.reset-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.error { color: var(--error-text); background: var(--error-bg); border: 1px solid var(--error-border); border-radius: var(--radius-sm); padding: 10px; }
 
 .field-label {
   font-family: var(--font-label);
@@ -58,30 +186,30 @@ input[type="date"] { color: var(--text); }
   }
 
   .dashboard-container {
-    padding: 12px;
+    padding: var(--space-sm);
   }
 
   .header-card {
     padding: 16px;
     margin-bottom: 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
   }
 
   .meta {
-    line-height: 1.45;
+    line-height: var(--leading-note);
   }
 
   .section-card {
     padding: 10px;
     margin-bottom: 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     overflow: hidden;
   }
 }
 
 @media (max-width: 380px) {
   .dashboard-container {
-    padding: 8px;
+    padding: var(--space-xs);
   }
 }
 
@@ -167,15 +295,65 @@ input[type="date"] { color: var(--text); }
   font-size: var(--banner-intro-size);
 }
 
-/* The theme button sits in the banner's corner, so on a phone it does not take a row of its own. */
+/* The banner looks like a hole cut in ice, the page its surface: the card is lit at its floor and
+   framed by an icy rim with a lit lip below, and its walls (::after) shade the edges, over the county
+   map but under the text, emblems and theme button. The reader's eye is the pointer: banner-motion.js
+   writes its offset from the banner's middle, -1 to 1, to --eye-x and --eye-y, and the walls' shadow
+   shifts against it, the near rim hiding more of the floor and the far wall coming into view. Moving
+   in eases out and going back to rest eases in (`is-returning`), with the layers. The theme button
+   sits in the banner's corner, so on a phone it does not take a row of its own. */
 .site-banner {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
+  border-color: var(--ice-rim);
+  background: radial-gradient(ellipse 75% 100% at 50% 40%, var(--ice-floor), var(--surface));
+  box-shadow: 0 1px 0 var(--ice-lip);
+}
+
+.site-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset calc(var(--eye-x, 0) * -30px) calc(var(--eye-y, 0) * -20px + 6px) 30px -6px var(--ice-wall),
+    inset 0 0 44px 2px var(--ice-wall);
+  transition: box-shadow var(--motion-banner) var(--ease-out);
+}
+
+.site-banner.is-returning::after {
+  transition-timing-function: var(--ease-in);
+}
+
+.site-banner > .header-text,
+.site-banner > .banner-emblems,
+.site-banner > .header-actions {
+  z-index: 1;
 }
 
 .site-banner .header-text {
   position: relative;
   flex: 1 1 420px;
+}
+
+/* The site's name, above the title: an icy gradient, bolder than the eyebrow elsewhere. */
+.site-banner .eyebrow {
+  font-weight: 700;
+  letter-spacing: .03em;
+  background: linear-gradient(90deg, var(--ice-title-from), var(--ice-title-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .site-banner .eyebrow {
+    background: none;
+    color: CanvasText;
+  }
 }
 
 /* The cities' emblems sit right of the text at one shared height, clear of the theme button.
@@ -189,8 +367,74 @@ input[type="date"] { color: var(--text); }
 }
 
 .banner-emblems img {
+  display: block;
   width: auto;
   height: clamp(72px, 9vw, 120px);
+}
+
+/* Each emblem's frame (banner.js) moves it, and holds its shine: a band of light clipped to the
+   emblem's shape (its own image as the mask) that slides with the emblem's tilt, toward the pointer,
+   and shows only while the pointer is on or near it (--shine, 0 to 1). */
+.banner-emblem {
+  position: relative;
+  display: block;
+}
+
+.banner-emblem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, var(--emblem-shine) 48%, var(--emblem-shine) 52%, transparent 58%)
+    no-repeat;
+  background-size: 300% 300%;
+  /* The glint slides toward the pointer, as a light near the reader's eye would catch the side tilted
+     toward it. At 300% the band crosses the emblem between about 25% and 75%; it slides within 40% to
+     60%, so it stays over the emblem's body rather than its rim and see-through corners. */
+  background-position: calc(50% - var(--parallax-x, 0) * 10%) calc(50% - var(--parallax-y, 0) * 10%);
+  -webkit-mask: var(--emblem-mask) center / 100% 100% no-repeat;
+  mask: var(--emblem-mask) center / 100% 100% no-repeat;
+  /* Added light, as a glint is, rather than white laid over the emblem's colors. */
+  mix-blend-mode: plus-lighter;
+  opacity: var(--shine, 0);
+  transition: background-position var(--motion-banner) var(--ease-out), opacity var(--motion-banner) var(--ease-out);
+}
+
+.banner-emblem.is-returning::after {
+  transition-timing-function: var(--ease-in);
+}
+
+/* The parallax (banner-motion.js), in --parallax-x and --parallax-y, -1 to 1. The county map gets the
+   pointer's offset across the part of it the reader sees, in full while the pointer is over it and
+   fading out past its edge. Each emblem gets it across the emblem itself, only while the pointer is on
+   it or near it. Each layer says how far it shifts (--shift-x, --shift-y; negative moves against the
+   pointer) and swivels its side under the pointer toward the reader in 3D (--tilt; --tilt-y up and
+   down, if different), at full offset. Every change
+   takes one shared time, so the layers and the county highlight stay in step: following the pointer
+   eases out, and going back to rest (`is-returning`: the pointer left the banner or an emblem's
+   reach) eases in. */
+.banner-emblem,
+.county-outlines {
+  --shift-x: 0px;
+  --shift-y: 0px;
+  --tilt: 0deg;
+  transform: perspective(600px)
+    translate3d(calc(var(--parallax-x, 0) * var(--shift-x)), calc(var(--parallax-y, 0) * var(--shift-y)), 0)
+    rotateX(calc(var(--parallax-y, 0) * var(--tilt-y, var(--tilt)))) rotateY(calc(var(--parallax-x, 0) * var(--tilt) * -1));
+  transition: transform var(--motion-banner) var(--ease-out);
+}
+
+.banner-emblem.is-returning,
+.county-outlines.is-returning,
+.county-outlines path.is-returning {
+  transition-timing-function: var(--ease-in);
+}
+
+/* Every emblem moves alike: it shifts toward the pointer and swivels to face it. */
+.banner-emblem {
+  --shift-x: 8px;
+  --shift-y: 8px;
+  --tilt: 16deg;
 }
 
 @media (max-width: 800px) {
@@ -206,21 +450,45 @@ input[type="date"] { color: var(--text); }
 /* California's counties sit behind the banner's text, turned so the coast runs along the bottom edge.
    The map is fitted, bottom-aligned, to a box this much taller than the banner, so the height is the
    zoom: at 100% the whole state shows, and taller boxes zoom in and crop inland counties at the top. */
+/* The map lies furthest back: it drifts against the pointer and tilts the side under the pointer toward
+   the reader, so the county there looms larger. It turns about the middle of the part the reader sees,
+   the bottom 1 / 1.5 of its box (the 1.5 is its height below), so the tilt brings that part's near side
+   forward instead of swinging the hidden top. Up and down it tilts less (--tilt-y): the map is short,
+   and past about 30 degrees the squashing outweighs the perspective, so the near side shrinks. */
 .county-outlines {
+  --shift-x: -16px;
+  --shift-y: -10px;
+  --tilt: 60deg;
+  --tilt-y: 25deg;
   position: absolute;
   left: 0;
   bottom: 0;
   width: 50%;
   height: 150%;
+  transform-origin: 50% calc(100% - 50% / 1.5);
   pointer-events: none;
   fill: none;
-  stroke: var(--accent-text);
+  stroke: var(--county-line);
   stroke-width: 1;
-  opacity: .24;
 }
 
+/* Each county is faint; the one under the pointer (banner-motion.js) is bolder, brighter and thicker,
+   easing out with the parallax, and fades back easing in when the pointer leaves the banner. Each
+   county's shape takes the browser's hit test, though it has no fill: banner-motion.js finds the one
+   under the pointer that way, tilt included. The map sits under the banner's text and buttons, so
+   they still take the clicks. */
 .county-outlines path {
+  pointer-events: visibleFill;
   vector-effect: non-scaling-stroke;
+  stroke-opacity: .24;
+  transition: stroke-opacity var(--motion-banner) var(--ease-out), stroke-width var(--motion-banner) var(--ease-out),
+    stroke var(--motion-banner) var(--ease-out);
+}
+
+.county-outlines path.is-hovered {
+  stroke: var(--county-hover);
+  stroke-opacity: .8;
+  stroke-width: 5;
 }
 
 .site-banner .header-actions {
@@ -239,34 +507,83 @@ input[type="date"] { color: var(--text); }
   gap: 12px;
 }
 
+/* The page buttons are frosted ice: a see-through surface that blurs the map behind, an icy rim and a
+   lit top edge. A hover lights the ice where the pointer is: a glint masked to a circle around it
+   (--glint-x and --glint-y, written by banner-motion.js), under the label. A pressed button, and the
+   open page's, sinks into the ice; the open page also has a mark under its label, so it never rests on
+   color alone. */
 .banner-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-block;
   padding: 10px 18px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--text-on-accent);
+  border: 1px solid var(--ice-rim);
+  border-radius: var(--radius-control);
+  background: var(--ice-glass);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px 0 var(--ice-lip);
+  color: var(--text-strong);
   font-family: var(--font-heading);
   font-size: var(--banner-button-size);
   font-weight: 600;
   letter-spacing: .03em;
   text-decoration: none;
+  transition: background-color var(--motion-hover) var(--ease-standard), border-color var(--motion-hover) var(--ease-standard),
+    box-shadow var(--motion-hover) var(--ease-standard), transform var(--motion-hover) var(--ease-standard);
+}
+
+.banner-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ice-glint);
+  -webkit-mask: radial-gradient(circle 52px at var(--glint-x, 50%) var(--glint-y, 50%), black, transparent);
+  mask: radial-gradient(circle 52px at var(--glint-x, 50%) var(--glint-y, 50%), black, transparent);
+  opacity: 0;
+  transition: opacity var(--motion-hover) var(--ease-standard);
 }
 
 .banner-cta:hover {
-  background: var(--accent-hover);
+  border-color: var(--accent-border);
 }
 
-/* The page that is open: outlined, as if its button were pressed, while the others stay filled. */
-.banner-cta[aria-current="page"],
-.banner-cta[aria-current="page"]:hover {
-  color: var(--accent-text);
-  background: transparent;
-  box-shadow: inset 0 0 0 2px currentColor;
+.banner-cta:hover::before {
+  opacity: 1;
+}
+
+.banner-cta:active,
+.banner-cta[aria-current="page"] {
+  transform: translateY(1px);
+  border-color: var(--ice-rim);
+  background: var(--ice-pressed);
+  box-shadow: inset 0 2px 6px var(--ice-wall), inset 0 0 0 1px var(--ice-rim);
+}
+
+.banner-cta[aria-current="page"] {
   cursor: default;
 }
 
+.banner-cta[aria-current="page"]::before {
+  opacity: 0;
+}
+
+.banner-cta[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 5px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent-text);
+}
+
 .banner-cta:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -300,7 +617,7 @@ input[type="date"] { color: var(--text); }
 .stats-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   margin-top: 12px;
 }
 
@@ -344,6 +661,12 @@ input[type="date"] { color: var(--text); }
   font-family: var(--font-data);
 }
 
+/* Digits of one width, so numbers in a column or a row of figures line up. */
+.stats-table td,
+.stats-num {
+  font-variant-numeric: tabular-nums;
+}
+
 /* A figure's download button (figure-export.js), at the right end of its heading's line. The row
    adds no box of its own, so the heading's margins stay as they were. */
 .figure-head {
@@ -354,11 +677,44 @@ input[type="date"] { color: var(--text); }
   padding-right: 44px;
 }
 
-.figure-head > .figure-download {
+/* A figure's tools, in one row: the download button and any control a tab adds beside it. */
+.figure-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.figure-head > .figure-tools {
   position: absolute;
   top: 50%;
   right: 0;
   transform: translateY(-50%);
+}
+
+/* What a save is doing and how it ended, beside the button. It sits over the end of a long heading
+   for the few seconds it shows, so it has a surface of its own. */
+.figure-status {
+  padding: 2px var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--status-size);
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.figure-status-error {
+  border-color: var(--error-border);
+  background: var(--error-bg);
+  color: var(--error-text);
+  white-space: normal;
+}
+
+.figure-status[hidden] {
+  display: none;
 }
 
 /* A button for a figure with no heading of its own, on a line above it. */
@@ -378,8 +734,8 @@ button.figure-download {
   padding: 0;
   color: var(--text-secondary);
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-pill);
 }
 
 button.figure-download:hover {
@@ -389,7 +745,7 @@ button.figure-download:hover {
 }
 
 button.figure-download:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -406,4 +762,91 @@ button.figure-download:disabled {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The page links, fixed to the top of the window while the banner is out of view (banner.js). */
+.site-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  height: var(--site-nav-height);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  animation: layer-in var(--motion-panel) var(--ease-standard);
+}
+
+.site-nav[hidden] {
+  display: none;
+}
+
+.site-nav-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: 1500px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--space-lg);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.site-nav-link {
+  flex: none;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-heading);
+  font-size: var(--site-nav-size);
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-nav-link:hover {
+  color: var(--accent-on-tint);
+  background: var(--accent-soft);
+}
+
+/* The page that is open: underlined, and named as current for screen readers. */
+.site-nav-link[aria-current="page"] {
+  color: var(--accent-text);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 currentColor;
+}
+
+.site-nav-link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* A layer arriving at the top of the window: the page links, or the dashboard's docked filters. */
+@keyframes layer-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* A short window keeps its height for the page; the banner's own links are a scroll away. */
+@media (max-height: 560px) {
+  .site-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .site-nav-row {
+    gap: 0;
+    padding: 0 var(--space-xs);
+  }
+}
+
+/* A link to a place on the page leaves it below the page links, not under them. */
+:target {
+  scroll-margin-top: calc(var(--site-nav-height) + var(--space-md));
 }
