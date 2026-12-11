@@ -279,6 +279,7 @@ describe('the download buttons', () => {
       'Download Cumulative concentration (Lorenz curve) as PNG',
       'Download Filtered offense records as PNG',
       'Download Offenses over time as PNG',
+      'Download Explore seasonal trends as PNG',
     ]);
   });
 

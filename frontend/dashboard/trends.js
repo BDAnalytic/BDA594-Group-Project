@@ -1,6 +1,7 @@
 // Trends tab: offenses over time, with a line per city and picked crime, in panels per city, per crime or on one plot.
 // A rolling average is drawn over the daily counts, which the Counts button dims, hides or emphasizes.
-// The Years overlaid plot type (trends-years.js) instead draws a line per year from January to December.
+// Below it, Explore seasonal trends (trends-years.js) draws a line per year from January to December,
+// with controls of its own.
 
 import { addDays } from '../shared/data.js';
 import {
@@ -64,18 +65,18 @@ const SERIES_STYLES = {
 
 const elements = Object.fromEntries([
   'trendPlotType', 'trendGranularity', 'trendRolling', 'trendCounts', 'trendIndexed', 'trendChart', 'trendNote', 'trendSettings',
-  'trendGranularityField', 'trendRollingField', 'trendYearCrimes', 'trendYearCrimesField', 'trendYearScale', 'trendYearScaleField',
-  'trendYearRolling', 'trendYearRollingField',
+  'seasonChart', 'seasonNote', 'seasonSettings', 'trendYearCrimes', 'trendYearCrimesField', 'trendYearScale', 'trendYearRolling',
 ].map((id) => [id, document.getElementById(id)]));
 
 let plotTypePills = null;
 let granularityPills = null;
 let rollingPills = null;
-// The Years overlaid view's own controls.
+// The seasonal chart's own controls.
 let yearCrimesPills = null;
 let yearScalePills = null;
 let yearRollingPills = null;
 let settings = null;
+let seasonSettings = null;
 // Kept while the button is hidden, so it comes back as it was left.
 let countsMode = 'dimmed';
 
@@ -532,7 +533,7 @@ function stackPanels(plotLayout, titles, { plotHeight, axisStyle, yTitle, margin
   });
 }
 
-/** The Years overlaid view's settings. Separate panels are drawn only for 2 to MAX_SPLIT crimes. */
+/** The seasonal chart's settings. Separate panels are drawn only for 2 to MAX_SPLIT crimes. */
 function readYearOptions(items) {
   return {
     window: Number(yearRollingPills.value),
@@ -541,14 +542,9 @@ function readYearOptions(items) {
   };
 }
 
-/** Shows the controls the plot type uses, and hides the others, which keep their values. */
-function paintControls(years, items) {
-  elements.trendGranularityField.hidden = years;
-  elements.trendRollingField.hidden = years;
-  elements.trendIndexed.hidden = years;
-  elements.trendYearRollingField.hidden = !years;
-  elements.trendYearScaleField.hidden = !years;
-  elements.trendYearCrimesField.hidden = !years || items.length < 2;
+/** The Crimes control shows with two or more crimes picked, with what can be drawn pressed. */
+function paintSeasonControls(items) {
+  elements.trendYearCrimesField.hidden = items.length < 2;
   // Past MAX_SPLIT crimes only "Added together" can be drawn, and shows as pressed; the choice is kept.
   const canSplit = items.length <= MAX_SPLIT;
   for (const pill of elements.trendYearCrimes.children) {
@@ -557,8 +553,10 @@ function paintControls(years, items) {
   }
 }
 
-/** Draws the Years overlaid view. */
-function renderYears(data, items) {
+/** Draws the seasonal chart from the shared filters and its own controls. */
+function renderSeasons(data) {
+  const items = selectionItems(data);
+  paintSeasonControls(items);
   const options = readYearOptions(items);
   const theme = themeColors();
   const chart = yearsChart(data, items, options, theme);
@@ -615,29 +613,24 @@ function renderYears(data, items) {
     const date = trace?.x[point.pointIndex ?? point.pointNumber];
     return date && trace.meta ? yearsCard(chart.panels[trace.meta.panel], date, options) : null;
   };
-  drawChart(elements.trendChart, chart.traces, plotLayout, {}, describe);
-  elements.trendNote.textContent = yearsNotes(data, items, options, chart);
+  drawChart(elements.seasonChart, chart.traces, plotLayout, {}, describe);
+  elements.seasonNote.textContent = yearsNotes(data, items, options, chart);
+  seasonSettings?.update();
 }
 
-/** Draws the Trends chart from the shared filters and this tab's controls. */
+/** Draws both of the tab's charts from the shared filters. */
 export function renderTrends(data) {
+  renderOverTime(data);
+  renderSeasons(data);
+}
+
+/** Draws the chart of offenses over time from the shared filters and its own controls. */
+function renderOverTime(data) {
   const options = readOptions();
   const items = selectionItems(data);
-  const years = options.plotType === 'years';
-  paintControls(years, items);
-  // Past MAX_ITEMS crimes the first three plot types all draw one line per city, so they can't be
-  // picked between. In Years overlaid they stay open, as the way back.
-  for (const pill of elements.trendPlotType.children) {
-    pill.disabled = !years && items.length > MAX_ITEMS && pill.dataset.value !== 'years';
-  }
-  if (years) {
-    paintCountsButton(false);
-    renderYears(data, items);
-    settings?.update();
-    return;
-  }
   const layout = plan(items, options);
   rollingPills.setDisabled(options.granularity !== 'day');
+  plotTypePills.setDisabled(layout.overLimit);
   paintCountsButton(options.windows.length > 0);
 
   const theme = themeColors();
@@ -733,27 +726,27 @@ export function renderTrends(data) {
   settings?.update();
 }
 
-/** Re-renders the chart when one of the tab's own controls changes. */
+/** Re-renders a chart when one of its own controls changes. */
 export function setUpTrends(data) {
-  const redraw = () => renderTrends(data);
+  const redraw = () => renderOverTime(data);
+  const redrawSeasons = () => renderSeasons(data);
   plotTypePills = createPills(elements.trendPlotType, [
     { value: 'city', label: 'Per city' },
     { value: 'crime', label: 'Per crime' },
     { value: 'combined', label: 'Combined' },
-    { value: 'years', label: 'Years overlaid' },
   ], 'city', redraw);
   yearCrimesPills = createPills(elements.trendYearCrimes, [
     { value: 'sum', label: 'Added together' },
     { value: 'split', label: 'Separate panels' },
-  ], 'sum', redraw);
+  ], 'sum', redrawSeasons);
   yearScalePills = createPills(elements.trendYearScale, [
     { value: 'count', label: 'Offenses' },
     { value: 'percent', label: '% of year\'s average' },
-  ], 'count', redraw);
+  ], 'count', redrawSeasons);
   yearRollingPills = createPills(elements.trendYearRolling, [
     { value: '7', label: '7-day' },
     { value: '28', label: '28-day' },
-  ], '28', redraw);
+  ], '28', redrawSeasons);
   granularityPills = createPills(elements.trendGranularity, [
     { value: 'day', label: 'Day' },
     { value: 'week', label: 'Week' },
@@ -774,42 +767,46 @@ export function setUpTrends(data) {
     elements.trendIndexed.setAttribute('aria-pressed', String(!on));
     redraw();
   });
-  // The tab's own settings: a count of those changed, and one button that puts them all back. The
-  // filters above, and the chart's zoom, are not part of it.
+  // Each chart's own settings: a count of those changed, and one button that puts them all back. The
+  // filters above, and the charts' zoom, are not part of them.
   settings = settingsSummary('Trends', changedTrendSettings, () => {
     plotTypePills.select('city');
     granularityPills.select('day');
     rollingPills.select('0');
-    yearCrimesPills.select('sum');
-    yearScalePills.select('count');
-    yearRollingPills.select('28');
     countsMode = 'dimmed';
     elements.trendIndexed.setAttribute('aria-pressed', 'false');
     redraw();
   });
   elements.trendSettings.replaceChildren(settings.element);
+  seasonSettings = settingsSummary('Seasonal trends', changedSeasonSettings, () => {
+    yearCrimesPills.select('sum');
+    yearScalePills.select('count');
+    yearRollingPills.select('28');
+    redrawSeasons();
+  });
+  elements.seasonSettings.replaceChildren(seasonSettings.element);
 }
 
 /**
- * How many of the tab's settings differ from their defaults, counting only those the plot type shows:
- * Plot type, then Period, Rolling average, Counts and Index, or in Years overlaid, Crimes, Y axis and
- * Rolling average. Counts is counted only while its button shows, with a rolling average on.
+ * How many of the first chart's five settings differ from their defaults: Plot type, Period, Rolling
+ * average, Counts and Index. Counts is counted only while its button shows, with a rolling average on.
  */
 export function changedTrendSettings() {
   const options = readOptions();
-  if (options.plotType === 'years') {
-    return [
-      true,
-      yearCrimesPills.value !== 'sum',
-      yearScalePills.value !== 'count',
-      yearRollingPills.value !== '28',
-    ].filter(Boolean).length;
-  }
   return [
     plotTypePills.value !== 'city',
     granularityPills.value !== 'day',
     rollingPills.value !== '0',
     options.windows.length > 0 && countsMode !== 'dimmed',
     options.indexed,
+  ].filter(Boolean).length;
+}
+
+/** How many of the seasonal chart's settings differ from their defaults: Crimes, Y axis and Rolling average. */
+export function changedSeasonSettings() {
+  return [
+    yearCrimesPills.value !== 'sum',
+    yearScalePills.value !== 'count',
+    yearRollingPills.value !== '28',
   ].filter(Boolean).length;
 }

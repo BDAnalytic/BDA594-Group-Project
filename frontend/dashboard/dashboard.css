@@ -98,6 +98,13 @@
   }
 }
 
+/* Trends: Explore seasonal trends, a section of its own under the chart of offenses over time. */
+.trend-seasons {
+  margin-top: 32px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
 /* Crime dashboard: map note and legend */
 #mapNote {
   margin-bottom: 12px;

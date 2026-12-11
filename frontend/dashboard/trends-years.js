@@ -1,4 +1,4 @@
-// The Trends tab's "Years overlaid" view: a panel per city, or per city and crime, with one line per
+// The Trends tab's "Explore seasonal trends" chart: a panel per city, or per city and crime, with one line per
 // year on a January to December axis, so the seasons of different years can be read against each other.
 
 import { addDays } from '../shared/data.js';

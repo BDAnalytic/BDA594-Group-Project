@@ -52,7 +52,8 @@ const { window, document } = loadPage();
 document.documentElement.dataset.theme = 'light';
 window.matchMedia = () => ({ matches: false });
 let drawn = null;
-globalThis.Plotly = { react(element, traces, layout) { drawn = { traces, layout, element }; } };
+// These tests read the chart of offenses over time; the seasonal chart has tests of its own.
+globalThis.Plotly = { react(element, traces, layout) { if (element.id === 'trendChart') drawn = { traces, layout, element }; } };
 
 /** The hover card's row for the line `trace` draws, at its point i, read back as 'City · Item: value'. */
 function hoverRow(trace, i) {
@@ -278,14 +279,13 @@ describe('Seven items', () => {
       assert.deepEqual(traces.map((trace) => sum(trace.y)), [pickedTotal('LA') * DAYS, pickedTotal('SD') * DAYS]);
       assert.equal(layout.yaxis2, undefined);
       assert.deepEqual(layout.annotations.map((label) => label.text), ['San Diego', 'Los Angeles']);
-      // Years overlaid works with any number of crimes, so it stays open.
-      assert.deepEqual(plotTypeState(), [...['Per city', 'Per crime', 'Combined']
-        .map((label) => [label, String(label === plotType), true]), ['Years overlaid', 'false', false]]);
+      assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined']
+        .map((label) => [label, String(label === plotType), true]));
       assert.match(note(), /Showing one summed line per city: pick 6 or fewer crimes to see each separately\. A whole crime group counts as one\./);
 
       clickPill(document, 'groupPills', 'All');
       const restored = drawn;
-      assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined', 'Years overlaid']
+      assert.deepEqual(plotTypeState(), ['Per city', 'Per crime', 'Combined']
         .map((label) => [label, String(label === plotType), false]));
       assert.equal(restored.traces.length, 10);
       assert.ok(restored.traces.every((trace) => trace.line.width === 2));

@@ -25,7 +25,13 @@ const { window, document } = loadPage();
 document.documentElement.dataset.theme = 'light';
 window.matchMedia = () => ({ matches: false });
 let drawn = null;
-globalThis.Plotly = { react(element, traces, layout) { drawn = { traces, layout, element }; } };
+let overTime = null;
+globalThis.Plotly = {
+  react(element, traces, layout) {
+    if (element.id === 'seasonChart') drawn = { traces, layout, element };
+    else overTime = { traces, layout };
+  },
+};
 
 const { addDays, datesBetween } = await import(pathToFileURL(join(FRONTEND, 'shared/data.js')).href);
 const data = {
@@ -39,14 +45,14 @@ const data = {
 };
 
 const { filters, setUpFilterBar } = await import(pathToFileURL(join(FRONTEND, 'dashboard/filters.js')).href);
-const { SHARED_Y_TITLE, changedTrendSettings, renderTrends, setUpTrends } = await import(pathToFileURL(join(FRONTEND, 'dashboard/trends.js')).href);
+const { SHARED_Y_TITLE, changedSeasonSettings, changedTrendSettings, renderTrends, setUpTrends } = await import(pathToFileURL(join(FRONTEND, 'dashboard/trends.js')).href);
 const { RECENT_DAYS } = await import(pathToFileURL(join(FRONTEND, 'dashboard/trends-years.js')).href);
 const { yearShade, THEMES } = await import(pathToFileURL(join(FRONTEND, 'shared/display.js')).href);
 setUpTrends(data);
 setUpFilterBar(data, () => renderTrends(data));
 
 const byId = (id) => document.getElementById(id);
-const note = () => byId('trendNote').textContent;
+const note = () => byId('seasonNote').textContent;
 const pressed = (id) => [...byId(id).children].filter((pill) => pill.getAttribute('aria-pressed') === 'true').map((pill) => pill.textContent);
 const headings = () => drawn.layout.annotations.filter((label) => label.name !== SHARED_Y_TITLE).map((label) => label.text);
 /** The drawn lines, without the key's entries. */
@@ -54,10 +60,9 @@ const lines = () => drawn.traces.filter((trace) => trace.meta);
 const lineNamed = (name, dash = 'solid') => lines().find((trace) => trace.name === name && trace.line.dash === dash);
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} is not ${expected}`);
 
-/** All crimes, Years overlaid, added together, offenses, 28-day. */
+/** All crimes, added together, offenses, 28-day. */
 function setUp() {
   clickPill(document, 'groupPills', 'All');
-  clickPill(document, 'trendPlotType', 'Years overlaid');
   clickPill(document, 'trendYearScale', 'Offenses');
   clickPill(document, 'trendYearRolling', '28-day');
   renderTrends(data);
@@ -67,7 +72,7 @@ function setUp() {
 const allCrimes = (city, year) => data.dailyCounts
   .filter((row) => row.city === city && row.date === `${year}-06-01` && filters.categories.includes(row.category)).reduce((total, row) => total + row.count, 0);
 
-describe('Years overlaid', () => {
+describe('Explore seasonal trends', () => {
   it('draws a panel per city with a line per year on one January to December axis', () => {
     setUp();
     assert.deepEqual(headings(), ['<b>Los Angeles</b>', '<b>San Diego</b>']);
@@ -204,26 +209,41 @@ describe('Years overlaid', () => {
     clickPill(document, 'trendYearCrimes', 'Added together');
   });
 
-  it('shows its own controls in place of Period, Rolling average, Counts and Index, and back again', () => {
+  it('is a section of its own under the chart of offenses over time, which keeps its three plot types', () => {
     setUp();
-    const hidden = (...ids) => ids.map((id) => byId(id).hidden);
-    assert.deepEqual(hidden('trendGranularityField', 'trendRollingField', 'trendIndexed', 'trendCounts'), [true, true, true, true]);
-    assert.deepEqual(hidden('trendYearScaleField', 'trendYearRollingField'), [false, false]);
-    clickPill(document, 'trendPlotType', 'Per city');
-    assert.deepEqual(hidden('trendGranularityField', 'trendRollingField', 'trendIndexed'), [false, false, false]);
-    assert.deepEqual(hidden('trendYearCrimesField', 'trendYearScaleField', 'trendYearRollingField'), [true, true, true]);
-    assert.equal(drawn.layout.uirevision, undefined);
+    const section = document.querySelector('#trendsPanel .trend-seasons');
+    assert.equal(section.querySelector('h2').textContent.trim(), 'Explore seasonal trends');
+    for (const id of ['seasonChart', 'seasonNote', 'seasonSettings', 'trendYearScale', 'trendYearRolling', 'trendYearCrimes']) {
+      assert.ok(section.contains(byId(id)), id);
+    }
+    assert.deepEqual([...byId('trendPlotType').children].map((pill) => pill.textContent), ['Per city', 'Per crime', 'Combined']);
+    // Both charts are drawn at once, each with its own note.
+    assert.ok(overTime.traces.length);
+    assert.match(byId('trendNote').textContent, /Drag the bar under the chart/);
   });
 
-  it('counts its settings and puts them back with Reset', () => {
+  it('is redrawn by its own controls alone, and the chart above by its own', () => {
     setUp();
-    assert.equal(changedTrendSettings(), 1);
+    const above = overTime;
+    clickPill(document, 'trendYearRolling', '7-day');
+    assert.equal(overTime, above);
+    const seasons = drawn;
+    clickPill(document, 'trendPlotType', 'Combined');
+    assert.equal(drawn, seasons);
+    assert.notEqual(overTime, above);
+    clickPill(document, 'trendPlotType', 'Per city');
+  });
+
+  it('counts its settings apart from the chart above, and Reset puts back only its own', () => {
+    setUp();
+    assert.deepEqual([changedSeasonSettings(), changedTrendSettings()], [0, 0]);
+    clickPill(document, 'trendPlotType', 'Combined');
     clickPill(document, 'trendYearScale', '% of year\'s average');
     clickPill(document, 'trendYearRolling', '7-day');
-    assert.equal(changedTrendSettings(), 3);
-    [...byId('trendSettings').querySelectorAll('button')].find((button) => /Reset/.test(button.textContent)).click();
-    assert.equal(changedTrendSettings(), 0);
-    clickPill(document, 'trendPlotType', 'Years overlaid');
-    assert.deepEqual([pressed('trendYearScale'), pressed('trendYearRolling')], [['Offenses'], ['28-day']]);
+    assert.deepEqual([changedSeasonSettings(), changedTrendSettings()], [2, 1]);
+    [...byId('seasonSettings').querySelectorAll('button')].find((button) => /Reset/.test(button.textContent)).click();
+    assert.deepEqual([changedSeasonSettings(), changedTrendSettings()], [0, 1]);
+    assert.deepEqual([pressed('trendYearScale'), pressed('trendYearRolling'), pressed('trendPlotType')], [['Offenses'], ['28-day'], ['Combined']]);
+    clickPill(document, 'trendPlotType', 'Per city');
   });
 });
